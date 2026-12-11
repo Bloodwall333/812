@@ -9,7 +9,8 @@ import { GlassButton, GlassSlider, Ring, Sheet, spring, Stepper, useConfirm, use
 import { daysBetween, longDate, startOfWeek, streak, time, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
 import { useToday } from '../lib/useToday';
-import { uid, update, useStore, type Counter } from '../lib/store';
+import { getState, uid, update, useStore, type Counter } from '../lib/store';
+import { nextOf, planReminders } from '../lib/reminderPlan';
 import { SessionSheet } from './Training';
 
 const COUNTER_COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#FF375F', '#64D2FF', '#FFD60A', '#FFFFFF'];
@@ -61,6 +62,9 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
   const weekCount = useMemo(() => new Set(sessions.filter((s) => s.date >= weekStart).map((s) => s.date)).size, [sessions, weekStart]);
   const trainedToday = days.has(today);
   const activeProtocols = protocols.filter((p) => p.active);
+  const remindersOn = settings.reminders.water;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const nextWater = useMemo(() => (remindersOn ? nextOf(planReminders(getState()), 'water') : null), [remindersOn, water, settings, today]);
 
   const drink = (ml: number) => {
     const before = total;
@@ -118,7 +122,9 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
           <Droplet size={16} fill="#64D2FF" color="#64D2FF" />
           <span style={{ fontWeight: 600, fontSize: 15, textShadow: '0 1px 6px #000' }}>Hidratação</span>
           <span style={{ flex: 1 }} />
-          {last && <span className="footnote" style={{ color: '#fff', textShadow: '0 1px 6px #000' }}>último {time(last.t)}</span>}
+          {(last || nextWater) && <span className="footnote" style={{ color: '#fff', textShadow: '0 1px 6px #000' }}>
+            {[last && `último ${time(last.t)}`, nextWater && `próximo ${time(nextWater)}`].filter(Boolean).join(' · ')}
+          </span>}
         </div>
 
         <div style={{ position: 'absolute', left: 14, bottom: 76, display: 'flex', alignItems: 'center', gap: 12 }}>

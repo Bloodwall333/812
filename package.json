@@ -1,14 +1,16 @@
 {
   "name": "app-812",
   "private": true,
-  "version": "1.0.8",
+  "version": "1.0.9",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "icons": "node scripts/icons.mjs",
-    "sync": "npm run build && npx cap sync android"
+    "sync": "npm run build && npx cap sync android",
+    "test": "vitest run",
+    "e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
@@ -17,6 +19,7 @@
     "@capacitor/core": "^9.1.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
     "@capacitor/share": "^9.0.2",
     "@capacitor/splash-screen": "^9.0.2",
     "@fontsource-variable/inter": "^5.3.1",
@@ -31,9 +34,12 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "happy-dom": "^21.0.4",
+    "playwright": "^1.66.0",
     "sharp": "^0.35.6",
     "typescript": "^5.9.3",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "tar": "^8.1.7"

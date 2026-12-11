@@ -30,10 +30,10 @@ export function Heatmap({ counts, color = '#30D158', weeks = 18, onPick }: {
               return (
                 <button key={d} aria-label={`${d}: ${pl(n, 'treino', 'treinos')}`} disabled={future} onClick={() => onPick?.(d)}
                   style={{
-                    height: 9, borderRadius: 99,
+                    aspectRatio: '1', width: '100%', maxHeight: 16, borderRadius: 4,
                     background: future ? 'transparent' : n === 0 ? 'rgba(255,255,255,.08)' : color,
                     opacity: n === 0 ? 1 : Math.min(1, 0.6 + n * 0.25),
-                    boxShadow: d === today ? '0 0 0 1.5px #30D158' : 'none',
+                    boxShadow: d === today ? 'inset 0 0 0 1.5px #30D158' : 'none',
                   }} />
               );
             })}

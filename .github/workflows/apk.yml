@@ -72,11 +72,21 @@ jobs:
       - name: Verificação de tipos (TypeScript estrito)
         run: npm run typecheck
 
+      - name: Testes unitários
+        run: npm test
+
       - name: Build web
         env:
           APP_BUILD: ${{ steps.ver.outputs.code }}
           APP_VERSION: ${{ steps.ver.outputs.version }}
         run: npx vite build
+
+      # Real browser over the built app: tabs, water/undo, search, notes persistence, midnight.
+      # A failure here stops the build, so a broken version never reaches the phone.
+      - name: Testes ponta a ponta (Chromium)
+        run: |
+          npx playwright install --with-deps chromium > /dev/null
+          npm run e2e
 
       - name: Capacitor sync
         run: npx cap sync android

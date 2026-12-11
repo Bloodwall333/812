@@ -91,7 +91,8 @@ export function Training({ active }: { active: boolean }) {
   };
 
   return (
-    <Screen active={active} title="Treino" glow="#30D158">
+    <Screen active={active} title="Treino" glow="#30D158"
+      subtitle={sessions.length ? `${stats.streak > 0 ? pl(stats.streak, 'dia seguido', 'dias seguidos') : 'Sequência zerada'} · ${stats.week} de ${goal} nesta semana` : 'Registre o primeiro treino para começar a sequência'}>
       {/* belt */}
       <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setBeltOpen(true)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
@@ -154,8 +155,10 @@ export function Training({ active }: { active: boolean }) {
       {shown.length === 0 ? (
         <div className="card empty">
           <Swords size={34} />
-          <div>{dayFilter ? 'Nenhum treino neste dia.' : 'Nenhum treino ainda. Toque no + e comece a contar.'}</div>
-          {dayFilter?.length === 10 && <button className="pill on" style={{ marginTop: 12 }} onClick={() => setSheet({ date: dayFilter })}>Registrar neste dia</button>}
+          <div>{dayFilter ? 'Nenhum treino neste dia.' : 'Nenhum treino ainda.'}</div>
+          {dayFilter?.length === 10
+            ? <button className="pill on" style={{ marginTop: 12 }} onClick={() => setSheet({ date: dayFilter })}>Registrar neste dia</button>
+            : !dayFilter && <button className="pill on" style={{ marginTop: 12 }} onClick={() => setSheet({})}><Plus size={16} /> Registrar treino</button>}
         </div>
       ) : (
         <div className="group">

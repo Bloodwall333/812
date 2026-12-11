@@ -4,4 +4,10 @@
     <string name="title_activity_main">812</string>
     <string name="package_name">app.oitodoze.app812</string>
     <string name="custom_url_scheme">app.oitodoze.app812</string>
+    <string name="sc_water_short">+ Água</string>
+    <string name="sc_water_long">Registrar um copo de água</string>
+    <string name="sc_training_short">Treino</string>
+    <string name="sc_training_long">Registrar treino</string>
+    <string name="sc_note_short">Nota</string>
+    <string name="sc_note_long">Nova nota</string>
 </resources>

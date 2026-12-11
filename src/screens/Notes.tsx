@@ -47,7 +47,8 @@ export function Notes({ active }: { active: boolean }) {
   const counts = useMemo(() => ({ geral: notes.filter((n) => n.book === 'geral').length, treino: notes.filter((n) => n.book === 'treino').length }), [notes]);
 
   return (
-    <Screen active={active} title="Notas" glow="#FFD9A0">
+    <Screen active={active} title="Notas" glow="#FFD9A0"
+      subtitle={notes.length ? `${pl(notes.length, 'nota', 'notas')} · editada ${relTime(Math.max(...notes.map((n) => n.updatedAt)))} atrás`.replace('agora atrás', 'agora') : 'Geral e Treino, salvas no aparelho'}>
       <Segmented label="Bloco" value={book} onChange={setBook}
         options={[{ id: 'geral', label: <>Geral <span style={{ opacity: 0.5 }}>{counts.geral}</span></> }, { id: 'treino', label: <>Treino <span style={{ opacity: 0.5 }}>{counts.treino}</span></> }]} />
 
@@ -65,7 +66,8 @@ export function Notes({ active }: { active: boolean }) {
         {list.length === 0 ? (
           <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="card empty" style={{ marginTop: 14 }}>
             <NotebookPen size={34} strokeWidth={1.6} />
-            <div>{query ? 'Nada encontrado.' : 'Bloco vazio. Toque no + para escrever.'}</div>
+            <div>{query ? 'Nada encontrado.' : 'Bloco vazio.'}</div>
+            {!query && <button className="pill on" style={{ marginTop: 12 }} onClick={() => create()}><NotebookPen size={16} /> Escrever</button>}
           </motion.div>
         ) : (
           <motion.div key={book} initial={{ opacity: 0, x: book === 'treino' ? 30 : -30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}

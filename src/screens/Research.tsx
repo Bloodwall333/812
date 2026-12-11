@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import {
-  AlertTriangle, ArrowUpRight, Bookmark, BookmarkCheck, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, SlidersHorizontal, Trash2, X,
+  AlertTriangle, ArrowUpRight, BellRing, Bookmark, BookmarkCheck, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, SlidersHorizontal, Trash2, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen, useFab } from '../components/Screen';
@@ -15,6 +15,7 @@ import { uid, update, useStore, type Protocol } from '../lib/store';
 import { adherence } from './Home';
 import { pl } from '../lib/text';
 import { useToday } from '../lib/useToday';
+import { askNotifications, notificationsAllowed } from '../lib/reminders';
 
 type Tab = 'busca' | 'protocolos' | 'salvos';
 
@@ -30,7 +31,7 @@ export function Research({ active }: { active: boolean }) {
   });
 
   return (
-    <Screen active={active} title="Looksmax" glow="#BF5AF2">
+    <Screen active={active} title="Looksmax" glow="#BF5AF2" subtitle={<LooksSubtitle />}>
       <Segmented label="Seção" value={tab} onChange={setTab}
         options={[{ id: 'busca', label: 'Pesquisa' }, { id: 'protocolos', label: 'Protocolos' }, { id: 'salvos', label: 'Salvos' }]} />
       <div style={{ height: 14 }} />
@@ -48,6 +49,12 @@ export function Research({ active }: { active: boolean }) {
         onResearch={(q) => { setProtocolSheet(null); setPendingQuery(q); setTab('busca'); }} />
     </Screen>
   );
+}
+
+function LooksSubtitle() {
+  const n = useStore((s) => s.protocols.filter((p) => p.active).length);
+  const done = useStore((s) => { const t = todayKey(); return s.protocols.filter((p) => p.active && p.doses.includes(t)).length; });
+  return <>{n ? `${pl(n, 'protocolo ativo', 'protocolos ativos')} · ${done} de ${n} feitos hoje` : 'Pesquisa em fóruns, estudos e vídeos'}</>;
 }
 
 /* ───────────────────────── Search ───────────────────────── */
@@ -399,6 +406,7 @@ function Protocols({ onOpen }: { onOpen: (p: Protocol | 'new') => void }) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 17 }}>{p.name}</div>
                   <div className="footnote">{[p.dose, p.frequency, p.area].filter(Boolean).join(' · ')}</div>
+                  {p.times.length > 0 && <div className="caption" style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 3, color: '#BF5AF2' }}><BellRing size={12} /> {p.times.join(' · ')}</div>}
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div className="mono" style={{ fontWeight: 700, fontSize: 20 }}>Dia {Math.max(1, day)}</div>
@@ -427,7 +435,7 @@ function Protocols({ onOpen }: { onOpen: (p: Protocol | 'new') => void }) {
 function ProtocolSheet({ value, onClose, onResearch }: { value: Protocol | 'new' | null; onClose: () => void; onResearch: (q: string) => void }) {
   const live = useStore((s) => (value && value !== 'new' ? s.protocols.find((p) => p.id === value.id) : undefined));
   const editing = value && value !== 'new' ? live ?? null : null;
-  const [form, setForm] = useState({ name: '', area: '', dose: '', frequency: '', startDate: todayKey(), notes: '', active: true });
+  const [form, setForm] = useState({ name: '', area: '', dose: '', frequency: '', startDate: todayKey(), notes: '', active: true, times: [] as string[] });
   const [rating, setRating] = useState(0);
   const [side, setSide] = useState('');
   const [cnote, setCnote] = useState('');
@@ -438,11 +446,11 @@ function ProtocolSheet({ value, onClose, onResearch }: { value: Protocol | 'new'
     setPrev(value);
     if (value) {
       const e = value !== 'new' ? value : null;
-      setForm({ name: e?.name ?? '', area: e?.area ?? '', dose: e?.dose ?? '', frequency: e?.frequency ?? '', startDate: e?.startDate ?? todayKey(), notes: e?.notes ?? '', active: e?.active ?? true });
+      setForm({ name: e?.name ?? '', area: e?.area ?? '', dose: e?.dose ?? '', frequency: e?.frequency ?? '', startDate: e?.startDate ?? todayKey(), notes: e?.notes ?? '', active: e?.active ?? true, times: e?.times ?? [] });
       setRating(0); setSide(''); setCnote('');
     }
   }
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k: Exclude<keyof typeof form, 'times' | 'active'>) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const save = () => {
     const name = form.name.trim();
     if (!name) { toast('Dê um nome ao protocolo'); return; }
@@ -492,6 +500,28 @@ function ProtocolSheet({ value, onClose, onResearch }: { value: Protocol | 'new'
       <div className="row plain" style={{ padding: '14px 2px 0', minHeight: 0 }}>
         <span className="grow"><div className="title">Ativo</div><div className="sub">Aparece na rotina de hoje</div></span>
         <GlassSwitch label="Protocolo ativo" checked={form.active} onCheckedChange={(v) => setForm((f) => ({ ...f, active: v }))} />
+      </div>
+      <label className="lbl">Lembrar às</label>
+      <div className="chips" style={{ alignItems: 'center' }}>
+        {form.times.map((t) => (
+          <button key={t} className="pill on" aria-label={`Remover lembrete das ${t}`}
+            onClick={() => { haptic.select(); setForm((f) => ({ ...f, times: f.times.filter((x) => x !== t) })); }}>
+            <BellRing size={15} /> {t} <X size={14} style={{ opacity: 0.6 }} />
+          </button>
+        ))}
+        {form.times.length < 6 && (
+          <label className="pill" style={{ position: 'relative', overflow: 'hidden' }}>
+            <Plus size={15} /> Horário
+            <input type="time" aria-label="Adicionar horário de lembrete" style={{ position: 'absolute', inset: 0, opacity: 0 }}
+              onChange={async (e) => {
+                const v = e.target.value;
+                e.target.value = '';
+                if (!/^\d{2}:\d{2}$/.test(v)) return;
+                setForm((f) => (f.times.includes(v) ? f : { ...f, times: [...f.times, v].sort() }));
+                if (!(await notificationsAllowed()) && !(await askNotifications())) toast('Permita notificações do 812 para receber o lembrete');
+              }} />
+          </label>
+        )}
       </div>
       <label className="lbl">Observações</label>
       <textarea className="field" value={form.notes} onChange={set('notes')} rows={3} placeholder="Marca, concentração, como aplica…" />

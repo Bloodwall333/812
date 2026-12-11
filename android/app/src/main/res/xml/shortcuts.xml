@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the 812 icon. Each one opens app812://… which App.tsx (SystemBridge) handles. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="agua" android:enabled="true" android:icon="@drawable/ic_shortcut_water"
+        android:shortcutShortLabel="@string/sc_water_short" android:shortcutLongLabel="@string/sc_water_long">
+        <intent android:action="android.intent.action.VIEW" android:data="app812://agua"
+            android:targetPackage="app.oitodoze.app812" android:targetClass="app.oitodoze.app812.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="treino" android:enabled="true" android:icon="@drawable/ic_shortcut_training"
+        android:shortcutShortLabel="@string/sc_training_short" android:shortcutLongLabel="@string/sc_training_long">
+        <intent android:action="android.intent.action.VIEW" android:data="app812://treino"
+            android:targetPackage="app.oitodoze.app812" android:targetClass="app.oitodoze.app812.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="nota" android:enabled="true" android:icon="@drawable/ic_shortcut_note"
+        android:shortcutShortLabel="@string/sc_note_short" android:shortcutLongLabel="@string/sc_note_long">
+        <intent android:action="android.intent.action.VIEW" android:data="app812://nota"
+            android:targetPackage="app.oitodoze.app812" android:targetClass="app.oitodoze.app812.MainActivity" />
+    </shortcut>
+</shortcuts>

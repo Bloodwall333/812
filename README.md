@@ -42,8 +42,10 @@ válida por 7 dias sem builds. **Torne-a permanente (uma vez só):**
 ```bash
 npm ci
 npm run dev                 # navegador
+npm test                    # testes unitários (vitest)
+npx vite build && npm run e2e  # teste ponta a ponta no Chromium
 npm run build && npx cap sync android
-cd android && ./gradlew assembleRelease -PversionCode=8 -PversionName=1.0.8
+cd android && ./gradlew assembleRelease -PversionCode=9 -PversionName=1.0.9
 node scripts/icons.mjs      # regenera ícones a partir de scripts/icon-source.jpg
 ```
 Requer Node 24+ e JDK 21.

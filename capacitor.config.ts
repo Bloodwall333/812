@@ -13,6 +13,7 @@ const config: CapacitorConfig = {
   plugins: {
     CapacitorHttp: { enabled: false },
     SystemBars: { insetsHandling: 'css', style: 'DARK', initialViewportFitValueHint: 'cover' },
+    LocalNotifications: { smallIcon: 'ic_stat_812', iconColor: '#64D2FF' },
     SplashScreen: { launchShowDuration: 1500, launchAutoHide: false, backgroundColor: '#000000', showSpinner: false, androidScaleType: 'CENTER_CROP' },
   },
 };

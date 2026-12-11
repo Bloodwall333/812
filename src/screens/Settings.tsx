@@ -1,7 +1,11 @@
-import { Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
+import { ArchiveRestore, BellRing, Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToast } from '../glass/ui';
-import { exportBackup, haptic } from '../lib/native';
+import { exportBackup, haptic, isNative } from '../lib/native';
+import { listBackups, readBackup, type BackupInfo } from '../lib/persist';
+import { askNotifications, notificationsAllowed } from '../lib/reminders';
+import { shortDate } from '../lib/date';
+import type { Reminders as RemindersT } from '../lib/store';
 import { perfStats, perfTier, setTier } from '../lib/perf';
 import { currentVersion } from '../lib/updater';
 import { getState, replaceState, update, useSaveError, useStore } from '../lib/store';
@@ -51,6 +55,9 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         </div>
       </div>
 
+      <label className="lbl">Lembretes</label>
+      <Reminders />
+
       <label className="lbl">Experiência</label>
       <div className="group">
         <div className="row">
@@ -82,6 +89,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <IconTile color="#30D158"><Upload size={18} color="#fff" /></IconTile>
           <span className="grow title">Importar backup</span>
         </button>
+        {isNative && <AutoBackups open={open} />}
         <div className="row">
           <IconTile color="#8E8E93"><Database size={18} color="#fff" /></IconTile>
           <span className="grow sub" style={{ whiteSpace: 'normal' }}>
@@ -119,6 +127,102 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         </div>
       </div>
     </Sheet>
+  );
+}
+
+const LBL = { color: 'var(--label2)', fontSize: 13.5, whiteSpace: 'nowrap' } as const;
+const TIME_FIELD = { background: 'var(--fill)', border: 0, borderRadius: 12, height: 36, padding: '0 8px', minWidth: 0, fontWeight: 600, fontVariantNumeric: 'tabular-nums' } as const;
+
+/** Local reminders: water (smart interval, stops at the goal), training, protocol times. */
+function Reminders() {
+  const r = useStore((x) => x.settings.reminders);
+  const toast = useToast();
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => { notificationsAllowed().then(setAllowed); }, []);
+  const set = async (p: Partial<RemindersT>) => {
+    const turningOn = Object.values(p).some((v) => v === true);
+    if (turningOn && isNative && !(await notificationsAllowed())) {
+      const ok = await askNotifications();
+      setAllowed(ok);
+      if (!ok) { toast('Permita notificações do 812 nas configurações do Android'); return; }
+    }
+    update((x) => { Object.assign(x.settings.reminders, p); });
+  };
+  const time = (v: string, on: (v: string) => void, label: string) => (
+    <input type="time" aria-label={label} value={v} style={TIME_FIELD}
+      onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && on(e.target.value)} />
+  );
+  return (
+    <div className="group">
+      <div className="row">
+        <IconTile color="#0A84FF"><Droplet size={18} color="#fff" /></IconTile>
+        <span className="grow"><div className="title">Beber água</div><div className="sub">Para sozinho quando bate a meta</div></span>
+        <GlassSwitch label="Lembrete de água" checked={r.water} onCheckedChange={(v) => set({ water: v })} />
+      </div>
+      {r.water && (
+        <div className="row plain" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 8 }}>
+          <span style={LBL}>Horário</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {time(r.waterStart, (v) => set({ waterStart: v }), 'Início dos lembretes de água')}
+            <span style={LBL}>às</span>
+            {time(r.waterEnd, (v) => set({ waterEnd: v }), 'Fim dos lembretes de água')}
+          </span>
+          <span style={LBL}>Intervalo</span>
+          <span style={{ display: 'flex' }}>
+            <Stepper value={r.waterEvery} min={30} max={240} step={15} suffix=" min" onChange={(v) => set({ waterEvery: v })} />
+          </span>
+        </div>
+      )}
+      <div className="row">
+        <IconTile color="#30D158"><Swords size={18} color="#fff" /></IconTile>
+        <span className="grow"><div className="title">Treino do dia</div><div className="sub">Só se você ainda não registrou</div></span>
+        <GlassSwitch label="Lembrete de treino" checked={r.training} onCheckedChange={(v) => set({ training: v })} />
+      </div>
+      {r.training && (
+        <div className="row plain" style={{ justifyContent: 'space-between' }}>
+          <span style={LBL}>Avisar às</span>
+          {time(r.trainingAt, (v) => set({ trainingAt: v }), 'Horário do lembrete de treino')}
+        </div>
+      )}
+      <div className="row">
+        <IconTile color="#BF5AF2"><BellRing size={18} color="#fff" /></IconTile>
+        <span className="grow"><div className="title">Protocolos</div><div className="sub">Horários definidos em cada protocolo</div></span>
+        <GlassSwitch label="Lembretes de protocolos" checked={r.protocols} onCheckedChange={(v) => set({ protocols: v })} />
+      </div>
+      {isNative && allowed === false && (r.water || r.training || r.protocols) && (
+        <button className="row" onClick={async () => setAllowed(await askNotifications())}>
+          <span className="grow sub" style={{ color: 'var(--orange)', whiteSpace: 'normal' }}>Notificações bloqueadas no Android. Toque para permitir.</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The last 14 daily snapshots kept on the device; any of them can be restored. */
+function AutoBackups({ open }: { open: boolean }) {
+  const [list, setList] = useState<BackupInfo[]>([]);
+  const [show, setShow] = useState(false);
+  const confirm = useConfirm();
+  const toast = useToast();
+  useEffect(() => { if (open) listBackups().then(setList); }, [open]);
+  return (
+    <>
+      <button className="row" onClick={() => setShow((v) => !v)}>
+        <IconTile color="#FF9F0A"><ArchiveRestore size={18} color="#fff" /></IconTile>
+        <span className="grow"><div className="title">Backups automáticos</div>
+          <div className="sub">{list.length ? `${pl(list.length, 'cópia diária', 'cópias diárias')} · última ${shortDate(list[0].date).toLowerCase()}` : 'uma cópia por dia, últimos 14 dias'}</div></span>
+      </button>
+      {show && list.map((b) => (
+        <button key={b.name} className="row plain" onClick={async () => {
+          if (!(await confirm({ title: `Restaurar ${shortDate(b.date)}?`, message: 'Os dados atuais serão trocados por essa cópia.', confirm: 'Restaurar', destructive: true }))) return;
+          try { replaceState(await readBackup(b.name)); haptic.success(); toast('Backup restaurado'); }
+          catch { toast('Não consegui ler essa cópia'); }
+        }}>
+          <span className="grow title mono" style={{ fontSize: 15 }}>{shortDate(b.date)} <span className="sub">· {b.date}</span></span>
+          <span className="caption">{b.size ? `${Math.max(1, Math.round(b.size / 1024))} KB` : ''}</span>
+        </button>
+      ))}
+    </>
   );
 }
 

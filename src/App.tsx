@@ -29,7 +29,7 @@ class TabBoundary extends Component<{ children: ReactNode }, { error: Error | nu
     );
   }
 }
-import { runFab } from './components/Screen';
+import { runFab, runFabSoon } from './components/Screen';
 import { Intro } from './components/Intro';
 import { TabBar, type TabId } from './components/TabBar';
 import { UpdateCard } from './components/UpdateCard';
@@ -40,6 +40,10 @@ import { flush, useStore } from './lib/store';
 import { Home as HomeScreen } from './screens/Home';
 import { Training as TrainingScreen } from './screens/Training';
 import { holdMoving, installPerfGovernor } from './lib/perf';
+import { dailyBackup, installDurableStore } from './lib/persist';
+import { installReminders } from './lib/reminders';
+import { addWater } from './screens/Home';
+import { getState } from './lib/store';
 
 // memo: switching tabs re-renders only the two panes whose `active` flips
 const Home = memo(HomeScreen);
@@ -47,6 +51,32 @@ const Training = memo(TrainingScreen);
 installPerfGovernor();
 
 const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas'];
+
+/**
+ * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
+ * taps and actions. Also starts the durable file store and the daily backup.
+ */
+function SystemBridge({ go }: { go: (t: TabId) => void }) {
+  const toast = useToast();
+  useEffect(() => {
+    if (!isNative) return;
+    const open = (url: string) => {
+      const what = url.replace(/^app812:\/\/+/i, '').split(/[/?#]/)[0].toLowerCase();
+      if (what === 'agua') {
+        const ml = getState().settings.cupSize;
+        addWater(ml); go('home'); toast(`+${ml} ml registrado`);
+      } else if (what === 'treino') { go('treino'); runFabSoon('treino'); }
+      else if (what === 'nota') { go('notas'); runFabSoon('notas'); }
+      else if (what === 'pesquisa') go('pesquisa');
+    };
+    CapApp.getLaunchUrl().then((r) => { if (r?.url) open(r.url); }).catch(() => {});
+    const sub = CapApp.addListener('appUrlOpen', (e) => open(e.url));
+    installReminders((t, msg) => { go(t); if (msg) toast(msg); });
+    installDurableStore().then(() => dailyBackup()).catch(() => {});
+    return () => { sub.then((h) => h.remove()).catch(() => {}); };
+  }, [go, toast]);
+  return null;
+}
 
 /** A failed write (storage full, WebView quota) used to be visible only deep inside Ajustes. */
 function SaveErrorWatch() {
@@ -154,6 +184,7 @@ export default function App() {
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />
         <SaveErrorWatch />
+        <SystemBridge go={go} />
         {intro && <Intro onDone={endIntro} />}
       </OverlayProvider>
     </GlassQualityContext.Provider>

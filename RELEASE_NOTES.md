@@ -1,9 +1,8 @@
-- Virada do dia corrigida: com o app aberto (ou em segundo plano) depois da meia-noite, água, semana, sequência e rotina já mudam para o novo dia sozinhos
-- Looksmax: trocar para Protocolos ou Salvos não apaga mais a busca em andamento nem os resultados
-- "Desfazer" também aparece quando o copo bate a meta de água
-- Capas de links em http agora carregam (antes o Android bloqueava)
-- Erro ao salvar (armazenamento cheio) agora avisa na hora, em vez de só aparecer escondido nos Ajustes
-- Ajustes mostra a versão real e as fontes de busca certas; a tela não redesenha a cada toque em outra aba
-- Atualizador mais rígido: recusa APK sem assinatura legível e não deixa instalação pela metade no sistema
-- Nova chave de assinatura: instale esta versão manualmente (desinstale a antiga antes). As próximas chegam sozinhas pelo app
-- Segurança: dependência de build vulnerável (tar) corrigida e plugin sem uso removido
+- Lembretes de água inteligentes: só no horário que você escolher, esperam um intervalo depois de cada copo e param sozinhos quando bate a meta. Botão "+250 ml" direto na notificação
+- Lembretes de protocolo: defina os horários em cada protocolo e marque "Apliquei" pela própria notificação
+- Lembrete de treino no fim do dia, só se você ainda não registrou
+- Atalhos no ícone: segure o 812 para "+ Água", "Treino" e "Nota"
+- Seus dados agora ficam num arquivo próprio do app, sem o limite de espaço de antes e protegidos se o Android limpar o cache
+- Backup automático todo dia (últimos 14 dias), com restauração em Ajustes
+- Design: subtítulos vivos em Treino, Looksmax e Notas, heatmap com células quadradas, próximo lembrete na água e botões nos estados vazios
+- Testes automáticos em cada versão: se algo quebrar, a atualização nem é publicada

@@ -27,6 +27,8 @@ export interface Protocol {
   id: string; name: string; area: string; dose: string; frequency: string;
   startDate: string; active: boolean; notes: string;
   doses: string[]; checkins: Checkin[]; createdAt: number;
+  /** Daily reminder times, "HH:MM". */
+  times: string[];
 }
 export interface Saved { id: string; title: string; url: string; image?: string; source: string; savedAt: number }
 
@@ -39,6 +41,13 @@ export interface Settings {
   haptics: boolean;
   trainingGoalWeek: number;
   providers: string[];
+  reminders: Reminders;
+}
+
+export interface Reminders {
+  water: boolean; waterStart: string; waterEnd: string; waterEvery: number;
+  training: boolean; trainingAt: string;
+  protocols: boolean;
 }
 
 export interface State {
@@ -89,6 +98,7 @@ const defaults = (): State => ({
     haptics: true,
     trainingGoalWeek: 4,
     providers: [...ALL_PROVIDERS],
+    reminders: { water: false, waterStart: '08:00', waterEnd: '22:00', waterEvery: 90, training: false, trainingAt: '20:30', protocols: true },
   },
   water: [],
   belt: { color: 'branca', degrees: 0, since: todayKey() },
@@ -112,6 +122,8 @@ const dateKey = (x: unknown, d: string) =>
   typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : d;
 const arr = <T>(x: unknown, map: (v: unknown) => T | null, max = 50000): T[] =>
   Array.isArray(x) ? (x.slice(-max).map(map).filter(Boolean) as T[]) : [];
+const hhmm = (x: unknown, d: string) =>
+  typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : d;
 const id = (x: unknown) => (typeof x === 'string' && x.length > 0 && x.length < 64 ? x : uid());
 
 /** Every field is checked and clamped. Bad entries are dropped instead of crashing the UI. */
@@ -123,6 +135,8 @@ export function sanitize(raw: unknown): State {
   const beltColor = BELTS.some((b) => b.id === belt.color) ? (belt.color as BeltColor) : d.belt.color;
   const presets = arr(s.presets, (v) => (typeof v === 'number' && v >= 10 && v <= 3000 ? Math.round(v) : null), 8);
   const providers = arr(s.providers, (v) => (typeof v === 'string' && ALL_PROVIDERS.includes(v) ? v : null), 10);
+  const rm = isObj(s.reminders) ? s.reminders : {};
+  const dr = d.settings.reminders;
   return {
     v: 1,
     settings: {
@@ -134,6 +148,12 @@ export function sanitize(raw: unknown): State {
       haptics: bool(s.haptics, true),
       trainingGoalWeek: Math.round(num(s.trainingGoalWeek, 4, 1, 14)),
       providers: providers.length ? providers : d.settings.providers,
+      reminders: {
+        water: bool(rm.water, dr.water), waterStart: hhmm(rm.waterStart, dr.waterStart), waterEnd: hhmm(rm.waterEnd, dr.waterEnd),
+        waterEvery: Math.round(num(rm.waterEvery, dr.waterEvery, 30, 360)),
+        training: bool(rm.training, dr.training), trainingAt: hhmm(rm.trainingAt, dr.trainingAt),
+        protocols: bool(rm.protocols, dr.protocols),
+      },
     },
     water: arr(raw.water, (v) =>
       isObj(v) && typeof v.t === 'number' && typeof v.ml === 'number' && v.ml > 0
@@ -190,6 +210,7 @@ export function sanitize(raw: unknown): State {
                   }
                 : null, 2000),
             createdAt: num(v.createdAt, Date.now(), 0),
+            times: Array.from(new Set(arr(v.times, (x) => (typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : null), 6))).sort(),
           }
         : null, 200),
     saved: arr(raw.saved, (v) =>
@@ -208,6 +229,18 @@ export function sanitize(raw: unknown): State {
 
 const KEY = '812.state.v1';
 const BACKUP = '812.state.v1.bak';
+const META = '812.state.savedAt';
+
+/**
+ * Durable copy (on device: a file in the app's private storage). localStorage is capped at a few
+ * MB and can be wiped by the system; the file has neither problem. localStorage stays as the
+ * synchronous first-paint copy; whichever copy is newer wins at startup (see hydrate).
+ */
+export interface Durable { write(json: string, savedAt: number): Promise<void> }
+let durable: Durable | null = null;
+export function setDurable(d: Durable) { durable = d; }
+let savedAt = (() => { try { return Number(localStorage.getItem(META) || 0); } catch { return 0; } })();
+export const lastSavedAt = () => savedAt;
 
 function load(): State {
   for (const key of [KEY, BACKUP]) {
@@ -242,13 +275,38 @@ function setSaveError(e: string | null) {
 function persistNow() {
   window.clearTimeout(saveTimer);
   saveTimer = 0;
+  const json = JSON.stringify(state);
+  const t = Date.now();
+  savedAt = t;
+  let localError: string | null = null;
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-    setSaveError(null);
+    localStorage.setItem(KEY, json);
+    localStorage.setItem(META, String(t));
   } catch (e) {
-    setSaveError(e instanceof Error ? e.message : 'Falha ao salvar');
+    localError = e instanceof Error ? e.message : 'Falha ao salvar';
   }
+  if (!durable) { setSaveError(localError); return; }
+  // saved if at least one copy made it; the file is the one that survives
+  durable.write(json, t).then(
+    () => setSaveError(null),
+    (e: unknown) => setSaveError(localError ? (e instanceof Error ? e.message : localError) : null),
+  );
 }
+
+/** Adopt the durable copy when it is newer than what localStorage had (e.g. the WebView data was wiped). */
+export function hydrate(raw: unknown, t: number) {
+  if (!(t > savedAt)) return false;
+  state = sanitize(raw);
+  savedAt = t;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(META, String(t)); } catch { /* file has it */ }
+  listeners.forEach((l) => l());
+  return true;
+}
+
+/** Write right away (first launch with the file store, after a restore). */
+export const persistAll = () => persistNow();
+
+export function subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 
 export function useSaveError() {
   return useSyncExternalStore(

@@ -13,7 +13,12 @@ export function useFab(tab: string, fn: () => void) {
     return () => { if (fabActions.get(tab) === h) fabActions.delete(tab); };
   }, [tab]);
 }
-export const runFab = (tab: string) => fabActions.get(tab)?.();
+export const runFab = (tab: string) => { const f = fabActions.get(tab); f?.(); return !!f; };
+/** Runs the FAB of a tab that may still be mounting (deep links, shortcuts). */
+export function runFabSoon(tab: string, tries = 8) {
+  if (runFab(tab) || tries <= 0) return;
+  setTimeout(() => runFabSoon(tab, tries - 1), 150);
+}
 
 /** iOS-style screen: large serif title that hands over to a centered inline title on scroll. */
 export function Screen({ title, subtitle, right, active, children, glow }: {
