@@ -4,12 +4,16 @@ import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToas
 import { exportBackup, haptic } from '../lib/native';
 import { perfStats, perfTier, setTier } from '../lib/perf';
 import { currentVersion } from '../lib/updater';
-import { getState, lastSaveError, replaceState, update, useStore } from '../lib/store';
+import { getState, replaceState, update, useSaveError, useStore } from '../lib/store';
 import { pl } from '../lib/text';
+
+declare const __APP_VERSION__: string;
 
 export function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useStore((x) => x.settings);
-  const counts = useStore((x) => x);
+  // a string selector: Settings no longer re-renders on every water tap / keystroke elsewhere
+  const counts = useStore((x) => `${x.sessions.length}|${x.water.length}|${x.notes.length}|${x.protocols.length}`).split('|').map(Number);
+  const saveError = useSaveError();
   const toast = useToast();
   const confirm = useConfirm();
   const file = useRef<HTMLInputElement>(null);
@@ -81,8 +85,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         <div className="row">
           <IconTile color="#8E8E93"><Database size={18} color="#fff" /></IconTile>
           <span className="grow sub" style={{ whiteSpace: 'normal' }}>
-            {pl(counts.sessions.length, 'treino', 'treinos')} · {pl(counts.water.length, 'registro', 'registros')} de água · {pl(counts.notes.length, 'nota', 'notas')} · {pl(counts.protocols.length, 'protocolo', 'protocolos')}
-            {lastSaveError ? ` · ERRO AO SALVAR: ${lastSaveError}` : ' · salvo no aparelho'}
+            {pl(counts[0], 'treino', 'treinos')} · {pl(counts[1], 'registro', 'registros')} de água · {pl(counts[2], 'nota', 'notas')} · {pl(counts[3], 'protocolo', 'protocolos')}
+            {saveError ? ` · ERRO AO SALVAR: ${saveError}` : ' · salvo no aparelho'}
           </span>
         </div>
       </div>
@@ -110,8 +114,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <div className="card" style={{ marginTop: 22, display: 'flex', gap: 12 }}>
         <Info size={20} color="var(--label2)" />
         <div className="footnote">
-          812 · v1.0.0. Liquid Glass baseado em ui-layouts/uilayouts (licença MIT). Ícones Lucide (ISC). Fontes Inter e Source Serif 4 (OFL).
-          Tudo fica salvo só no seu aparelho; a pesquisa consulta Reddit, DuckDuckGo/Bing, Europe PMC, Wikipedia e YouTube diretamente.
+          812 · v{__APP_VERSION__}. Liquid Glass baseado em ui-layouts/uilayouts (licença MIT). Ícones Lucide (ISC). Fontes Inter e Source Serif 4 (OFL).
+          Tudo fica salvo só no seu aparelho; a pesquisa consulta Reddit, Google, Yahoo, Brave, Mojeek, DuckDuckGo, Europe PMC, PubMed, Wikipedia e YouTube diretamente.
         </div>
       </div>
     </Sheet>

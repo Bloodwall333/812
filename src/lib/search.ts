@@ -20,7 +20,7 @@ export const PROVIDERS: { id: ProviderId; label: string; color: string; hint: st
   { id: 'studies', label: 'Estudos', color: '#30D158', hint: 'PubMed + PMC via Europe PMC' },
   { id: 'wiki', label: 'Wiki', color: '#AEAEB2', hint: 'Wikipedia PT e EN' },
   { id: 'videos', label: 'Vídeos', color: '#FF453A', hint: 'YouTube' },
-  { id: 'web', label: 'Web', color: '#0A84FF', hint: 'DuckDuckGo / Bing' },
+  { id: 'web', label: 'Web', color: '#0A84FF', hint: 'Google, Yahoo, Brave, Mojeek e DuckDuckGo' },
 ];
 
 export const SUBREDDITS = [
@@ -170,7 +170,10 @@ async function webSearch(q: string, keep: (x: Hit) => boolean = () => true): Pro
     else score.set(k, { hit: { ...h }, score: add });
   }));
   const merged = [...score.values()].sort((a, b) => b.score - a.score).map((x) => x.hit);
-  if (!cached) serpCache.set(q, { t: Date.now(), hits: merged });
+  if (!cached) {
+    serpCache.set(q, { t: Date.now(), hits: merged });
+    if (serpCache.size > 40) serpCache.delete(serpCache.keys().next().value!);
+  }
   return merged.filter((x) => keep(x) && relevant(q, x));
 }
 
@@ -191,7 +194,7 @@ async function redditJson(q: string): Promise<Result[]> {
     const img = preview?.resolutions?.find((x: { width: number }) => x.width >= 216)?.url ?? preview?.source?.url;
     const url = 'https://www.reddit.com' + p.permalink;
     out.push({ id: rid('reddit', url), provider: 'reddit', url, title: decode(p.title ?? ''), snippet: clean((p.selftext ?? '').slice(0, 300)),
-      site: 'r/' + p.subreddit, image: img ?? (/^https?:/.test(p.thumbnail ?? '') ? p.thumbnail : undefined),
+      site: 'r/' + p.subreddit, image: img ?? (/^https:/.test(p.thumbnail ?? '') ? p.thumbnail : undefined),
       meta: `${p.score ?? 0} pts · ${p.num_comments ?? 0} coment.`, date: (p.created_utc ?? 0) * 1000 });
   }
   return out;
@@ -361,7 +364,8 @@ function extractImage(html: string, base: string): string | null {
     const el = doc.querySelector(sel);
     const v = el?.getAttribute('content') || el?.getAttribute('href');
     if (v) {
-      try { return new URL(decode(v.trim()), base).href; } catch { /* next */ }
+      const u = toHttps(decode(v.trim()), base);
+      if (u) return u;
     }
   }
   // Forums often have no og:image: take the first sizeable content image.
@@ -370,10 +374,16 @@ function extractImage(html: string, base: string): string | null {
     const src = i.getAttribute('src') || '';
     return (w === 0 || w >= 120) && !/avatar|logo|sprite|icon|smilie|emoji|pixel|data:/i.test(src);
   });
-  if (img) {
-    try { return new URL(img.getAttribute('src')!, base).href; } catch { /* none */ }
-  }
-  return null;
+  return img ? toHttps(img.getAttribute('src')!, base) : null;
+}
+
+/** Absolute https URL or null. The WebView blocks mixed content, so http:// images would never paint. */
+function toHttps(raw: string, base: string): string | null {
+  try {
+    const u = new URL(raw, base);
+    if (u.protocol === 'http:') u.protocol = 'https:';
+    return u.protocol === 'https:' ? u.href : null;
+  } catch { return null; }
 }
 
 export function fetchPreview(url: string): Promise<string | null> {

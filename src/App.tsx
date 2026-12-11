@@ -34,7 +34,7 @@ import { Intro } from './components/Intro';
 import { TabBar, type TabId } from './components/TabBar';
 import { UpdateCard } from './components/UpdateCard';
 import { GlassQualityContext } from './glass/LiquidGlass';
-import { handleBack, OverlayProvider } from './glass/ui';
+import { handleBack, OverlayProvider, useToast } from './glass/ui';
 import { isNative } from './lib/native';
 import { flush, useStore } from './lib/store';
 import { Home as HomeScreen } from './screens/Home';
@@ -47,6 +47,22 @@ const Training = memo(TrainingScreen);
 installPerfGovernor();
 
 const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas'];
+
+/** A failed write (storage full, WebView quota) used to be visible only deep inside Ajustes. */
+function SaveErrorWatch() {
+  const toast = useToast();
+  useEffect(() => {
+    let last = 0;
+    const on = (e: Event) => {
+      if (Date.now() - last < 15000) return;
+      last = Date.now();
+      toast('Não consegui salvar: ' + String((e as CustomEvent).detail ?? 'armazenamento cheio') + '. Exporte um backup em Ajustes.');
+    };
+    window.addEventListener('store:save-error', on);
+    return () => window.removeEventListener('store:save-error', on);
+  }, [toast]);
+  return null;
+}
 
 export default function App() {
   const glass = useStore((s) => s.settings.glass);
@@ -137,6 +153,7 @@ export default function App() {
         <TabBar tab={tab} onChange={go} onFab={fab} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />
+        <SaveErrorWatch />
         {intro && <Intro onDone={endIntro} />}
       </OverlayProvider>
     </GlassQualityContext.Provider>

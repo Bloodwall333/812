@@ -24,7 +24,6 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
-import java.util.Arrays;
 
 /** In-app updater: streams the release APK with progress, verifies package, version, signer and SHA-256, then hands it to the system installer. */
 @CapacitorPlugin(name = "Updater")
@@ -127,10 +126,17 @@ public class UpdaterPlugin extends Plugin {
         long newCode = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
         long curCode = Build.VERSION.SDK_INT >= 28 ? self.getLongVersionCode() : self.versionCode;
         if (newCode <= curCode) throw new Exception("Versão não é mais nova");
+        // Strict: an APK whose signer cannot be read is refused too (before, it skipped the check).
         Signature[] a = signers(archive), b = signers(self);
-        if (a != null && a.length > 0 && b != null && b.length > 0) {
-            if (!Arrays.equals(a, b)) throw new Exception("Assinatura diferente — atualização recusada");
-        }
+        if (a == null || a.length == 0) throw new Exception("APK sem assinatura legível");
+        if (b == null || b.length == 0) throw new Exception("Não foi possível ler a assinatura instalada");
+        if (!sameSigner(a, b)) throw new Exception("Assinatura diferente — atualização recusada");
+    }
+
+    /** The new APK's current signer must be one the installed app already trusts (covers key rotation history). */
+    private static boolean sameSigner(Signature[] incoming, Signature[] installed) {
+        for (Signature s : incoming) for (Signature t : installed) if (s.equals(t)) return true;
+        return false;
     }
 
     @SuppressWarnings("deprecation")
@@ -204,6 +210,7 @@ public class UpdaterPlugin extends Plugin {
             if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
             int id = pi.createSession(params);
             PackageInstaller.Session session = pi.openSession(id);
+            boolean committed = false;
             try {
                 try (OutputStream o = session.openWrite("812.apk", 0, apk.length()); InputStream in = new FileInputStream(apk)) {
                     byte[] buf = new byte[64 * 1024];
@@ -215,7 +222,10 @@ public class UpdaterPlugin extends Plugin {
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                 PendingIntent pending = PendingIntent.getBroadcast(ctx, id, cb, flags);
                 session.commit(pending.getIntentSender());
+                committed = true;
             } finally {
+                // a half-written session would otherwise linger in the system installer
+                if (!committed) { try { session.abandon(); } catch (Exception ignored) { } }
                 session.close();
             }
             r.put("status", "installing");

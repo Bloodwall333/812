@@ -7,6 +7,7 @@ import { Screen, useFab } from '../components/Screen';
 import { Sheet, spring, Stepper, useConfirm, useToast } from '../glass/ui';
 import { addDays, bestStreak, shortDate, startOfWeek, streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
+import { useToday } from '../lib/useToday';
 import { BELTS, MODALITIES, uid, update, useStore, type Session } from '../lib/store';
 import { pl } from '../lib/text';
 
@@ -31,7 +32,7 @@ export function Training({ active }: { active: boolean }) {
 
   useFab('treino', () => setSheet({}));
 
-  const today = todayKey();
+  const today = useToday();
   const stats = useMemo(() => {
     const days = new Set(sessions.map((s) => s.date));
     const counts = new Map<string, number>();
@@ -57,7 +58,7 @@ export function Training({ active }: { active: boolean }) {
   const months = useMemo(() => {
     const out: { key: string; label: string; days: number; hours: number; c1: string; c2: string }[] = [];
     for (let i = 0; i < 3; i++) {
-      const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
+      const d = new Date(today + 'T12:00:00'); d.setDate(1); d.setMonth(d.getMonth() - i);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const ss = sessions.filter((x) => x.date.startsWith(key));
       if (!ss.length) continue;
@@ -69,7 +70,7 @@ export function Training({ active }: { active: boolean }) {
         hours: Math.round(ss.reduce((a, x) => a + x.minutes, 0) / 6) / 10, c1: top[0], c2: top[1] ?? top[0] });
     }
     return out;
-  }, [sessions]);
+  }, [sessions, today]);
 
   const list = useMemo(() => {
     const l = [...sessions].sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1));

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   AlertTriangle, ArrowUpRight, Bookmark, BookmarkCheck, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, SlidersHorizontal, Trash2, X,
 } from 'lucide-react';
@@ -14,6 +14,7 @@ import {
 import { uid, update, useStore, type Protocol } from '../lib/store';
 import { adherence } from './Home';
 import { pl } from '../lib/text';
+import { useToday } from '../lib/useToday';
 
 type Tab = 'busca' | 'protocolos' | 'salvos';
 
@@ -33,13 +34,16 @@ export function Research({ active }: { active: boolean }) {
       <Segmented label="Seção" value={tab} onChange={setTab}
         options={[{ id: 'busca', label: 'Pesquisa' }, { id: 'protocolos', label: 'Protocolos' }, { id: 'salvos', label: 'Salvos' }]} />
       <div style={{ height: 14 }} />
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-          {tab === 'busca' && <SearchPane inputRef={searchRef} pendingQuery={pendingQuery} clearPending={() => setPendingQuery(null)} />}
-          {tab === 'protocolos' && <Protocols onOpen={setProtocolSheet} />}
-          {tab === 'salvos' && <SavedPane />}
+      {/* All three panes stay mounted: switching sections used to unmount the search pane, which
+          cancelled the running search and threw away its results. */}
+      {(['busca', 'protocolos', 'salvos'] as const).map((id) => (
+        <motion.div key={id} hidden={tab !== id} initial={false}
+          animate={tab === id ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }} transition={{ duration: 0.16 }}>
+          {id === 'busca' && <SearchPane inputRef={searchRef} pendingQuery={pendingQuery} clearPending={() => setPendingQuery(null)} />}
+          {id === 'protocolos' && <Protocols onOpen={setProtocolSheet} />}
+          {id === 'salvos' && <SavedPane />}
         </motion.div>
-      </AnimatePresence>
+      ))}
       <ProtocolSheet value={protocolSheet} onClose={() => setProtocolSheet(null)}
         onResearch={(q) => { setProtocolSheet(null); setPendingQuery(q); setTab('busca'); }} />
     </Screen>
@@ -374,7 +378,7 @@ function Spark({ values }: { values: number[] }) {
 
 function Protocols({ onOpen }: { onOpen: (p: Protocol | 'new') => void }) {
   const protocols = useStore((s) => s.protocols);
-  const today = todayKey();
+  const today = useToday();
   const sorted = useMemo(() => [...protocols].sort((a, b) => Number(b.active) - Number(a.active) || b.createdAt - a.createdAt), [protocols]);
   return (
     <div>

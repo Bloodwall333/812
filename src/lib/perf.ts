@@ -13,6 +13,8 @@ const STATS_KEY = '812.perf.stats';
 export type Tier = 'full' | 'lite';
 
 const root = document.documentElement;
+/** localStorage can throw (quota, private mode): diagnostics must never break the app. */
+const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 let tier: Tier = (localStorage.getItem(TIER_KEY) as Tier) === 'lite' ? 'lite' : 'full';
 root.dataset.tier = tier;
 
@@ -24,8 +26,9 @@ export const perfTier = () => tier;
 export function setTier(t: Tier, reason?: string) {
   tier = t;
   root.dataset.tier = t;
-  localStorage.setItem(TIER_KEY, t);
-  if (last) { last = { ...last, tier: t, reason }; localStorage.setItem(STATS_KEY, JSON.stringify(last)); }
+  save(TIER_KEY, t);
+  if (t === 'full') strikes = 0;
+  if (last) { last = { ...last, tier: t, reason }; save(STATS_KEY, JSON.stringify(last)); }
   window.dispatchEvent(new Event('glass:refresh'));
 }
 
@@ -52,7 +55,7 @@ function evaluate() {
   // observed frame as the refresh interval.
   const vsync = Math.max(6.9, Math.min(16.7, f[Math.floor(f.length * 0.1)]));
   last = { p50: q(0.5), p75: q(0.75), p95: q(0.95), frames: f.length, at: Date.now(), tier };
-  localStorage.setItem(STATS_KEY, JSON.stringify(last));
+  save(STATS_KEY, JSON.stringify(last));
   if (tier === 'full' && last.p75 > vsync * 1.6 + 4) {
     if (++strikes >= 2) setTier('lite', `quadros lentos (p75 ${last.p75} ms)`);
   } else strikes = Math.max(0, strikes - 1);

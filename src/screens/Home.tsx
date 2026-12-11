@@ -8,6 +8,7 @@ import { LiquidGlass } from '../glass/LiquidGlass';
 import { GlassButton, GlassSlider, Ring, Sheet, spring, Stepper, useConfirm, useToast } from '../glass/ui';
 import { daysBetween, longDate, startOfWeek, streak, time, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
+import { useToday } from '../lib/useToday';
 import { uid, update, useStore, type Counter } from '../lib/store';
 import { SessionSheet } from './Training';
 
@@ -48,7 +49,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
   const [counterEdit, setCounterEdit] = useState<Counter | 'new' | null>(null);
   const [pulse, setPulse] = useState(0);
 
-  const today = todayKey();
+  const today = useToday();
   const todayWater = useMemo(() => water.filter((w) => todayKey(new Date(w.t)) === today).sort((a, b) => b.t - a.t), [water, today]);
   const total = todayWater.reduce((a, w) => a + w.ml, 0);
   const pct = total / settings.waterGoal;
@@ -65,11 +66,9 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
     const before = total;
     const idAdded = addWater(ml);
     setPulse((p) => p + 1);
-    if (before < settings.waterGoal && before + ml >= settings.waterGoal) { haptic.success(); toast('Meta de água batida. Respeito.'); }
-    else {
-      haptic.medium();
-      toast(`+${ml} ml às ${time(Date.now())}`, { label: 'Desfazer', run: () => update((s) => { s.water = s.water.filter((w) => w.id !== idAdded); }) });
-    }
+    const undo = { label: 'Desfazer', run: () => update((s) => { s.water = s.water.filter((w) => w.id !== idAdded); }) };
+    if (before < settings.waterGoal && before + ml >= settings.waterGoal) { haptic.success(); toast('Meta de água batida. Respeito.', undo); }
+    else { haptic.medium(); toast(`+${ml} ml às ${time(Date.now())}`, undo); }
   };
 
   useFab('home', () => drink(settings.cupSize));
@@ -86,7 +85,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
     });
   }, [today, days, water, settings.waterGoal]);
 
-  const hour = new Date().getHours();
+  const hour = new Date().getHours(); // re-evaluated on every render (state, resume, midnight)
   const greet = hour < 5 ? 'Boa madrugada' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
 
   return (

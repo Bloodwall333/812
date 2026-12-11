@@ -1,5 +1,12 @@
 name: APK 812
 
+# Every push: typecheck, build and a signed, verified APK (artifact).
+# A GitHub Release (what the in-app updater installs) is published only when:
+#   1. the APK is signed with THE 812 key (certificate pinned below), and
+#   2. the version in package.json has no release yet.
+# So a push from a branch without the key, or without a version bump, can never ship
+# an update that refuses to install over the copy already on the phone.
+
 on:
   push:
     branches: ['**']
@@ -12,14 +19,34 @@ concurrency:
   group: apk-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # SHA-256 of the certificate that signed v1.0.1 … v1.0.7. Never change this unless you
+  # deliberately want every phone to uninstall and reinstall the app.
+  SIGNING_CERT_SHA256: b1551a487f096de79c8a4f057b1e10806082e98516c248229aaf5a235be20439
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      VERSION: 1.0.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Versão (package.json)
+        id: ver
+        run: |
+          set -euo pipefail
+          V="$(node -p "require('./package.json').version")"
+          [[ "$V" =~ ^1\.0\.([0-9]+)$ ]] || { echo "::error::package.json version deve ser 1.0.N (o updater lê N como versionCode). Achei: $V"; exit 1; }
+          CODE="${BASH_REMATCH[1]}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$V" > /dev/null; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::v$V já foi publicada. Este build só verifica; para lançar, suba a versão em package.json."
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Versão $V (versionCode $CODE)"
 
       - uses: actions/setup-node@v4
         with:
@@ -45,13 +72,16 @@ jobs:
         run: npm run typecheck
 
       - name: Build web
+        env:
+          APP_BUILD: ${{ steps.ver.outputs.code }}
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: npx vite build
 
       - name: Capacitor sync
         run: npx cap sync android
 
-      # Same key on every build, so new versions install over the old one without losing data.
-      # Priority: repository secrets → key kept in the Actions cache → new key (first run only).
+      # Priority: repository secrets → key kept in the Actions cache (only reachable from the
+      # branch that created it) → throwaway key (build check only, never released).
       - name: Restaurar chave de assinatura
         uses: actions/cache@v4
         with:
@@ -59,32 +89,40 @@ jobs:
           key: 812-signing-v1
 
       - name: Preparar assinatura
+        id: sign
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          DIR="$HOME/.812-signing"; mkdir -p "$DIR"
+          DIR="$HOME/.812-signing"; TMP="$RUNNER_TEMP/throwaway"
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$DIR/release.jks"
-            printf '%s' "$KEYSTORE_PASSWORD" > "$DIR/pass"
-            echo "Usando keystore dos secrets"
-          elif [ ! -f "$DIR/release.jks" ]; then
-            head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28 > "$DIR/pass"
-            keytool -genkeypair -keystore "$DIR/release.jks" -alias app812 -keyalg RSA -keysize 4096 \
-              -validity 10000 -storepass "$(cat "$DIR/pass")" -keypass "$(cat "$DIR/pass")" -dname "CN=812, O=812, C=BR"
-            echo "::warning::Nova chave criada e guardada no cache. Para torná-la permanente, configure os secrets KEYSTORE_B64 e KEYSTORE_PASSWORD (veja o README)."
+            mkdir -p "$TMP"; echo "$KEYSTORE_B64" | base64 -d > "$TMP/release.jks"
+            printf '%s' "$KEYSTORE_PASSWORD" > "$TMP/pass"; K="$TMP"; SRC=secrets
+          elif [ -f "$DIR/release.jks" ] && [ -f "$DIR/pass" ]; then
+            K="$DIR"; SRC=cache
           else
-            echo "Usando keystore do cache"
+            # No real key on this branch: sign with a disposable key so the build is still verified.
+            # It is written OUTSIDE the cached folder, so it can never be mistaken for the real key.
+            mkdir -p "$TMP"; head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28 > "$TMP/pass"
+            keytool -genkeypair -keystore "$TMP/release.jks" -alias app812 -keyalg RSA -keysize 2048 -validity 30 \
+              -storepass "$(cat "$TMP/pass")" -keypass "$(cat "$TMP/pass")" -dname "CN=812 build check" > /dev/null
+            K="$TMP"; SRC=throwaway
+            echo "::warning::Sem a chave do 812 neste branch: APK assinado com chave descartável só para verificação. Nada será publicado."
           fi
-          P="$(cat "$DIR/pass")"
-          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=app812\nkeyPassword=%s\n' "$DIR/release.jks" "$P" "$P" > android/keystore.properties
+          echo "source=$SRC" >> "$GITHUB_OUTPUT"
+          P="$(cat "$K/pass")"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=app812\nkeyPassword=%s\n' "$K/release.jks" "$P" "$P" > android/keystore.properties
 
       - name: Compilar APK release
         working-directory: android
-        run: ./gradlew --no-daemon --stacktrace assembleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION
+        run: ./gradlew --no-daemon --stacktrace assembleRelease -PversionCode=${{ steps.ver.outputs.code }} -PversionName=${{ steps.ver.outputs.version }}
 
       - name: Verificar assinatura e integridade
+        id: verify
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          CODE: ${{ steps.ver.outputs.code }}
         run: |
           set -euo pipefail
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
@@ -94,11 +132,37 @@ jobs:
           "$BT/apksigner" verify --verbose --print-certs "$APK" | tee signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" signature.txt
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|application-label:|sdkVersion|targetSdkVersion" | tee -a signature.txt
+          grep -q "package: name='app.oitodoze.app812' versionCode='$CODE' versionName='$VERSION'" signature.txt
+          CERT="$(grep -m1 -oP 'Signer( #1)?: certificate SHA-256 digest: \K[0-9a-f]{64}' signature.txt)"
+          if [ "$CERT" = "$SIGNING_CERT_SHA256" ]; then
+            echo "official=true" >> "$GITHUB_OUTPUT"; echo "Assinado com a chave oficial do 812"
+          else
+            echo "official=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Certificado $CERT ≠ chave oficial. Este APK NÃO instala por cima do 812 do celular e não será publicado."
+          fi
           mkdir -p out
           cp "$APK" "out/812-v$VERSION.apk"
           (cd out && sha256sum "812-v$VERSION.apk" > "812-v$VERSION.apk.sha256")
           cp signature.txt out/assinatura.txt
           cat out/*.sha256
+
+      # The cached key only lives while builds keep touching it (7 days) and only on its own branch.
+      # With an ADMIN_TOKEN secret (fine-grained PAT, this repo, "Secrets: read and write"), the build
+      # copies it into the repository secrets once, which makes it permanent and usable from any branch.
+      - name: Tornar a chave permanente (secrets)
+        if: steps.sign.outputs.source == 'cache' && steps.verify.outputs.official == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::notice::Chave ainda só no cache deste branch. Crie o secret ADMIN_TOKEN (veja o README) para torná-la permanente."
+            exit 0
+          fi
+          DIR="$HOME/.812-signing"
+          base64 -w0 "$DIR/release.jks" | gh secret set KEYSTORE_B64 --repo "$GITHUB_REPOSITORY"
+          gh secret set KEYSTORE_PASSWORD --repo "$GITHUB_REPOSITORY" < "$DIR/pass"
+          echo "::notice::Chave copiada para os secrets KEYSTORE_B64/KEYSTORE_PASSWORD. Pode apagar o ADMIN_TOKEN."
 
       - name: Notas da versão
         run: |
@@ -106,15 +170,17 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: 812-v${{ env.VERSION }}
+          name: 812-v${{ steps.ver.outputs.version }}-${{ github.run_number }}
           path: out/*
           if-no-files-found: error
+          retention-days: 14
 
       - name: Publicar Release (download direto no celular)
+        if: steps.verify.outputs.official == 'true' && steps.ver.outputs.released == 'false'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VERSION }}
-          name: 812 v${{ env.VERSION }}
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: 812 v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           body_path: release-body.md

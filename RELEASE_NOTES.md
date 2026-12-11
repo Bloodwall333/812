@@ -1,8 +1,9 @@
-- Troca de aba muito mais rápida: resposta ao toque caiu de 200–440 ms para 40–64 ms (medido com CPU 4x mais lenta)
-- Diagnóstico automático de fluidez: o app mede os quadros no seu aparelho e alivia o vidro sozinho se precisar
-- Vidro com refração inteira parado e desfoque leve durante a rolagem, sem engasgo
-- Telas não redesenham à toa ao trocar de aba; seleção da dock reage no mesmo toque
-- Card de água se adapta a celulares estreitos (360 e 320 dp) sem texto encavalado
-- Tamanho de fonte do sistema respeitado até 115% sem quebrar o layout
-- Ajustes: linha de diagnóstico de fluidez e botão "Procurar atualização"
-- Busca: texto de exemplo termina com reticências em vez de cortar letra
+- Virada do dia corrigida: com o app aberto (ou em segundo plano) depois da meia-noite, água, semana, sequência e rotina já mudam para o novo dia sozinhos
+- Looksmax: trocar para Protocolos ou Salvos não apaga mais a busca em andamento nem os resultados
+- "Desfazer" também aparece quando o copo bate a meta de água
+- Capas de links em http agora carregam (antes o Android bloqueava)
+- Erro ao salvar (armazenamento cheio) agora avisa na hora, em vez de só aparecer escondido nos Ajustes
+- Ajustes mostra a versão real e as fontes de busca certas; a tela não redesenha a cada toque em outra aba
+- Atualizador mais rígido: recusa APK sem assinatura legível e não deixa instalação pela metade no sistema
+- Publicação blindada: só sai atualização assinada com a chave oficial do 812, então ela sempre instala por cima sem perder dados
+- Segurança: dependência de build vulnerável (tar) corrigida e plugin sem uso removido

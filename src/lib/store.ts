@@ -228,17 +228,33 @@ function load(): State {
 let state: State = load();
 const listeners = new Set<() => void>();
 let saveTimer = 0;
-export let lastSaveError: string | null = null;
+let lastSaveError: string | null = null;
+const errorListeners = new Set<() => void>();
+
+function setSaveError(e: string | null) {
+  if (e === lastSaveError) return;
+  lastSaveError = e;
+  errorListeners.forEach((l) => l());
+  // surfaced as a toast by the app shell: a silent failure here means data loss on the next restart
+  if (e) window.dispatchEvent(new CustomEvent('store:save-error', { detail: e }));
+}
 
 function persistNow() {
   window.clearTimeout(saveTimer);
   saveTimer = 0;
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
-    lastSaveError = null;
+    setSaveError(null);
   } catch (e) {
-    lastSaveError = e instanceof Error ? e.message : 'Falha ao salvar';
+    setSaveError(e instanceof Error ? e.message : 'Falha ao salvar');
   }
+}
+
+export function useSaveError() {
+  return useSyncExternalStore(
+    (cb) => { errorListeners.add(cb); return () => errorListeners.delete(cb); },
+    () => lastSaveError,
+  );
 }
 export const flush = () => { if (saveTimer) persistNow(); };
 

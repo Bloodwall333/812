@@ -11,24 +11,38 @@ App Android pessoal com visual iOS 26/27 **Liquid Glass**, fundo AMOLED (`#00000
 
 ## Como obter o APK
 
-Todo push dispara o workflow **APK 812** (aba *Actions*), que compila, assina, verifica a assinatura
-(`apksigner` v2/v3, `zipalign`, SHA-256) e publica em **Releases**. Abra a Release mais recente no celular e baixe o `.apk`.
+Todo push dispara o workflow **APK 812** (aba *Actions*): typecheck, build, APK assinado e verificado
+(`apksigner` v2/v3, `zipalign`, SHA-256), enviado como *artifact*.
 
-### Assinatura permanente (recomendado)
-Sem configurar nada, a chave fica no cache das Actions (expira após 7 dias sem builds; aí a próxima versão
-exigirá desinstalar a anterior). Para uma chave permanente, crie em *Settings → Secrets and variables → Actions*:
+Uma **Release** (o que o app baixa e instala sozinho) só é publicada quando:
 
-- `KEYSTORE_B64`: `base64 -w0 sua-chave.jks`
-- `KEYSTORE_PASSWORD`: senha da keystore (alias `app812`)
+1. o APK foi assinado com **a chave oficial do 812** — o certificado está fixado no workflow
+   (`SIGNING_CERT_SHA256`); com outra chave o APK não instalaria por cima e o build não publica;
+2. a versão de `package.json` ainda não tem Release.
 
-Gerar uma chave: `keytool -genkeypair -keystore sua-chave.jks -alias app812 -keyalg RSA -keysize 4096 -validity 10000`
+### Lançar uma atualização
+1. Suba a versão em `package.json`: `1.0.N` → `1.0.N+1` (o `N` vira o `versionCode`; o updater compara por ele).
+2. Escreva as novidades em `RELEASE_NOTES.md` (linhas começando com `- ` viram o cartão de atualização).
+3. Push num branch que tenha a chave (veja abaixo). O app avisa sozinho em até ~20 min ou em *Ajustes → Procurar atualização*.
+
+### Chave de assinatura (importante)
+As versões 1.0.1–1.0.8 foram assinadas pela chave criada no primeiro build e guardada no **cache das Actions**.
+Esse cache só é visível no branch `claude/app-812` e expira após 7 dias sem builds. Se sumir, nenhuma
+atualização instala mais por cima — seria preciso desinstalar e perder os dados.
+
+**Torne-a permanente (uma vez só):**
+1. GitHub → *Settings → Developer settings → Personal access tokens → Fine-grained*: crie um token só para
+   este repositório com a permissão **Secrets: Read and write**.
+2. Neste repositório: *Settings → Secrets and variables → Actions → New repository secret*, nome `ADMIN_TOKEN`.
+3. Rode o workflow no branch `claude/app-812` (push ou *Run workflow*). Ele copia a chave do cache para os secrets
+   `KEYSTORE_B64` / `KEYSTORE_PASSWORD`. Depois disso a chave funciona em qualquer branch e o `ADMIN_TOKEN` pode ser apagado.
 
 ## Desenvolvimento
 ```bash
 npm ci
 npm run dev                 # navegador
 npm run build && npx cap sync android
-cd android && ./gradlew assembleRelease
+cd android && ./gradlew assembleRelease -PversionCode=8 -PversionName=1.0.8
 node scripts/icons.mjs      # regenera ícones a partir de scripts/icon-source.jpg
 ```
 Requer Node 24+ e JDK 21.
