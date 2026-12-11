@@ -1,0 +1,322 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { CalendarDays, Check, Dumbbell, Plus, Swords, Timer, Trash2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Belt } from '../components/Belt';
+import { Heatmap } from '../components/Heatmap';
+import { Screen, useFab } from '../components/Screen';
+import { Sheet, spring, Stepper, useConfirm, useToast } from '../glass/ui';
+import { addDays, bestStreak, shortDate, startOfWeek, streak, todayKey } from '../lib/date';
+import { haptic } from '../lib/native';
+import { BELTS, MODALITIES, uid, update, useStore, type Session } from '../lib/store';
+
+const MOD_COLORS: Record<string, string> = {
+  'Jiu-jitsu': '#0A84FF', 'No-gi': '#64D2FF', 'Musculação': '#FF9F0A', 'Calistenia': '#30D158', 'Muay Thai': '#FF453A',
+  'Boxe': '#FF375F', 'Wrestling': '#BF5AF2', 'Judô': '#5E5CE6', 'MMA': '#FFD60A', 'Corrida': '#66D4CF', 'Mobilidade': '#AC8E68', 'Outro': '#8E8E93',
+};
+export const modColor = (m: string) => MOD_COLORS[m] ?? '#8E8E93';
+const isGrappling = (m: string) => ['Jiu-jitsu', 'No-gi', 'Wrestling', 'Judô', 'MMA', 'Muay Thai', 'Boxe'].includes(m);
+
+export function Training({ active }: { active: boolean }) {
+  const sessions = useStore((s) => s.sessions);
+  const belt = useStore((s) => s.belt);
+  const tasks = useStore((s) => s.tasks);
+  const goal = useStore((s) => s.settings.trainingGoalWeek);
+  const [sheet, setSheet] = useState<{ edit?: Session; date?: string } | null>(null);
+  const [beltOpen, setBeltOpen] = useState(false);
+  const [dayFilter, setDayFilter] = useState<string | null>(null);
+  const [taskText, setTaskText] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const confirm = useConfirm();
+
+  useFab('treino', () => setSheet({}));
+
+  const today = todayKey();
+  const stats = useMemo(() => {
+    const days = new Set(sessions.map((s) => s.date));
+    const counts = new Map<string, number>();
+    sessions.forEach((s) => counts.set(s.date, (counts.get(s.date) ?? 0) + 1));
+    const monthPrefix = today.slice(0, 7);
+    const ws = startOfWeek(today);
+    const last30 = addDays(today, -29);
+    const byMod = new Map<string, number>();
+    sessions.filter((s) => s.date >= last30).forEach((s) => byMod.set(s.type, (byMod.get(s.type) ?? 0) + 1));
+    const minutes = sessions.reduce((a, s) => a + s.minutes, 0);
+    const mat = sessions.filter((s) => isGrappling(s.type)).reduce((a, s) => a + s.minutes, 0);
+    return {
+      days, counts,
+      streak: streak(days), best: bestStreak(days),
+      month: new Set(sessions.filter((s) => s.date.startsWith(monthPrefix)).map((s) => s.date)).size,
+      week: new Set(sessions.filter((s) => s.date >= ws).map((s) => s.date)).size,
+      hours: Math.round(minutes / 6) / 10, matHours: Math.round(mat / 6) / 10,
+      byMod: [...byMod].sort((a, b) => b[1] - a[1]),
+      total30: [...byMod.values()].reduce((a, b) => a + b, 0),
+    };
+  }, [sessions, today]);
+
+  const list = useMemo(() => {
+    const l = [...sessions].sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1));
+    return dayFilter ? l.filter((s) => s.date === dayFilter) : l;
+  }, [sessions, dayFilter]);
+  const shown = showAll || dayFilter ? list : list.slice(0, 12);
+
+  const beltInfo = BELTS.find((b) => b.id === belt.color)!;
+  const openTasks = tasks.filter((t) => !t.done);
+  const doneTasks = tasks.filter((t) => t.done);
+
+  const addTask = () => {
+    const t = taskText.trim();
+    if (!t) return;
+    update((s) => { s.tasks.unshift({ id: uid(), text: t, done: false, createdAt: Date.now() }); });
+    setTaskText('');
+    haptic.light();
+  };
+
+  return (
+    <Screen active={active} title="Treino" subtitle="Jiu-jitsu, musculação, calistenia e artes marciais">
+      {/* belt */}
+      <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setBeltOpen(true)}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+          <span style={{ fontWeight: 700, fontSize: 19 }} className="serif">Faixa {beltInfo.label}</span>
+          <span className="footnote">{belt.degrees} grau{belt.degrees === 1 ? '' : 's'} · desde {shortDate(belt.since)}</span>
+        </div>
+        <Belt color={belt.color} degrees={belt.degrees} />
+      </button>
+
+      {/* stats */}
+      <div className="grid2" style={{ marginTop: 12 }}>
+        <div className="card">
+          <div className="footnote">Sequência</div>
+          <div className="stat">{stats.streak}<small>dias</small></div>
+          <div className="caption">recorde {stats.best}</div>
+        </div>
+        <div className="card">
+          <div className="footnote">Esta semana</div>
+          <div className="stat">{stats.week}<small>/{goal}</small></div>
+          <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+            {Array.from({ length: goal }).map((_, i) => (
+              <motion.span key={i} initial={false} animate={{ background: i < stats.week ? '#30D158' : 'rgba(255,255,255,.12)' }}
+                style={{ flex: 1, height: 5, borderRadius: 4 }} />
+            ))}
+          </div>
+        </div>
+        <div className="card">
+          <div className="footnote">Dias no mês</div>
+          <div className="stat">{stats.month}</div>
+          <div className="caption">{stats.days.size} dias no total</div>
+        </div>
+        <div className="card">
+          <div className="footnote">Horas de tatame</div>
+          <div className="stat">{stats.matHours.toLocaleString('pt-BR')}<small>h</small></div>
+          <div className="caption">{stats.hours.toLocaleString('pt-BR')} h em tudo</div>
+        </div>
+      </div>
+
+      {/* heatmap */}
+      <div className="section-title">Frequência {dayFilter && <small role="button" onClick={() => setDayFilter(null)}>Limpar filtro</small>}</div>
+      <div className="card">
+        <Heatmap counts={stats.counts} onPick={(d) => { haptic.select(); setDayFilter(d === dayFilter ? null : d); }} />
+        {stats.total30 > 0 && (
+          <>
+            <div style={{ display: 'flex', height: 10, borderRadius: 6, overflow: 'hidden', marginTop: 16, gap: 2 }}>
+              {stats.byMod.map(([m, n]) => <div key={m} style={{ flex: n, background: modColor(m) }} />)}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: 8 }}>
+              {stats.byMod.map(([m, n]) => (
+                <span key={m} className="caption" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--label2)' }}>
+                  <span style={{ width: 8, height: 8, borderRadius: 9, background: modColor(m) }} />{m} {n}
+                </span>
+              ))}
+              <span className="caption">· últimos 30 dias</span>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* sessions */}
+      <div className="section-title">
+        {dayFilter ? shortDate(dayFilter) : 'Histórico'}
+        <small role="button" onClick={() => setSheet({ date: dayFilter ?? undefined })}>Registrar</small>
+      </div>
+      {shown.length === 0 ? (
+        <div className="card empty">
+          <Swords size={34} />
+          <div>{dayFilter ? 'Nenhum treino neste dia.' : 'Nenhum treino ainda. Toque no + e comece a contar.'}</div>
+          {dayFilter && <button className="pill on" style={{ marginTop: 12 }} onClick={() => setSheet({ date: dayFilter })}>Registrar neste dia</button>}
+        </div>
+      ) : (
+        <div className="group">
+          <AnimatePresence initial={false}>
+            {shown.map((s) => (
+              <motion.button layout key={s.id} className="row" onClick={() => setSheet({ edit: s })}
+                initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }} transition={spring}>
+                <span className="icon-tile" style={{ background: modColor(s.type) }}>
+                  {isGrappling(s.type) ? <Swords size={18} color="#fff" /> : <Dumbbell size={18} color="#fff" />}
+                </span>
+                <span className="grow">
+                  <div className="title">{s.type}</div>
+                  <div className="sub">{shortDate(s.date)} · {s.minutes} min{s.notes ? ' · ' + s.notes : ''}</div>
+                </span>
+                <span style={{ display: 'flex', gap: 3 }}>
+                  {[1, 2, 3, 4, 5].map((i) => <span key={i} style={{ width: 5, height: 14, borderRadius: 3, background: i <= s.intensity ? modColor(s.type) : 'rgba(255,255,255,.12)' }} />)}
+                </span>
+              </motion.button>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
+      {!dayFilter && list.length > 12 && (
+        <button className="pill wide" style={{ marginTop: 10 }} onClick={() => setShowAll((v) => !v)}>
+          {showAll ? 'Mostrar menos' : `Ver todos (${list.length})`}
+        </button>
+      )}
+
+      {/* tasks */}
+      <div className="section-title">Tarefas de treino
+        {doneTasks.length > 0 && <small role="button" onClick={async () => {
+          if (await confirm({ title: 'Limpar concluídas?', message: `${doneTasks.length} tarefa(s)`, confirm: 'Limpar', destructive: true }))
+            update((s) => { s.tasks = s.tasks.filter((t) => !t.done); });
+        }}>Limpar feitas</small>}
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input className="field" value={taskText} onChange={(e) => setTaskText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTask()}
+          placeholder="Ex.: drillar raspagem de gancho 50x" maxLength={300} enterKeyHint="done" />
+        <button className="circle-btn" aria-label="Adicionar tarefa" onClick={addTask} style={{ width: 48, height: 48, background: taskText.trim() ? '#fff' : undefined, color: taskText.trim() ? '#000' : '#fff' }}>
+          <Plus size={22} />
+        </button>
+      </div>
+      {tasks.length > 0 && (
+        <div className="group" style={{ marginTop: 10 }}>
+          <AnimatePresence initial={false}>
+            {[...openTasks, ...doneTasks].map((t) => (
+              <motion.div layout key={t.id} className="row plain" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }} transition={spring}>
+                <button aria-label={t.done ? 'Desmarcar' : 'Concluir'} onClick={() => {
+                  haptic.light();
+                  update((s) => { const x = s.tasks.find((y) => y.id === t.id); if (x) { x.done = !x.done; x.doneAt = x.done ? Date.now() : undefined; } });
+                }} style={{ width: 26, height: 26, borderRadius: 99, flexShrink: 0, display: 'grid', placeItems: 'center',
+                  background: t.done ? '#0A84FF' : 'transparent', boxShadow: t.done ? 'none' : 'inset 0 0 0 2px rgba(255,255,255,.3)' }}>
+                  {t.done && <Check size={15} strokeWidth={3} />}
+                </button>
+                <span className="grow" style={{ fontSize: 16, color: t.done ? 'var(--label3)' : '#fff', textDecoration: t.done ? 'line-through' : 'none', wordBreak: 'break-word' }}>{t.text}</span>
+                <button aria-label="Apagar tarefa" onClick={() => update((s) => { s.tasks = s.tasks.filter((x) => x.id !== t.id); })} style={{ color: 'var(--label3)', padding: 6 }}>
+                  <X size={18} />
+                </button>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
+
+      <SessionSheet open={!!sheet} onClose={() => setSheet(null)} edit={sheet?.edit} date={sheet?.date} />
+      <BeltSheet open={beltOpen} onClose={() => setBeltOpen(false)} />
+    </Screen>
+  );
+}
+
+export function SessionSheet({ open, onClose, edit, date }: { open: boolean; onClose: () => void; edit?: Session; date?: string }) {
+  const [type, setType] = useState('Jiu-jitsu');
+  const [d, setD] = useState(todayKey());
+  const [minutes, setMinutes] = useState(60);
+  const [intensity, setIntensity] = useState(3);
+  const [notes, setNotes] = useState('');
+  const [prevOpen, setPrevOpen] = useState(false);
+  const lastType = useStore((s) => s.sessions[s.sessions.length - 1]?.type);
+  const confirm = useConfirm();
+  const toast = useToast();
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setType(edit?.type ?? lastType ?? 'Jiu-jitsu'); setD(edit?.date ?? date ?? todayKey());
+      setMinutes(edit?.minutes ?? 60); setIntensity(edit?.intensity ?? 3); setNotes(edit?.notes ?? '');
+    }
+  }
+  const save = () => {
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayKey() ? d : todayKey();
+    update((s) => {
+      if (edit) {
+        const x = s.sessions.find((y) => y.id === edit.id);
+        if (x) Object.assign(x, { type, date: safeDate, minutes, intensity, notes: notes.trim() });
+      } else {
+        s.sessions.push({ id: uid(), type, date: safeDate, minutes, intensity, notes: notes.trim(), createdAt: Date.now() });
+      }
+    });
+    haptic.success();
+    toast(edit ? 'Treino atualizado' : `${type} registrado · ${shortDate(safeDate)}`);
+    onClose();
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title={edit ? 'Editar treino' : 'Registrar treino'} right={<button className="pill on" onClick={save}>Salvar</button>}>
+      <label className="lbl">Modalidade</label>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {MODALITIES.map((m) => (
+          <button key={m} className="pill" onClick={() => { haptic.select(); setType(m); }}
+            style={type === m ? { background: modColor(m), color: '#fff', boxShadow: 'none' } : undefined}>{m}</button>
+        ))}
+      </div>
+      <label className="lbl">Data</label>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        {[0, -1, -2].map((n) => {
+          const k = addDays(todayKey(), n);
+          return <button key={n} className={'pill ' + (d === k ? 'on' : '')} onClick={() => setD(k)}>{shortDate(k)}</button>;
+        })}
+        <label className="pill" style={{ position: 'relative', overflow: 'hidden' }}>
+          <CalendarDays size={16} /> {[0, -1, -2].some((n) => addDays(todayKey(), n) === d) ? 'Outra' : shortDate(d)}
+          <input type="date" value={d} max={todayKey()} onChange={(e) => e.target.value && setD(e.target.value)}
+            style={{ position: 'absolute', inset: 0, opacity: 0 }} aria-label="Escolher data" />
+        </label>
+      </div>
+      <label className="lbl">Duração</label>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--label2)' }}><Timer size={18} /> minutos</span>
+        <Stepper value={minutes} onChange={setMinutes} min={0} max={600} step={15} />
+      </div>
+      <div className="chips" style={{ marginTop: 8 }}>
+        {[30, 45, 60, 75, 90, 120].map((m) => <button key={m} className={'pill ' + (minutes === m ? 'on' : '')} onClick={() => setMinutes(m)}>{m}</button>)}
+      </div>
+      <label className="lbl">Intensidade</label>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 6 }}>
+        {['Leve', 'Moderado', 'Forte', 'Pesado', 'Guerra'].map((l, i) => (
+          <button key={l} onClick={() => { haptic.select(); setIntensity(i + 1); }} className="pill"
+            style={{ height: 44, fontSize: 13, padding: 0, ...(intensity === i + 1 ? { background: modColor(type), color: '#fff', boxShadow: 'none' } : {}) }}>{l}</button>
+        ))}
+      </div>
+      <label className="lbl">O que rolou</label>
+      <textarea className="field" value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} maxLength={5000}
+        placeholder="Posições treinadas, finalizações, o que corrigir no próximo…" />
+      {edit && (
+        <button className="pill big wide danger" style={{ marginTop: 18 }} onClick={async () => {
+          if (await confirm({ title: 'Apagar este treino?', confirm: 'Apagar', destructive: true })) {
+            update((s) => { s.sessions = s.sessions.filter((x) => x.id !== edit.id); });
+            onClose();
+          }
+        }}><Trash2 size={18} /> Apagar treino</button>
+      )}
+    </Sheet>
+  );
+}
+
+function BeltSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const belt = useStore((s) => s.belt);
+  return (
+    <Sheet open={open} onClose={onClose} title="Sua faixa">
+      <div style={{ margin: '6px 0 10px' }}><Belt color={belt.color} degrees={belt.degrees} /></div>
+      <label className="lbl">Cor</label>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+        {BELTS.map((b) => (
+          <button key={b.id} className="pill" onClick={() => { haptic.select(); update((s) => { if (s.belt.color !== b.id) { s.belt.color = b.id; s.belt.degrees = 0; s.belt.since = todayKey(); } }); }}
+            style={{ height: 44, padding: 0, ...(belt.color === b.id ? { boxShadow: '0 0 0 2px #fff' } : {}) }}>
+            <span style={{ width: 14, height: 14, borderRadius: 4, background: b.fill, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.3)' }} />
+            <span style={{ fontSize: 13 }}>{b.label}</span>
+          </button>
+        ))}
+      </div>
+      <label className="lbl">Graus</label>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span className="footnote">Listras brancas na ponteira</span>
+        <Stepper value={belt.degrees} min={0} max={6} onChange={(v) => update((s) => { s.belt.degrees = v; })} />
+      </div>
+      <label className="lbl">Graduado em</label>
+      <input className="field" type="date" value={belt.since} max={todayKey()} onChange={(e) => e.target.value && update((s) => { s.belt.since = e.target.value; })} />
+      <div style={{ height: 12 }} />
+    </Sheet>
+  );
+}

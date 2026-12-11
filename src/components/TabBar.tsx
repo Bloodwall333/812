@@ -1,0 +1,123 @@
+import { animate, motion, useMotionValue, useTransform, useVelocity } from 'motion/react';
+import { House, NotebookPen, Plus, ScanFace, Swords } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { LiquidGlass } from '../glass/LiquidGlass';
+import { spring } from '../glass/ui';
+import { haptic } from '../lib/native';
+
+export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas';
+export const TABS: { id: TabId; label: string; Icon: typeof House }[] = [
+  { id: 'home', label: 'Hoje', Icon: House },
+  { id: 'treino', label: 'Treino', Icon: Swords },
+  { id: 'pesquisa', label: 'Looksmax', Icon: ScanFace },
+  { id: 'notas', label: 'Notas', Icon: NotebookPen },
+];
+
+const TAB_COLORS: Record<TabId, string> = { home: '#64D2FF', treino: '#30D158', pesquisa: '#BF5AF2', notas: '#FFFFFF' };
+
+export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: TabId) => void; onFab: () => void }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(0);
+  const index = TABS.findIndex((t) => t.id === tab);
+  const x = useMotionValue(0);
+  const vx = useVelocity(x);
+  // the lens stretches with its speed, like iOS 26
+  const scaleX = useTransform(vx, [-2500, 0, 2500], [1.35, 1, 1.35]);
+  const scaleY = useTransform(vx, [-2500, 0, 2500], [0.86, 1, 0.86]);
+  const [dragging, setDragging] = useState(false);
+  const hover = useRef(index);
+  const pad = 4;
+  const slot = w ? (w - pad * 2) / TABS.length : 0;
+
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width + 0));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!slot || dragging) return;
+    const c = animate(x, pad + index * slot, spring);
+    return () => c.stop();
+  }, [index, slot, dragging, x]);
+
+  const pick = (clientX: number) => {
+    const r = bar.current!.getBoundingClientRect();
+    const rel = Math.min(Math.max(clientX - r.left - pad, 0), r.width - pad * 2 - 1);
+    return { i: Math.floor(rel / slot), pos: Math.min(Math.max(clientX - r.left - slot / 2, pad), r.width - pad - slot) };
+  };
+
+  return (
+    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '0 14px calc(var(--sab) + 12px)', display: 'flex', gap: 10, alignItems: 'center', pointerEvents: 'none' }}>
+      <LiquidGlass borderRadius="999px" height="64px" bevel={0.3} refraction={1.2} frost={3} edgeHighlight={0.85}
+        shadowIntensity="md" glowIntensity="lg" tint="rgba(30,30,32,.45)" style={{ flex: 1, pointerEvents: 'auto' }}>
+        <div
+          ref={bar}
+          role="tablist"
+          aria-label="Navegação"
+          onPointerDown={(e) => {
+            if (!slot) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setDragging(true);
+            const { i, pos } = pick(e.clientX);
+            hover.current = i;
+            animate(x, pos, { type: 'spring', stiffness: 600, damping: 40 });
+          }}
+          onPointerMove={(e) => {
+            if (!dragging) return;
+            const { i, pos } = pick(e.clientX);
+            x.set(pos);
+            if (i !== hover.current) { hover.current = i; haptic.select(); }
+          }}
+          onPointerUp={() => {
+            if (!dragging) return;
+            setDragging(false);
+            const t = TABS[hover.current];
+            if (t && t.id !== tab) { haptic.light(); onChange(t.id); }
+            else animate(x, pad + index * slot, spring);
+          }}
+          onPointerCancel={() => setDragging(false)}
+          style={{ position: 'relative', zIndex: 2, height: '100%', display: 'grid', gridTemplateColumns: `repeat(${TABS.length}, 1fr)`, padding: pad, touchAction: 'none' }}
+        >
+          {slot > 0 && (
+            <motion.div aria-hidden
+              animate={{ scale: dragging ? 1.12 : 1 }} transition={spring}
+              style={{ position: 'absolute', top: pad, bottom: pad, left: 0, width: slot, x }}>
+              <motion.div style={{ width: '100%', height: '100%', scaleX, scaleY, borderRadius: 999,
+                background: dragging ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.13)',
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.08), 0 4px 16px rgba(0,0,0,.35)',
+                transition: 'background .2s' }} />
+            </motion.div>
+          )}
+          {TABS.map(({ id, label, Icon }) => {
+            const on = id === tab;
+            return (
+              <button key={id} role="tab" aria-selected={on} aria-label={label}
+                onClick={(e) => { if (e.detail === 0 && id !== tab) onChange(id); }}
+                style={{ position: 'relative', display: 'grid', placeItems: 'center', alignContent: 'center', gap: 2,
+                  color: on ? TAB_COLORS[id] : 'rgba(255,255,255,.75)', transition: 'color .25s' }}>
+                <motion.span animate={{ scale: on ? 1.06 : 1, y: on ? -1 : 0 }} transition={spring} style={{ display: 'grid', placeItems: 'center' }}>
+                  <Icon size={23} strokeWidth={on ? 2.3 : 1.9} />
+                </motion.span>
+                <span style={{ fontSize: 10.5, fontWeight: on ? 700 : 500, letterSpacing: '.01em' }}>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </LiquidGlass>
+
+      <motion.button whileTap={{ scale: 1.14 }} transition={spring} aria-label="Ação rápida"
+        onClick={() => { haptic.medium(); onFab(); }}
+        style={{ width: 64, height: 64, borderRadius: 999, flexShrink: 0, pointerEvents: 'auto' }}>
+        <LiquidGlass borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.3} frost={3} edgeHighlight={0.95}
+          shadowIntensity="md" glowIntensity="lg" tint="rgba(30,30,32,.45)" style={{ display: 'grid', placeItems: 'center' }}>
+          <motion.span key={tab} initial={{ rotate: -90, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} transition={spring}
+            style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', color: TAB_COLORS[tab] }}>
+            <Plus size={28} strokeWidth={2.4} />
+          </motion.span>
+        </LiquidGlass>
+      </motion.button>
+    </div>
+  );
+}

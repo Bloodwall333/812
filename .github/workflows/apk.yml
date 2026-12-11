@@ -1,0 +1,119 @@
+name: APK 812
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Android SDK 37
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-37" "platform-tools" > /dev/null || echo "AGP will fetch missing SDK parts"
+
+      - name: Dependências
+        run: npm ci
+
+      - name: Verificação de tipos (TypeScript estrito)
+        run: npm run typecheck
+
+      - name: Build web
+        run: npx vite build
+
+      - name: Capacitor sync
+        run: npx cap sync android
+
+      # Same key on every build, so new versions install over the old one without losing data.
+      # Priority: repository secrets → key kept in the Actions cache → new key (first run only).
+      - name: Restaurar chave de assinatura
+        uses: actions/cache@v4
+        with:
+          path: ~/.812-signing
+          key: 812-signing-v1
+
+      - name: Preparar assinatura
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          DIR="$HOME/.812-signing"; mkdir -p "$DIR"
+          if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$DIR/release.jks"
+            printf '%s' "$KEYSTORE_PASSWORD" > "$DIR/pass"
+            echo "Usando keystore dos secrets"
+          elif [ ! -f "$DIR/release.jks" ]; then
+            head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28 > "$DIR/pass"
+            keytool -genkeypair -keystore "$DIR/release.jks" -alias app812 -keyalg RSA -keysize 4096 \
+              -validity 10000 -storepass "$(cat "$DIR/pass")" -keypass "$(cat "$DIR/pass")" -dname "CN=812, O=812, C=BR"
+            echo "::warning::Nova chave criada e guardada no cache. Para torná-la permanente, configure os secrets KEYSTORE_B64 e KEYSTORE_PASSWORD (veja o README)."
+          else
+            echo "Usando keystore do cache"
+          fi
+          P="$(cat "$DIR/pass")"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=app812\nkeyPassword=%s\n' "$DIR/release.jks" "$P" "$P" > android/keystore.properties
+
+      - name: Compilar APK release
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION
+
+      - name: Verificar assinatura e integridade
+        run: |
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          "$BT/zipalign" -c 4 "$APK"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee signature.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" signature.txt
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|application-label:|sdkVersion|targetSdkVersion" | tee -a signature.txt
+          mkdir -p out
+          cp "$APK" "out/812-v$VERSION.apk"
+          (cd out && sha256sum "812-v$VERSION.apk" > "812-v$VERSION.apk.sha256")
+          cp signature.txt out/assinatura.txt
+          cat out/*.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 812-v${{ env.VERSION }}
+          path: out/*
+          if-no-files-found: error
+
+      - name: Publicar Release (download direto no celular)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: 812 v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            APK assinado e verificado (apksigner v2/v3 + zipalign + SHA-256).
+            Baixe o arquivo `.apk` abaixo no celular e instale. Verificação completa em `assinatura.txt`.
+          files: out/*

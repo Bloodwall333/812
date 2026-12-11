@@ -1,0 +1,47 @@
+import { motion } from 'motion/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+/* Floating "+" accessory next to the tab bar calls the action registered by the active screen. */
+const fabActions = new Map<string, () => void>();
+export function useFab(tab: string, fn: () => void) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => {
+    const h = () => ref.current();
+    fabActions.set(tab, h);
+    return () => { if (fabActions.get(tab) === h) fabActions.delete(tab); };
+  }, [tab]);
+}
+export const runFab = (tab: string) => fabActions.get(tab)?.();
+
+/** iOS-style screen: large serif title that hands over to a centered inline title on scroll. */
+export function Screen({ title, subtitle, right, active, children }: {
+  title: string; subtitle?: ReactNode; right?: ReactNode; active: boolean; children: ReactNode;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const raf = useRef(0);
+  return (
+    <div
+      className="screen"
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        cancelAnimationFrame(raf.current);
+        raf.current = requestAnimationFrame(() => setCollapsed(el.scrollTop > 64));
+      }}
+    >
+      <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+        <motion.h1 className="large-title" animate={{ opacity: collapsed ? 0 : 1 }} transition={{ duration: 0.18 }}>{title}</motion.h1>
+        {right && <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>{right}</div>}
+      </header>
+      {subtitle && <div className="subtitle">{subtitle}</div>}
+      {children}
+      {active && createPortal(
+        <motion.div className="inline-title" initial={false} animate={{ opacity: collapsed ? 1 : 0, y: collapsed ? 0 : 6 }} transition={{ duration: 0.2 }}>
+          {title}
+        </motion.div>,
+        document.body,
+      )}
+    </div>
+  );
+}

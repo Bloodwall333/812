@@ -1,0 +1,7 @@
+node_modules/
+dist/
+signing/
+android/keystore.properties
+*.jks
+*.keystore
+tsconfig.tsbuildinfo
