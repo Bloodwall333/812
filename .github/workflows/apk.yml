@@ -23,7 +23,7 @@ env:
   # SHA-256 of the official 812 signing certificate (key generation 2, from v1.0.8 on).
   # Empty = bootstrap: the first build creates the key and it must then be pinned here.
   # Never change it once set, unless every phone is meant to uninstall and reinstall the app.
-  SIGNING_CERT_SHA256: ''
+  SIGNING_CERT_SHA256: 2c562f3b78c4dcdbf12bda358e1b2e9cdfddd80bba7a177b2a4e144ce4c82c84
 
 jobs:
   build:
