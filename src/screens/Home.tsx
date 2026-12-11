@@ -90,7 +90,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
           <div key={w.k} style={{ display: 'grid', justifyItems: 'center', gap: 4 }}>
             <span className="caption" style={{ fontSize: 10.5, textTransform: 'uppercase', color: w.today ? '#fff' : 'var(--label3)' }}>{w.dow}</span>
             <span className="mono" style={{ width: 36, height: 36, borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 600,
-              background: w.trained ? '#fff' : w.today ? 'rgba(100,210,255,.18)' : 'rgba(255,255,255,.06)', color: w.trained ? '#000' : w.future ? 'var(--label3)' : '#fff',
+              background: w.trained ? 'var(--glass-white)' : w.today ? 'radial-gradient(120% 100% at 50% 0%, rgba(100,210,255,.32), rgba(100,210,255,.12))' : 'var(--glass)', color: w.trained ? '#000' : w.future ? 'var(--label3)' : '#fff',
               boxShadow: w.today ? '0 0 0 1.5px #64D2FF' : 'none' }}>{w.day}</span>
             <span style={{ width: 4, height: 4, borderRadius: 9, background: w.water ? '#64D2FF' : 'transparent' }} />
           </div>

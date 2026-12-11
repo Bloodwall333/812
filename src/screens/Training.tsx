@@ -192,7 +192,7 @@ export function Training({ active }: { active: boolean }) {
       <div style={{ display: 'flex', gap: 8 }}>
         <input className="field" value={taskText} onChange={(e) => setTaskText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTask()}
           placeholder="Ex.: drillar raspagem de gancho 50x" maxLength={300} enterKeyHint="done" />
-        <button className="circle-btn" aria-label="Adicionar tarefa" onClick={addTask} style={{ width: 48, height: 48, background: taskText.trim() ? '#fff' : undefined, color: taskText.trim() ? '#000' : '#fff' }}>
+        <button className="circle-btn" aria-label="Adicionar tarefa" onClick={addTask} style={{ width: 48, height: 48, background: taskText.trim() ? 'var(--glass-white)' : undefined, color: taskText.trim() ? '#000' : '#fff' }}>
           <Plus size={22} />
         </button>
       </div>
@@ -261,7 +261,7 @@ export function SessionSheet({ open, onClose, edit, date }: { open: boolean; onC
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {MODALITIES.map((m) => (
           <button key={m} className="pill" onClick={() => { haptic.select(); setType(m); }}
-            style={type === m ? { background: modColor(m), color: '#fff', boxShadow: 'none' } : undefined}>{m}</button>
+            style={type === m ? { background: `radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.3), transparent 65%), ${modColor(m)}c4`, color: '#fff' } : undefined}>{m}</button>
         ))}
       </div>
       <label className="lbl">Data</label>
@@ -288,7 +288,7 @@ export function SessionSheet({ open, onClose, edit, date }: { open: boolean; onC
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 6 }}>
         {['Leve', 'Moderado', 'Forte', 'Pesado', 'Guerra'].map((l, i) => (
           <button key={l} onClick={() => { haptic.select(); setIntensity(i + 1); }} className="pill"
-            style={{ height: 44, fontSize: 13, padding: 0, ...(intensity === i + 1 ? { background: modColor(type), color: '#fff', boxShadow: 'none' } : {}) }}>{l}</button>
+            style={{ height: 44, fontSize: 13, padding: 0, ...(intensity === i + 1 ? { background: `radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.3), transparent 65%), ${modColor(type)}c4`, color: '#fff' } : {}) }}>{l}</button>
         ))}
       </div>
       <label className="lbl">O que rolou</label>

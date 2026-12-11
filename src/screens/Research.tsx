@@ -111,7 +111,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
           )}
           <button type="button" aria-label="Fontes" onClick={() => { haptic.select(); setShowSources((v) => !v); }}
             style={{ position: 'relative', zIndex: 2, width: 34, height: 34, borderRadius: 99, display: 'grid', placeItems: 'center',
-              color: showSources ? '#000' : 'var(--label2)', background: showSources ? '#fff' : 'transparent', transition: 'all .2s' }}>
+              color: showSources ? '#000' : 'var(--label2)', background: showSources ? 'var(--glass-white)' : 'transparent', transition: 'all .2s' }}>
             <SlidersHorizontal size={17} />
           </button>
         </LiquidGlass>
@@ -497,7 +497,7 @@ function ProtocolSheet({ value, onClose, onResearch }: { value: Protocol | 'new'
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 6 }}>
             {RATING.map((l, i) => (
               <button key={l} className="pill" onClick={() => { haptic.select(); setRating(i + 1); }}
-                style={{ height: 44, padding: 0, fontSize: 12.5, ...(rating === i + 1 ? { background: RATING_COLOR[i], color: '#000', boxShadow: 'none' } : {}) }}>{l}</button>
+                style={{ height: 44, padding: 0, fontSize: 12.5, ...(rating === i + 1 ? { background: `radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.35), transparent 65%), ${RATING_COLOR[i]}d9`, color: '#000' } : {}) }}>{l}</button>
             ))}
           </div>
           <input className="field" style={{ marginTop: 8 }} value={side} onChange={(e) => setSide(e.target.value)} placeholder="Efeitos colaterais (opcional)" maxLength={500} />

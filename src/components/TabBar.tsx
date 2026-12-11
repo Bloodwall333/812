@@ -27,6 +27,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   const [dragging, setDragging] = useState(false);
   const hover = useRef(index);
   const pad = 4;
+  const grow = 6; // lens is a touch wider than its slot so long labels (Looksmax) breathe
   const slot = w ? (w - pad * 2) / TABS.length : 0;
 
   useLayoutEffect(() => {
@@ -49,7 +50,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   };
 
   return (
-    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '0 14px calc(var(--sab) + 12px)', display: 'flex', gap: 10, alignItems: 'center', pointerEvents: 'none' }}>
+    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '0 12px calc(var(--sab) + 12px)', display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none' }}>
       <LiquidGlass borderRadius="999px" height="58px" bevel={0.3} refraction={1.2} frost={3} edgeHighlight={0.85}
         shadowIntensity="md" glowIntensity="lg" tint="rgba(30,30,32,.45)" style={{ flex: 1, pointerEvents: 'auto' }}>
         <div
@@ -83,11 +84,12 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
           {slot > 0 && (
             <motion.div aria-hidden
               animate={{ scale: dragging ? 1.12 : 1 }} transition={spring}
-              style={{ position: 'absolute', top: pad, bottom: pad, left: 0, width: slot, x }}>
+              style={{ position: 'absolute', top: pad, bottom: pad, left: -grow / 2, width: slot + grow, x }}>
               <motion.div style={{ width: '100%', height: '100%', scaleX, scaleY, borderRadius: 999,
-                background: dragging ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.13)',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.08), 0 4px 16px rgba(0,0,0,.35)',
-                transition: 'background .2s' }} />
+                background: 'radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.22), rgba(255,255,255,.08) 60%, rgba(255,255,255,.12))',
+                opacity: dragging ? 1 : 0.85,
+                boxShadow: 'inset 0 1px 1px rgba(255,255,255,.22), inset 0 -1px 2px rgba(0,0,0,.25), 0 4px 14px rgba(0,0,0,.35)',
+                transition: 'opacity .2s' }} />
             </motion.div>
           )}
           {TABS.map(({ id, label, Icon }) => {
@@ -98,9 +100,9 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
                 style={{ position: 'relative', display: 'grid', placeItems: 'center', alignContent: 'center', gap: 2,
                   color: on ? TAB_COLORS[id] : 'rgba(255,255,255,.75)', transition: 'color .25s' }}>
                 <motion.span animate={{ scale: on ? 1.06 : 1, y: on ? -1 : 0 }} transition={spring} style={{ display: 'grid', placeItems: 'center' }}>
-                  <Icon size={21} strokeWidth={on ? 2.3 : 1.9} />
+                  <Icon size={21} strokeWidth={on ? 2.2 : 1.8} />
                 </motion.span>
-                <span style={{ fontSize: 10, fontWeight: on ? 700 : 500, letterSpacing: '.01em' }}>{label}</span>
+                <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: '-.005em', whiteSpace: 'nowrap', lineHeight: 1 }}>{label}</span>
               </button>
             );
           })}

@@ -100,6 +100,10 @@ jobs:
           cp signature.txt out/assinatura.txt
           cat out/*.sha256
 
+      - name: Notas da versão
+        run: |
+          { cat RELEASE_NOTES.md; echo; echo "APK assinado e verificado (apksigner v2/v3 + zipalign + SHA-256). O app avisa e instala sozinho; ou baixe o \`.apk\` abaixo."; } > release-body.md
+
       - uses: actions/upload-artifact@v4
         with:
           name: 812-v${{ env.VERSION }}
@@ -113,7 +117,5 @@ jobs:
           name: 812 v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           make_latest: true
-          body: |
-            APK assinado e verificado (apksigner v2/v3 + zipalign + SHA-256).
-            Baixe o arquivo `.apk` abaixo no celular e instale. Verificação completa em `assinatura.txt`.
+          body_path: release-body.md
           files: out/*

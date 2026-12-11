@@ -1,9 +1,11 @@
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { runFab } from './components/Screen';
+import { Intro } from './components/Intro';
 import { TabBar, type TabId } from './components/TabBar';
+import { UpdateCard } from './components/UpdateCard';
 import { GlassQualityContext } from './glass/LiquidGlass';
 import { handleBack, OverlayProvider } from './glass/ui';
 import { isNative } from './lib/native';
@@ -24,6 +26,8 @@ export default function App() {
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const prevIndex = useRef(0);
+  const [intro, setIntro] = useState(true);
+  const endIntro = useCallback(() => setIntro(false), []);
 
   const go = (t: TabId) => {
     prevIndex.current = ORDER.indexOf(tabRef.current);
@@ -33,7 +37,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isNative) return;
-    SplashScreen.hide({ fadeOutDuration: 250 }).catch(() => {});
+    SplashScreen.hide({ fadeOutDuration: 120 }).catch(() => {});
     const subs = [
       CapApp.addListener('backButton', () => {
         if (handleBack()) return;
@@ -70,7 +74,7 @@ export default function App() {
                 animate={on
                   ? { opacity: 1, x: 0, visibility: 'visible' }
                   : { opacity: 0, x: -18 * dir, transitionEnd: { visibility: 'hidden' } }}
-                transition={{ type: 'spring', stiffness: 520, damping: 44, mass: 0.6 }}
+                transition={{ duration: 0.22, ease: [0.25, 0.8, 0.25, 1] }}
                 style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, willChange: 'transform, opacity' }}
               >
                 {id === 'home' && <Home {...props} openSettings={() => setSettingsOpen(true)} goTo={go} />}
@@ -85,6 +89,8 @@ export default function App() {
         <div className="edge-bottom" />
         <TabBar tab={tab} onChange={go} onFab={() => runFab(tab)} />
         <Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <UpdateCard />
+        {intro && <Intro onDone={endIntro} />}
       </OverlayProvider>
     </GlassQualityContext.Provider>
   );

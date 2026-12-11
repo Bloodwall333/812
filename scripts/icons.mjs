@@ -42,3 +42,25 @@ for (const dir of fs.readdirSync(res).filter((x) => x.startsWith('drawable'))) {
 // Play-store style 512 icon for reference
 await square(512).png().toFile('scripts/icon-512.png');
 console.log('icons ok');
+
+// ── round splash mark (Android 12+ SplashScreen icon, 288dp canvas, safe circle 192dp) ──
+// Pre-masked circle + soft halo, so it is round even on launchers/ROMs that do not mask the icon.
+const splashMark = async (k) => {
+  const S = Math.round(288 * k), D = Math.round(168 * k), off = Math.round((S - D) / 2);
+  const photo = await square(D)
+    .composite([
+      { input: Buffer.from(`<svg width="${D}" height="${D}"><defs><radialGradient id="v" cx="50%" cy="38%" r="62%"><stop offset="70%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".45"/></radialGradient><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><circle cx="${D / 2}" cy="${D / 2}" r="${D / 2}" fill="url(#v)"/><ellipse cx="${D / 2}" cy="${D * 0.2}" rx="${D * 0.36}" ry="${D * 0.16}" fill="url(#s)"/></svg>`) },
+      { input: roundMask(D), blend: 'dest-in' },
+    ]).png().toBuffer();
+  const halo = Buffer.from(`<svg width="${S}" height="${S}"><defs><radialGradient id="h" cx="50%" cy="50%" r="50%"><stop offset="${(D / S) * 0.98}" stop-color="#fff" stop-opacity=".16"/><stop offset="${(D / S) * 1.0}" stop-color="#9fb4ff" stop-opacity=".10"/><stop offset=".66" stop-color="#000" stop-opacity="0"/></radialGradient></defs><circle cx="${S / 2}" cy="${S / 2}" r="${S / 2}" fill="url(#h)"/></svg>`);
+  return sharp({ create: { width: S, height: S, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: halo }, { input: photo, left: off, top: off }]).png();
+};
+for (const [d, k] of Object.entries(dens)) {
+  const dir = path.join(res, `drawable-${d}`);
+  fs.mkdirSync(dir, { recursive: true });
+  await (await splashMark(k)).toFile(path.join(dir, 'splash_icon.png'));
+}
+// in-app logo (update card, intro)
+await square(256).webp({ quality: 86 }).toFile('src/assets/logo.webp');
+console.log('splash ok');

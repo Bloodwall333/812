@@ -1,0 +1,7 @@
+- Aviso de atualização: cartão de vidro desce do topo, baixa e instala direto no app
+- Download verificado: pacote, versão, assinatura e SHA-256 conferidos antes de instalar
+- Abertura com logo redonda, brilho ambiente e transição suave
+- Dock corrigida: a seleção do Looksmax não corta mais o nome
+- Cards, campos, botões e chips agora em vidro, sem superfícies sólidas
+- Tipografia refinada: tamanho óptico, números tabulares e quebras melhores
+- Troca de abas mais rápida e leve

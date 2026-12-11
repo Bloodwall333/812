@@ -229,7 +229,7 @@ export function Segmented<T extends string>({
   return (
     <div role="tablist" aria-label={label}
       style={{ position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${n}, 1fr)`, padding: 4, borderRadius: 999,
-        background: 'rgba(255,255,255,.07)', height: 38 }}>
+        background: 'var(--glass)', boxShadow: 'var(--glass-edge)', height: 38 }}>
       <motion.div
         aria-hidden
         initial={false}
@@ -237,7 +237,7 @@ export function Segmented<T extends string>({
         transition={spring}
         style={{ position: 'absolute', top: 4, bottom: 4, width: `calc(${100 / n}% - ${8 / n}px)` }}
       >
-        <div style={{ width: '100%', height: '100%', borderRadius: 999, background: 'rgba(255,255,255,.16)', boxShadow: '0 2px 10px rgba(0,0,0,.35)' }} />
+        <div style={{ width: '100%', height: '100%', borderRadius: 999, background: 'radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.24), rgba(255,255,255,.1) 65%)', boxShadow: 'inset 0 1px 1px rgba(255,255,255,.2), 0 2px 10px rgba(0,0,0,.35)' }} />
       </motion.div>
       {options.map((o) => (
         <button key={o.id} role="tab" aria-selected={o.id === value}
