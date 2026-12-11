@@ -46,6 +46,12 @@ export default function App() {
     return () => { subs.forEach((p) => p.then((h) => h.remove()).catch(() => {})); };
   }, []);
 
+  // repaint lenses of the screen that just became visible
+  useEffect(() => {
+    const t = setTimeout(() => window.dispatchEvent(new Event('glass:refresh')), 30);
+    return () => clearTimeout(t);
+  }, [tab]);
+
   const dir = ORDER.indexOf(tab) >= prevIndex.current ? 1 : -1;
 
   return (

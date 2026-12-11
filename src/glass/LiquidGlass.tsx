@@ -526,7 +526,8 @@ export function LiquidGlass({
       setSampled(true);
     }
     function queue() {
-      if (!task) task = requestAnimationFrame(paint);
+      // Lenses on a hidden tab keep their last frame instead of burning GPU on every scroll.
+      if (!task && !node!.closest('section[aria-hidden="true"]')) task = requestAnimationFrame(paint);
     }
     function measure() {
       const box = node!.getBoundingClientRect();
@@ -557,6 +558,7 @@ export function LiquidGlass({
     if (img) resize.observe(img);
     img?.addEventListener('load', readImage);
     window.addEventListener('scroll', queue, { passive: true, capture: true });
+    window.addEventListener('glass:refresh', queue);
     function contextLost() {
       if (sharedRenderer === renderer) sharedRenderer = null;
       readImage();
@@ -582,6 +584,7 @@ export function LiquidGlass({
       img?.removeEventListener('error', resetSource);
       img?.removeEventListener('load', readImage);
       window.removeEventListener('scroll', queue, true);
+      window.removeEventListener('glass:refresh', queue);
       cancelAnimationFrame(task);
       refresh.current = () => {};
     };

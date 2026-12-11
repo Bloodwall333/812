@@ -84,14 +84,14 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
           {last && <span className="footnote" style={{ color: '#fff', textShadow: '0 1px 6px #000' }}>último {time(last.t)}</span>}
         </div>
 
-        <div style={{ position: 'absolute', left: 16, bottom: 82, display: 'flex', alignItems: 'center', gap: 14 }}>
-          <LiquidGlass backdropImage={photo} borderRadius="999px" width="128px" height="128px" bevel={0.2} refraction={1}
+        <div style={{ position: 'absolute', left: 14, bottom: 76, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <LiquidGlass backdropImage={photo} borderRadius="999px" width="112px" height="112px" bevel={0.2} refraction={1}
             frost={6} edgeHighlight={0.9} shadowIntensity="md" glowIntensity="md" style={{ display: 'grid', placeItems: 'center' }}>
             <span style={{ position: 'relative', zIndex: 2 }}>
-              <Ring value={pct} size={116} stroke={9} color={pct >= 1 ? '#30D158' : '#64D2FF'}>
+              <Ring value={pct} size={102} stroke={8} color={pct >= 1 ? '#30D158' : '#64D2FF'}>
                 <div>
                   <motion.div key={pulse} initial={{ scale: 1.25 }} animate={{ scale: 1 }} transition={spring}
-                    className="mono" style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-.03em', textShadow: '0 1px 8px #000' }}>
+                    className="mono" style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-.03em', textShadow: '0 1px 8px #000' }}>
                     {total >= 1000 ? (total / 1000).toFixed(total % 1000 ? 2 : 1).replace('.', ',') + ' L' : total + ' ml'}
                   </motion.div>
                   <div className="caption" style={{ color: 'rgba(255,255,255,.8)' }}>de {(settings.waterGoal / 1000).toString().replace('.', ',')} L</div>
@@ -99,19 +99,19 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
               </Ring>
             </span>
           </LiquidGlass>
-          <div style={{ textShadow: '0 1px 8px #000' }}>
-            <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-.03em' }} className="mono">{Math.round(pct * 100)}%</div>
-            <div className="footnote" style={{ color: 'rgba(255,255,255,.85)' }}>
+          <div style={{ textShadow: '0 1px 8px #000', minWidth: 0, maxWidth: 'calc(100vw - 32px - 112px - 96px - 58px)' }}>
+            <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-.03em' }} className="mono">{Math.round(pct * 100)}%</div>
+            <div className="footnote" style={{ color: 'rgba(255,255,255,.85)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {pct >= 1 ? 'meta concluída' : `faltam ${Math.max(0, settings.waterGoal - total)} ml`}
             </div>
-            <div className="footnote" style={{ color: 'rgba(255,255,255,.65)' }}>{todayWater.length} copo(s) hoje</div>
+            <div className="footnote" style={{ color: 'rgba(255,255,255,.65)', whiteSpace: 'nowrap' }}>{todayWater.length} {todayWater.length === 1 ? 'copo' : 'copos'} hoje</div>
           </div>
         </div>
 
         {/* big drink button */}
         <motion.button whileTap={{ scale: 1.12 }} transition={spring} onClick={() => drink(settings.cupSize)}
           aria-label={`Bebi ${settings.cupSize} ml`}
-          style={{ position: 'absolute', right: 16, bottom: 82, width: 104, height: 104, borderRadius: 999 }}>
+          style={{ position: 'absolute', right: 16, bottom: 84, width: 96, height: 96, borderRadius: 999 }}>
           <LiquidGlass backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.24} refraction={1.25}
             frost={0} edgeHighlight={1} shadowIntensity="lg" glowIntensity="lg" style={{ display: 'grid', placeItems: 'center' }}>
             <span style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', gap: 2, textShadow: '0 1px 8px #000a' }}>
