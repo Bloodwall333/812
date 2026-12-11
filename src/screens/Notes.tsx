@@ -68,19 +68,23 @@ export function Notes({ active }: { active: boolean }) {
           </motion.div>
         ) : (
           <motion.div key={book} initial={{ opacity: 0, x: book === 'treino' ? 30 : -30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}
-            transition={spring} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
+            transition={spring} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 8, marginTop: 12 }}>
             {list.map((n) => (
-              <motion.button layout key={n.id} onClick={() => setOpenId(n.id)} whileTap={{ scale: 0.97 }} transition={spring}
-                className="card" style={{ textAlign: 'left', marginTop: 0, minHeight: 150, display: 'flex', flexDirection: 'column', padding: 14,
-                  gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
+              <motion.button key={n.id} onClick={() => setOpenId(n.id)} whileTap={{ scale: 1.04 }} transition={spring}
+                style={{ textAlign: 'left', minHeight: 132, minWidth: 0, borderRadius: 22, gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
+                <LiquidGlass borderRadius="22px" bevel={0.1} refraction={0.9} frost={0} edgeHighlight={0.9} shadowIntensity="sm" glowIntensity="none"
+                  tint="rgba(255,255,255,.075)" style={{ height: '100%', minHeight: 132, padding: 12, display: 'flex', flexDirection: 'column' }}>
+                <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                  <div className="clamp2 serif" style={{ fontWeight: 600, fontSize: 17, flex: 1 }}>{n.title || firstLine(n.body) || 'Sem título'}</div>
+                  <div className="clamp2 serif" style={{ fontWeight: 600, fontSize: 15.5, flex: 1 }}>{n.title || firstLine(n.body) || 'Sem título'}</div>
                   {n.pinned && <Pin size={14} color="#FFD60A" fill="#FFD60A" />}
                 </div>
                 <div className="footnote" style={{ marginTop: 6, flex: 1, overflow: 'hidden', whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical' }}>
                   {n.title ? n.body : n.body.split('\n').slice(1).join('\n')}
                 </div>
                 <div className="caption" style={{ marginTop: 8 }}>{relTime(n.updatedAt)}</div>
+                </div>
+                </LiquidGlass>
               </motion.button>
             ))}
           </motion.div>
@@ -148,14 +152,14 @@ function Editor({ id, onClose }: { id: string | null; onClose: () => void }) {
           </div>
 
           {/* the document: a sheet of liquid glass paper */}
-          <LiquidGlass borderRadius="28px" bevel={0.05} refraction={0.35} frost={0} edgeHighlight={0.9} shadowIntensity="md" glowIntensity="sm"
-            tint="rgba(255,255,255,.055)" style={{ padding: '20px 18px 18px' }}>
+          <LiquidGlass borderRadius="26px" bevel={0.07} refraction={1.2} frost={0} edgeHighlight={1} shadowIntensity="lg" glowIntensity="md"
+            tint="linear-gradient(165deg, rgba(255,255,255,.13), rgba(255,255,255,.04) 45%, rgba(255,255,255,.07))" style={{ padding: '18px 16px 16px' }}>
             <div style={{ position: 'relative', zIndex: 2 }}>
               <input value={note.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Título" maxLength={200}
-                className="serif" style={{ width: '100%', background: 'transparent', border: 0, outline: 0, fontSize: 27, fontWeight: 600, letterSpacing: '-.02em', padding: 0 }} />
+                className="serif" style={{ width: '100%', background: 'transparent', border: 0, outline: 0, fontSize: 24, fontWeight: 600, letterSpacing: '-.02em', padding: 0 }} />
               <div style={{ height: 1, background: 'rgba(255,255,255,.1)', margin: '12px 0' }} />
               <textarea ref={body} value={note.body} onChange={(e) => patch({ body: e.target.value })} placeholder="Comece a escrever…"
-                style={{ width: '100%', minHeight: 240, background: 'transparent', border: 0, outline: 0, resize: 'none', fontSize: 17, lineHeight: 1.55, padding: 0, overflow: 'hidden' }} />
+                style={{ width: '100%', minHeight: 240, background: 'transparent', border: 0, outline: 0, resize: 'none', fontSize: 16, lineHeight: 1.55, padding: 0, overflow: 'hidden' }} />
             </div>
           </LiquidGlass>
           <div className="caption" style={{ textAlign: 'center', marginTop: 10 }}>{words} palavra(s) · {note.body.length} caracteres · salvo automaticamente</div>

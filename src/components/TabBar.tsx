@@ -50,7 +50,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
 
   return (
     <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '0 14px calc(var(--sab) + 12px)', display: 'flex', gap: 10, alignItems: 'center', pointerEvents: 'none' }}>
-      <LiquidGlass borderRadius="999px" height="64px" bevel={0.3} refraction={1.2} frost={3} edgeHighlight={0.85}
+      <LiquidGlass borderRadius="999px" height="58px" bevel={0.3} refraction={1.2} frost={3} edgeHighlight={0.85}
         shadowIntensity="md" glowIntensity="lg" tint="rgba(30,30,32,.45)" style={{ flex: 1, pointerEvents: 'auto' }}>
         <div
           ref={bar}
@@ -98,9 +98,9 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
                 style={{ position: 'relative', display: 'grid', placeItems: 'center', alignContent: 'center', gap: 2,
                   color: on ? TAB_COLORS[id] : 'rgba(255,255,255,.75)', transition: 'color .25s' }}>
                 <motion.span animate={{ scale: on ? 1.06 : 1, y: on ? -1 : 0 }} transition={spring} style={{ display: 'grid', placeItems: 'center' }}>
-                  <Icon size={23} strokeWidth={on ? 2.3 : 1.9} />
+                  <Icon size={21} strokeWidth={on ? 2.3 : 1.9} />
                 </motion.span>
-                <span style={{ fontSize: 10.5, fontWeight: on ? 700 : 500, letterSpacing: '.01em' }}>{label}</span>
+                <span style={{ fontSize: 10, fontWeight: on ? 700 : 500, letterSpacing: '.01em' }}>{label}</span>
               </button>
             );
           })}
@@ -109,12 +109,12 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
 
       <motion.button whileTap={{ scale: 1.14 }} transition={spring} aria-label="Ação rápida"
         onClick={() => { haptic.medium(); onFab(); }}
-        style={{ width: 64, height: 64, borderRadius: 999, flexShrink: 0, pointerEvents: 'auto' }}>
+        style={{ width: 58, height: 58, borderRadius: 999, flexShrink: 0, pointerEvents: 'auto' }}>
         <LiquidGlass borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.3} frost={3} edgeHighlight={0.95}
           shadowIntensity="md" glowIntensity="lg" tint="rgba(30,30,32,.45)" style={{ display: 'grid', placeItems: 'center' }}>
           <motion.span key={tab} initial={{ rotate: -90, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} transition={spring}
             style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', color: TAB_COLORS[tab] }}>
-            <Plus size={28} strokeWidth={2.4} />
+            <Plus size={25} strokeWidth={2.4} />
           </motion.span>
         </LiquidGlass>
       </motion.button>

@@ -95,24 +95,63 @@ async function bing(q: string): Promise<{ title: string; url: string; snippet: s
   })).filter((x) => /^https?:\/\//.test(x.url));
 }
 
-/** DuckDuckGo first; Bing RSS when DDG fails or returns nothing. */
-async function webSearch(q: string) {
-  try {
-    const r = await duckduckgo(q);
-    if (r.length) return r;
-  } catch { /* fall back */ }
-  return bing(q);
+async function ddgLite(q: string): Promise<{ title: string; url: string; snippet: string }[]> {
+  const r = await http('https://lite.duckduckgo.com/lite/', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: 'https://lite.duckduckgo.com/' },
+    body: 'q=' + encodeURIComponent(q),
+  });
+  ok(r.status);
+  const doc = new DOMParser().parseFromString(asText(r.data), 'text/html');
+  const out: { title: string; url: string; snippet: string }[] = [];
+  doc.querySelectorAll('a.result-link').forEach((a) => {
+    let href = a.getAttribute('href') || '';
+    const m = href.match(/[?&]uddg=([^&]+)/);
+    if (m) href = decodeURIComponent(m[1]);
+    if (href.startsWith('//')) href = 'https:' + href;
+    if (!/^https?:\/\//.test(href)) return;
+    const row = a.closest('tr');
+    const snip = row?.nextElementSibling?.querySelector('.result-snippet')?.innerHTML ?? '';
+    out.push({ title: clean(a.innerHTML), url: href, snippet: clean(snip) });
+  });
+  return out;
+}
+
+/* ───────────── relevance: drop anything that doesn't mention the query ───────────── */
+const STOP = new Set(['site', 'para', 'com', 'que', 'the', 'and', 'for', 'with', 'how', 'does', 'uma', 'dos', 'das', 'por', 'sem']);
+export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const tokens = (q: string) => norm(q).replace(/site:\S+/g, '').split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !STOP.has(t));
+export function relevant(q: string, r: { title: string; snippet: string; url: string }) {
+  const toks = tokens(q);
+  if (!toks.length) return true;
+  const hay = norm(`${r.title} ${r.snippet} ${decodeURIComponent(r.url).replace(/[-_/.]/g, ' ')}`);
+  const hits = toks.filter((t) => hay.includes(t) || (t.length >= 6 && hay.includes(t.slice(0, Math.max(5, t.length - 2)))));
+  return hits.length >= Math.ceil(toks.length * 0.6);
+}
+const onHosts = (u: string, hosts: string[]) => { const h = host(u); return hosts.some((x) => h === x || h.endsWith('.' + x)); };
+
+/** DuckDuckGo → DDG lite → Bing RSS. Each engine's output is relevance-filtered; the first one with real hits wins. */
+async function webSearch(q: string, keep: (x: { title: string; url: string; snippet: string }) => boolean = () => true) {
+  const base = q.replace(/\(.*\)|site:\S+/g, '').trim();
+  let lastErr: unknown = null;
+  for (const engine of [duckduckgo, ddgLite, bing]) {
+    try {
+      const r = (await engine(q)).filter((x) => keep(x) && relevant(base, x));
+      if (r.length) return r;
+    } catch (e) { lastErr = e; }
+  }
+  if (lastErr) throw lastErr instanceof Error ? lastErr : new Error('Busca falhou');
+  return [];
 }
 
 /* ───────────────────────── providers ───────────────────────── */
 
 async function reddit(q: string): Promise<Result[]> {
-  const mk = (url: string) => http(url, { json: true, headers: { Accept: 'application/json' } });
+  const mk = (url: string) => http(url, { json: true, headers: { Accept: 'application/json', 'User-Agent': 'android:app.812:v1.1 (personal research app)' } });
   try {
     const subs = SUBREDDITS.join('+');
     const [a, b] = await Promise.allSettled([
       mk(`https://www.reddit.com/r/${subs}/search.json?q=${encodeURIComponent(q)}&restrict_sr=1&sort=relevance&t=all&limit=25&raw_json=1`),
-      mk(`https://www.reddit.com/search.json?q=${encodeURIComponent(q)}&sort=relevance&t=all&limit=15&raw_json=1`),
+      mk(`https://old.reddit.com/search.json?q=${encodeURIComponent(q)}&sort=relevance&t=all&limit=15&raw_json=1`),
     ]);
     const seen = new Set<string>();
     const out: Result[] = [];
@@ -122,6 +161,7 @@ async function reddit(q: string): Promise<Result[]> {
       for (const c of children) {
         const p = c?.data;
         if (!p?.permalink || seen.has(p.id) || p.over_18) continue;
+        if (!relevant(q, { title: p.title ?? '', snippet: p.selftext ?? '', url: '' })) continue;
         seen.add(p.id);
         const preview = p.preview?.images?.[0];
         const img = preview?.resolutions?.find((x: { width: number }) => x.width >= 216)?.url ?? preview?.source?.url;
@@ -138,7 +178,7 @@ async function reddit(q: string): Promise<Result[]> {
     if (out.length) return out;
     throw new Error('vazio');
   } catch {
-    const r = await webSearch(`${q} site:reddit.com`);
+    const r = await webSearch(`${q} site:reddit.com`, (x) => onHosts(x.url, ['reddit.com']));
     return r.map((x) => ({ id: rid('reddit', x.url), provider: 'reddit' as const, ...x, site: host(x.url) }));
   }
 }
@@ -149,7 +189,8 @@ async function forums(q: string): Promise<Result[]> {
     FORUM_SITES.slice(0, 3).map((s) => 'site:' + s).join(' OR '),
     FORUM_SITES.slice(3).map((s) => 'site:' + s).join(' OR '),
   ];
-  const settled = await Promise.allSettled(groups.map((g) => webSearch(`${q} (${g})`)));
+  const forumHosts = FORUM_SITES.map((s) => s.split('/')[0]);
+  const settled = await Promise.allSettled(groups.map((g) => webSearch(`${q} (${g})`, (x) => onHosts(x.url, forumHosts))));
   const seen = new Set<string>();
   const out: Result[] = [];
   const lists = settled.map((s) => (s.status === 'fulfilled' ? s.value : []));
@@ -165,10 +206,32 @@ async function forums(q: string): Promise<Result[]> {
   return out;
 }
 
+async function pubmed(q: string): Promise<Result[]> {
+  const base = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
+  const s = await http(`${base}esearch.fcgi?db=pubmed&retmode=json&retmax=15&sort=relevance&term=${encodeURIComponent(q)}`, { json: true });
+  ok(s.status);
+  const ids: string[] = asJson(s.data)?.esearchresult?.idlist ?? [];
+  if (!ids.length) return [];
+  const m = await http(`${base}esummary.fcgi?db=pubmed&retmode=json&id=${ids.join(',')}`, { json: true });
+  ok(m.status);
+  const res = asJson(m.data)?.result ?? {};
+  return ids.filter((id) => res[id]).map((id) => {
+    const p = res[id];
+    const url = `https://pubmed.ncbi.nlm.nih.gov/${id}/`;
+    return { id: rid('studies', url), provider: 'studies' as const, url, title: clean(p.title ?? ''), snippet: (p.authors ?? []).slice(0, 3).map((a: { name: string }) => a.name).join(', '),
+      site: p.source || 'PubMed', meta: [p.pubdate?.slice(0, 4), (p.pubtype ?? []).find((t: string) => /review|meta|trial/i.test(t))].filter(Boolean).join(' · ') };
+  });
+}
+
 async function studies(q: string): Promise<Result[]> {
+  try { const r = await europePmc(q); if (r.length) return r; } catch { /* fall back */ }
+  return pubmed(q);
+}
+
+async function europePmc(q: string): Promise<Result[]> {
   const url = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=20&sort=RELEVANCE&query='
     + encodeURIComponent(q);
-  const r = await http(url, { json: true });
+  const r = await http(url, { json: true, timeout: 15000 });
   ok(r.status);
   const list = asJson(r.data)?.resultList?.result ?? [];
   return list.map((p: any): Result => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -210,7 +273,7 @@ async function wiki(q: string): Promise<Result[]> {
 const ytId = (u: string) => u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/)?.[1];
 
 async function videos(q: string): Promise<Result[]> {
-  const r = await webSearch(`${q} site:youtube.com`);
+  const r = await webSearch(`${q} site:youtube.com`, (x) => !!ytId(x.url));
   return r.filter((x) => ytId(x.url)).map((x) => ({
     id: rid('videos', x.url), provider: 'videos' as const, ...x,
     title: x.title.replace(/\s*-\s*YouTube$/, ''), site: 'youtube.com',
@@ -219,7 +282,7 @@ async function videos(q: string): Promise<Result[]> {
 }
 
 async function web(q: string): Promise<Result[]> {
-  const r = await webSearch(q);
+  const r = await webSearch(q, (x) => !/(instagram|facebook|tiktok|pinterest)\.com/.test(host(x.url)));
   return r.map((x) => ({ id: rid('web', x.url), provider: 'web' as const, ...x, site: host(x.url) }));
 }
 

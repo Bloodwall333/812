@@ -5,7 +5,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen, useFab } from '../components/Screen';
 import { LiquidGlass } from '../glass/LiquidGlass';
-import { GlassSwitch, Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
+import { GlassSwitch, Segmented, Sheet, useConfirm, useToast } from '../glass/ui';
 import { daysBetween, relTime, shortDate, todayKey } from '../lib/date';
 import { haptic, openUrl, shareText } from '../lib/native';
 import {
@@ -33,8 +33,7 @@ export function Research({ active }: { active: boolean }) {
         options={[{ id: 'busca', label: 'Pesquisa' }, { id: 'protocolos', label: 'Protocolos' }, { id: 'salvos', label: 'Salvos' }]} />
       <div style={{ height: 14 }} />
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={tab} initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          exit={{ opacity: 0, y: -6, filter: 'blur(4px)' }} transition={{ duration: 0.22 }}>
+        <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
           {tab === 'busca' && <SearchPane inputRef={searchRef} pendingQuery={pendingQuery} clearPending={() => setPendingQuery(null)} />}
           {tab === 'protocolos' && <Protocols onOpen={setProtocolSheet} />}
           {tab === 'salvos' && <SavedPane />}
@@ -196,7 +195,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
               <button className="pill on" style={{ marginTop: 12 }} onClick={() => go(ran)}>Tentar de novo</button>
             </div>
           )}
-          <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
+          <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 8 }}>
             {merged.map((r, i) => <ResultRow key={r.id} r={r} index={i} />)}
             {loading && merged.length === 0 && Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="card" style={{ display: 'flex', gap: 12, padding: 12 }}>
@@ -217,7 +216,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
 }
 
 /** Left cover = the link's own preview image (og:image), fetched natively and cached. */
-function Cover({ r, size = 84 }: { r: { url: string; image?: string; provider?: ProviderId; site: string }; size?: number }) {
+function Cover({ r, size = 62 }: { r: { url: string; image?: string; provider?: ProviderId; site: string }; size?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   // undefined = still resolving, null = page has no usable image, string = cover url
   const [img, setImg] = useState<string | null | undefined>(r.image);
@@ -246,7 +245,7 @@ function Cover({ r, size = 84 }: { r: { url: string; image?: string; provider?: 
 
   const color = PROVIDERS.find((p) => p.id === r.provider)?.color ?? '#555';
   return (
-    <div ref={ref} style={{ width: size, height: size, borderRadius: 18, overflow: 'hidden', flexShrink: 0, position: 'relative',
+    <div ref={ref} style={{ width: size, height: size, borderRadius: 14, overflow: 'hidden', flexShrink: 0, position: 'relative',
       background: `linear-gradient(140deg, ${color}55, #111 75%)`, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)' }}>
       {img ? (
         <img src={img} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
@@ -273,17 +272,17 @@ function ResultRow({ r, index }: { r: Result; index: number }) {
   const toast = useToast();
   const p = PROVIDERS.find((x) => x.id === r.provider)!;
   return (
-    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: Math.min(index, 8) * 0.025 }}
-      className="card" style={{ display: 'flex', gap: 12, padding: 12, marginTop: 0 }}>
-      <button onClick={() => openUrl(r.url)} aria-label={'Abrir ' + r.title} style={{ display: 'flex', gap: 12, flex: 1, minWidth: 0, textAlign: 'left' }}>
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: Math.min(index, 6) * 0.02 }}
+      className="card result" style={{ display: 'flex', gap: 10, padding: 10, marginTop: 0, minWidth: 0 }}>
+      <button onClick={() => openUrl(r.url)} aria-label={'Abrir ' + r.title} style={{ display: 'flex', gap: 10, flex: 1, minWidth: 0, textAlign: 'left' }}>
         <Cover r={r} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: p.color, textTransform: 'uppercase', letterSpacing: '.04em' }}>{p.label}</span>
             <span className="caption" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.site}</span>
           </div>
-          <div className="clamp2" style={{ fontWeight: 600, fontSize: 15.5, lineHeight: 1.25 }}>{r.title}</div>
-          {r.snippet && <div className="clamp2 footnote" style={{ marginTop: 3 }}>{r.snippet}</div>}
+          <div className="clamp2" style={{ fontWeight: 600, fontSize: 14.5, lineHeight: 1.25 }}>{r.title}</div>
+          {r.snippet && <div className="clamp2 footnote" style={{ marginTop: 2, fontSize: 12.5 }}>{r.snippet}</div>}
           {(r.meta || r.date) && (
             <div className="caption" style={{ marginTop: 4 }}>{[r.meta, r.date ? relTime(r.date) : ''].filter(Boolean).join(' · ')}</div>
           )}

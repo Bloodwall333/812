@@ -68,10 +68,10 @@ export default function App() {
                 aria-hidden={!on}
                 initial={false}
                 animate={on
-                  ? { opacity: 1, x: 0, scale: 1, filter: 'blur(0px)', visibility: 'visible' }
-                  : { opacity: 0, x: -24 * dir, scale: 0.985, filter: 'blur(6px)', transitionEnd: { visibility: 'hidden' } }}
-                transition={{ type: 'spring', stiffness: 380, damping: 36, mass: 0.8 }}
-                style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1 }}
+                  ? { opacity: 1, x: 0, visibility: 'visible' }
+                  : { opacity: 0, x: -18 * dir, transitionEnd: { visibility: 'hidden' } }}
+                transition={{ type: 'spring', stiffness: 520, damping: 44, mass: 0.6 }}
+                style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, willChange: 'transform, opacity' }}
               >
                 {id === 'home' && <Home {...props} openSettings={() => setSettingsOpen(true)} goTo={go} />}
                 {id === 'treino' && <Training {...props} />}

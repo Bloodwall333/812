@@ -99,15 +99,15 @@ export function Sheet({
               y, position: 'absolute', left: 6, right: 6, bottom: 6,
               height: height === 'full' ? 'calc(100% - var(--sat) - 18px)' : height,
               maxHeight: 'calc(100% - var(--sat) - 18px)',
-              borderRadius: 38, overflow: 'hidden', display: 'flex', flexDirection: 'column',
-              background: 'rgba(28,28,30,.74)',
-              backdropFilter: 'blur(40px) saturate(1.8)',
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 0 1px rgba(255,255,255,.08), 0 -10px 60px rgba(0,0,0,.7)',
+              borderRadius: 36, overflow: 'hidden', display: 'flex', flexDirection: 'column',
             }}
           >
+            <LiquidGlass aria-hidden borderRadius="36px" bevel={0.05} refraction={1.1} frost={26} edgeHighlight={1}
+              shadowIntensity="lg" glowIntensity="none" tint="rgba(22,22,24,.86)"
+              style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }} />
             <div
               onPointerDown={(e) => controls.start(e)}
-              style={{ touchAction: 'none', flexShrink: 0, padding: '8px 16px 6px', cursor: 'grab' }}
+              style={{ position: 'relative', zIndex: 1, touchAction: 'none', flexShrink: 0, padding: '8px 16px 6px', cursor: 'grab' }}
             >
               <div style={{ width: 38, height: 5, borderRadius: 3, background: 'rgba(255,255,255,.3)', margin: '0 auto 8px' }} />
               {title !== undefined && (
@@ -120,7 +120,7 @@ export function Sheet({
                 </div>
               )}
             </div>
-            <div style={{ overflowY: 'auto', padding: '4px 16px calc(var(--sab) + 20px)', flex: 1, overscrollBehavior: 'contain' }}>
+            <div style={{ position: 'relative', zIndex: 1, overflowY: 'auto', padding: '4px 16px calc(var(--sab) + 20px)', flex: 1, overscrollBehavior: 'contain' }}>
               {children}
             </div>
           </motion.div>
