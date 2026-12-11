@@ -31,17 +31,17 @@ export function UpdateCard() {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
-  const check = useCallback(async (force = false) => {
+  const check = useCallback(async (force = false, announce = false) => {
     if (relRef.current) return;
     try {
       const r = await checkForUpdate(force);
-      if (!r) return;
+      if (!r) { if (announce) toast('Você já está na versão mais recente'); return; }
       setFrom((await currentVersion()).version);
       setPhase('offer'); setPct(0); setErr('');
       setRel(r);
       haptic.success();
-    } catch { /* offline / rate limited: next resume tries again */ }
-  }, []);
+    } catch { if (announce) toast('Sem conexão com o GitHub agora'); }
+  }, [toast]);
 
   const install = useCallback(async () => {
     setPhase('install');
@@ -56,7 +56,7 @@ export function UpdateCard() {
   useEffect(() => {
     justUpdated().then((v) => { if (v) toast(`812 atualizado para v${v}`); });
     const t = setTimeout(() => check(), 1600);
-    const manual = () => check(true);
+    const manual = () => check(true, true);
     window.addEventListener('update:check', manual);
     const subs: Promise<{ remove: () => void }>[] = [];
     if (isNative) {

@@ -1,7 +1,9 @@
-import { Database, Download, Droplet, Info, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
-import { useRef } from 'react';
+import { Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToast } from '../glass/ui';
 import { exportBackup, haptic } from '../lib/native';
+import { perfStats, perfTier, setTier } from '../lib/perf';
+import { currentVersion } from '../lib/updater';
 import { getState, lastSaveError, replaceState, update, useStore } from '../lib/store';
 import { pl } from '../lib/text';
 
@@ -57,6 +59,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <span className="grow title">Vibração (háptico)</span>
           <GlassSwitch label="Vibração" checked={s.haptics} onCheckedChange={(v) => update((x) => { x.settings.haptics = v; })} />
         </div>
+        <PerfRow />
+        <VersionRow />
       </div>
 
       <label className="lbl">Dados</label>
@@ -111,5 +115,33 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         </div>
       </div>
     </Sheet>
+  );
+}
+
+/** Automatic diagnosis: what the frame watchdog measured on this phone and which glass tier it picked. */
+function PerfRow() {
+  const [, force] = useState(0);
+  const st = perfStats();
+  const tier = perfTier();
+  return (
+    <div className="row">
+      <IconTile color="#30D158"><Gauge size={18} color="#fff" /></IconTile>
+      <span className="grow">
+        <div className="title">Fluidez · {tier === 'full' ? 'completa' : 'leve'}</div>
+        <div className="sub">{st ? `quadro típico ${st.p50} ms · pior 5% ${st.p95} ms${st.reason ? ' · ' + st.reason : ''}` : 'medindo enquanto você rola a tela'}</div>
+      </span>
+      {tier === 'lite' && <button className="pill" onClick={() => { setTier('full'); force((n) => n + 1); }}>Refazer</button>}
+    </div>
+  );
+}
+
+function VersionRow() {
+  const [v, setV] = useState('');
+  useEffect(() => { currentVersion().then((c) => setV(c.version)); }, []);
+  return (
+    <button className="row" onClick={() => window.dispatchEvent(new Event('update:check'))}>
+      <IconTile color="#8E8E93"><RefreshCw size={18} color="#fff" /></IconTile>
+      <span className="grow"><div className="title">Procurar atualização</div><div className="sub">812 v{v || '…'}</div></span>
+    </button>
   );
 }

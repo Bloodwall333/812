@@ -1,14 +1,14 @@
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { motion } from 'motion/react';
-import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
 const loadNotes = () => import('./screens/Notes');
 const loadResearch = () => import('./screens/Research');
 const loadSettings = () => import('./screens/Settings');
-const Notes = lazy(() => loadNotes().then((m) => ({ default: m.Notes })));
-const Research = lazy(() => loadResearch().then((m) => ({ default: m.Research })));
+const Notes = lazy(() => loadNotes().then((m) => ({ default: memo(m.Notes) })));
+const Research = lazy(() => loadResearch().then((m) => ({ default: memo(m.Research) })));
 const Settings = lazy(() => loadSettings().then((m) => ({ default: m.Settings })));
 
 /** One screen crashing never takes the others down; the user can retry in place. */
@@ -37,8 +37,14 @@ import { GlassQualityContext } from './glass/LiquidGlass';
 import { handleBack, OverlayProvider } from './glass/ui';
 import { isNative } from './lib/native';
 import { flush, useStore } from './lib/store';
-import { Home } from './screens/Home';
-import { Training } from './screens/Training';
+import { Home as HomeScreen } from './screens/Home';
+import { Training as TrainingScreen } from './screens/Training';
+import { holdMoving, installPerfGovernor } from './lib/perf';
+
+// memo: switching tabs re-renders only the two panes whose `active` flips
+const Home = memo(HomeScreen);
+const Training = memo(TrainingScreen);
+installPerfGovernor();
 
 const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas'];
 
@@ -58,11 +64,19 @@ export default function App() {
     idle(() => { loadResearch(); loadNotes(); loadSettings(); });
   }, []);
 
-  const go = (t: TabId) => {
+  const go = useCallback((t: TabId) => {
+    if (t === tabRef.current) return;
     prevIndex.current = ORDER.indexOf(tabRef.current);
-    setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
-    setTab(t);
-  };
+    holdMoving(300);
+    // the tab bar already moved its lens; the pane swap renders without blocking the touch
+    startTransition(() => {
+      setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
+      setTab(t);
+    });
+  }, []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const fab = useCallback(() => runFab(tabRef.current), []);
 
   useEffect(() => {
     if (!isNative) return;
@@ -94,24 +108,24 @@ export default function App() {
           {ORDER.map((id) => {
             if (!visited.has(id)) return null;
             const on = id === tab;
-            const props = { active: on };
             return (
+              // Panes stay rendered (opacity 0, inert) instead of visibility:hidden: un-hiding forced a
+              // style recalc + re-raster of the whole screen on every switch. Opacity/transform only → compositor.
               <motion.section
                 key={id}
                 aria-hidden={!on}
+                inert={!on}
                 initial={false}
-                animate={on
-                  ? { opacity: 1, x: 0, visibility: 'visible' }
-                  : { opacity: 0, x: -18 * dir, transitionEnd: { visibility: 'hidden' } }}
+                animate={on ? { opacity: 1, x: 0 } : { opacity: 0, x: -18 * dir }}
                 transition={{ duration: 0.22, ease: [0.25, 0.8, 0.25, 1] }}
-                style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, willChange: 'transform, opacity' }}
+                style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, willChange: 'transform, opacity', contain: 'strict' }}
               >
                 <TabBoundary>
                   <Suspense fallback={null}>
-                    {id === 'home' && <Home {...props} openSettings={() => setSettingsOpen(true)} goTo={go} />}
-                    {id === 'treino' && <Training {...props} />}
-                    {id === 'pesquisa' && <Research {...props} />}
-                    {id === 'notas' && <Notes {...props} />}
+                    {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
+                    {id === 'treino' && <Training active={on} />}
+                    {id === 'pesquisa' && <Research active={on} />}
+                    {id === 'notas' && <Notes active={on} />}
                   </Suspense>
                 </TabBoundary>
               </motion.section>
@@ -120,8 +134,8 @@ export default function App() {
         </main>
         <div className="edge-top" />
         <div className="edge-bottom" />
-        <TabBar tab={tab} onChange={go} onFab={() => runFab(tab)} />
-        <Suspense fallback={null}><Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} /></Suspense>
+        <TabBar tab={tab} onChange={go} onFab={fab} />
+        <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />
         {intro && <Intro onDone={endIntro} />}
       </OverlayProvider>

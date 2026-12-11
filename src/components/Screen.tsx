@@ -22,6 +22,8 @@ export function Screen({ title, subtitle, right, active, children, glow }: {
   const [collapsed, setCollapsed] = useState(false);
   const raf = useRef(0);
   return (
+    <>
+    {glow && <div className="glow-layer" aria-hidden style={{ background: `radial-gradient(75% 30% at 50% 0%, ${glow}50 0%, ${glow}1c 50%, transparent 100%), radial-gradient(60% 26% at 0% 64%, ${glow}16, transparent 100%), radial-gradient(55% 24% at 100% 96%, ${glow}12, transparent 100%)` }} />}
     <div
       className="screen"
       onScroll={(e) => {
@@ -30,7 +32,6 @@ export function Screen({ title, subtitle, right, active, children, glow }: {
         raf.current = requestAnimationFrame(() => setCollapsed(el.scrollTop > 64));
       }}
     >
-      {glow && <div className="glow" style={{ background: `radial-gradient(60% 34% at 50% 0%, ${glow}55 0%, ${glow}1f 45%, transparent 75%), radial-gradient(55% 22% at 8% 58%, ${glow}1c, transparent 70%), radial-gradient(50% 20% at 100% 88%, ${glow}14, transparent 70%)` }} />}
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
         <motion.h1 className="large-title" animate={{ opacity: collapsed ? 0 : 1 }} transition={{ duration: 0.18 }}>{title}</motion.h1>
         {right && <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>{right}</div>}
@@ -44,5 +45,6 @@ export function Screen({ title, subtitle, right, active, children, glow }: {
         document.body,
       )}
     </div>
+    </>
   );
 }

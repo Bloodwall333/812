@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Droplet, Flame, GlassWater, Minus, Plus, Settings2, Trash2, Undo2 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import hero from '../assets/hero.jpg';
 import { Belt } from '../components/Belt';
 import { Screen, useFab } from '../components/Screen';
@@ -13,6 +13,18 @@ import { SessionSheet } from './Training';
 
 const COUNTER_COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#FF375F', '#64D2FF', '#FFD60A', '#FFFFFF'];
 
+/** Hero lens scale: 1 on ≥ 412 dp phones, down to .76 on 320 dp ones (same look, no overlap). */
+function useViewportScale() {
+  const get = () => Math.min(1, Math.max(0.76, window.innerWidth / 412));
+  const [k, setK] = useState(get);
+  useEffect(() => {
+    const on = () => setK(get());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return k;
+}
+
 export function addWater(ml: number) {
   const entry = { id: uid(), t: Date.now(), ml };
   update((s) => { s.water.push(entry); });
@@ -20,6 +32,7 @@ export function addWater(ml: number) {
 }
 
 export function Home({ active, openSettings, goTo }: { active: boolean; openSettings: () => void; goTo: (t: 'treino' | 'pesquisa') => void }) {
+  const k = useViewportScale();
   const settings = useStore((s) => s.settings);
   const water = useStore((s) => s.water);
   const sessions = useStore((s) => s.sessions);
@@ -110,13 +123,13 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
         </div>
 
         <div style={{ position: 'absolute', left: 14, bottom: 76, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width="112px" height="112px" bevel={0.2} refraction={1}
+          <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width={`${Math.round(112 * k)}px`} height={`${Math.round(112 * k)}px`} bevel={0.2} refraction={1}
             frost={6} edgeHighlight={0.9} shadowIntensity="md" glowIntensity="md" style={{ display: 'grid', placeItems: 'center' }}>
             <span style={{ position: 'relative', zIndex: 2 }}>
-              <Ring value={pct} size={102} stroke={8} color={pct >= 1 ? '#30D158' : '#64D2FF'}>
+              <Ring value={pct} size={Math.round(102 * k)} stroke={8} color={pct >= 1 ? '#30D158' : '#64D2FF'}>
                 <div>
                   <motion.div key={pulse} initial={{ scale: 1.25 }} animate={{ scale: 1 }} transition={spring}
-                    className="mono" style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-.03em', textShadow: '0 1px 8px #000' }}>
+                    className="mono" style={{ fontSize: Math.round(20 * k), fontWeight: 700, letterSpacing: '-.03em', textShadow: '0 1px 8px #000' }}>
                     {total >= 1000 ? (total / 1000).toFixed(total % 1000 ? 2 : 1).replace('.', ',') + ' L' : total + ' ml'}
                   </motion.div>
                   <div className="caption" style={{ color: 'rgba(255,255,255,.8)' }}>de {(settings.waterGoal / 1000).toString().replace('.', ',')} L</div>
@@ -124,23 +137,23 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
               </Ring>
             </span>
           </LiquidGlass>
-          <div style={{ textShadow: '0 1px 8px #000', minWidth: 0, maxWidth: 'calc(100vw - 32px - 112px - 96px - 58px)' }}>
-            <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-.03em' }} className="mono">{Math.round(pct * 100)}%</div>
+          <div style={{ textShadow: '0 1px 8px #000', minWidth: 0, maxWidth: `calc(100vw - ${32 + Math.round(112 * k) + Math.round(96 * k) + 58}px)` }}>
+            <div style={{ fontWeight: 700, letterSpacing: '-.03em' }} className="mono hero-pct">{Math.round(pct * 100)}%</div>
             <div className="footnote" style={{ color: 'rgba(255,255,255,.85)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {pct >= 1 ? 'meta concluída' : `faltam ${Math.max(0, settings.waterGoal - total)} ml`}
             </div>
-            <div className="footnote" style={{ color: 'rgba(255,255,255,.65)', whiteSpace: 'nowrap' }}>{todayWater.length} {todayWater.length === 1 ? 'copo' : 'copos'} hoje</div>
+            <div className="footnote hero-cups" style={{ color: 'rgba(255,255,255,.65)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{todayWater.length} {todayWater.length === 1 ? 'copo' : 'copos'} hoje</div>
           </div>
         </div>
 
         {/* big drink button */}
         <motion.button whileTap={{ scale: 1.12 }} transition={spring} onClick={() => drink(settings.cupSize)}
           aria-label={`Bebi ${settings.cupSize} ml`}
-          style={{ position: 'absolute', right: 16, bottom: 84, width: 96, height: 96, borderRadius: 999 }}>
+          style={{ position: 'absolute', right: 16, bottom: 84 + Math.round(8 * (1 - k)), width: Math.round(96 * k), height: Math.round(96 * k), borderRadius: 999 }}>
           <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.24} refraction={1.25}
             frost={0} edgeHighlight={1} shadowIntensity="lg" glowIntensity="lg" style={{ display: 'grid', placeItems: 'center' }}>
             <span style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', gap: 2, textShadow: '0 1px 8px #000a' }}>
-              <GlassWater size={30} strokeWidth={2} />
+              <GlassWater size={Math.round(30 * k)} strokeWidth={2} />
               <span style={{ fontWeight: 700, fontSize: 15 }}>+{settings.cupSize}</span>
             </span>
           </LiquidGlass>

@@ -18,7 +18,11 @@ const TAB_COLORS: Record<TabId, string> = { home: '#64D2FF', treino: '#30D158', 
 export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: TabId) => void; onFab: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
-  const index = TABS.findIndex((t) => t.id === tab);
+  // optimistic selection: the lens and colors react on the touch frame, before the screen swap renders
+  const [sel, setSel] = useState(tab);
+  useEffect(() => setSel(tab), [tab]);
+  const index = TABS.findIndex((t) => t.id === sel);
+  const choose = (id: TabId) => { if (id === sel) return; haptic.light(); setSel(id); onChange(id); };
   const x = useMotionValue(0);
   const vx = useVelocity(x);
   // the lens stretches with its speed, like iOS 26
@@ -82,7 +86,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
             const i = dragging ? hover.current : pick(e.clientX).i;
             setDragging(false);
             const t = TABS[i];
-            if (t && t.id !== tab) { haptic.light(); onChange(t.id); }
+            if (t && t.id !== sel) choose(t.id);
             else animate(x, pad + index * slot, spring);
           }}
           onPointerCancel={() => { press.current = null; setDragging(false); }}
@@ -100,10 +104,10 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
             </motion.div>
           )}
           {TABS.map(({ id, label, Icon }) => {
-            const on = id === tab;
+            const on = id === sel;
             return (
               <button key={id} role="tab" aria-selected={on} aria-label={label}
-                onClick={(e) => { if (e.detail === 0 && id !== tab) onChange(id); }}
+                onClick={(e) => { if (e.detail === 0) choose(id); }}
                 style={{ position: 'relative', display: 'grid', placeItems: 'center', alignContent: 'center', gap: 2,
                   color: on ? TAB_COLORS[id] : 'rgba(255,255,255,.75)', transition: 'color .25s' }}>
                 <motion.span animate={{ scale: on ? 1.06 : 1, y: on ? -1 : 0 }} transition={spring} style={{ display: 'grid', placeItems: 'center' }}>
@@ -121,8 +125,8 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
         style={{ width: 58, height: 58, borderRadius: 999, flexShrink: 0, pointerEvents: 'auto' }}>
         <LiquidGlass borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.3} frost={3} edgeHighlight={0.95}
           shadowIntensity="md" glowIntensity="lg" tint="rgba(30,30,32,.45)" style={{ display: 'grid', placeItems: 'center' }}>
-          <motion.span key={tab} initial={{ rotate: -90, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} transition={spring}
-            style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', color: TAB_COLORS[tab] }}>
+          <motion.span key={sel} initial={{ rotate: -90, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} transition={spring}
+            style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', color: TAB_COLORS[sel] }}>
             <Plus size={25} strokeWidth={2.4} />
           </motion.span>
         </LiquidGlass>

@@ -594,9 +594,8 @@ export function LiquidGlass({
   const toggleExpansion = () => setExpanded((previous) => !previous);
   const rim = strength[shadowIntensity],
     shadow = strength[glowIntensity];
-  const effect = field && quality === 'max'
-    ? `url("#${uid}") saturate(1.6) blur(${frostPx}px)`
-    : `saturate(1.6) blur(${Math.max(frostPx, quality === 'max' ? 0 : 14)}px)`;
+  const lite = `saturate(1.6) blur(${Math.max(frostPx, quality === 'max' ? 2 : 14)}px)`;
+  const effect = field && quality === 'max' ? `url("#${uid}") saturate(1.6) blur(${frostPx}px)` : lite;
   const layer = {
     position: 'absolute' as const,
     inset: 0,
@@ -735,11 +734,14 @@ export function LiquidGlass({
       )}
       <span
         aria-hidden='true'
+        className='lg-fx'
         style={{
           ...layer,
           overflow: 'hidden',
           zIndex: -2,
-          backdropFilter: sampled ? undefined : effect,
+          // refraction ⇄ blur is switched by CSS (perf governor), never by a React re-render
+          ['--lg-fx' as string]: sampled ? 'none' : effect,
+          ['--lg-lite' as string]: sampled ? 'none' : lite,
           background: tint,
         }}
       >

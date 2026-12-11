@@ -1,7 +1,8 @@
-- Dock corrigida de vez: a seleção fica centralizada em todas as abas, inclusive no Looksmax
-- Toque simples troca de aba sem deformar a seleção; arrastar continua funcionando
-- Atualização dentro do app: o cartão sobe de baixo e a barra de progresso aparece sob os botões
-- Instalação silenciosa no Android 12+ e reabertura automática do 812 após atualizar
-- Abertura sem as bordinhas brancas laterais e mais rápida
-- Telas carregam sob demanda: início mais leve; uma tela com erro não derruba o app
-- Textos com plural correto (1 nota, 2 notas) e sem quebras de palavra estranhas
+- Troca de aba muito mais rápida: resposta ao toque caiu de 200–440 ms para 40–64 ms (medido com CPU 4x mais lenta)
+- Diagnóstico automático de fluidez: o app mede os quadros no seu aparelho e alivia o vidro sozinho se precisar
+- Vidro com refração inteira parado e desfoque leve durante a rolagem, sem engasgo
+- Telas não redesenham à toa ao trocar de aba; seleção da dock reage no mesmo toque
+- Card de água se adapta a celulares estreitos (360 e 320 dp) sem texto encavalado
+- Tamanho de fonte do sistema respeitado até 115% sem quebrar o layout
+- Ajustes: linha de diagnóstico de fluidez e botão "Procurar atualização"
+- Busca: texto de exemplo termina com reticências em vez de cortar letra
