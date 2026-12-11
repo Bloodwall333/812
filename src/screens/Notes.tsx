@@ -46,7 +46,7 @@ export function Notes({ active }: { active: boolean }) {
   const counts = useMemo(() => ({ geral: notes.filter((n) => n.book === 'geral').length, treino: notes.filter((n) => n.book === 'treino').length }), [notes]);
 
   return (
-    <Screen active={active} title="Notas" subtitle={book === 'treino' ? 'Jiu-jitsu, musculação, calistenia, artes marciais' : 'Qualquer coisa que passar pela cabeça'}>
+    <Screen active={active} title="Notas" glow="#FFD9A0">
       <Segmented label="Bloco" value={book} onChange={setBook}
         options={[{ id: 'geral', label: <>Geral <span style={{ opacity: 0.5 }}>{counts.geral}</span></> }, { id: 'treino', label: <>Treino <span style={{ opacity: 0.5 }}>{counts.treino}</span></> }]} />
 
@@ -71,9 +71,7 @@ export function Notes({ active }: { active: boolean }) {
             transition={spring} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 8, marginTop: 12 }}>
             {list.map((n) => (
               <motion.button key={n.id} onClick={() => setOpenId(n.id)} whileTap={{ scale: 1.04 }} transition={spring}
-                style={{ textAlign: 'left', minHeight: 132, minWidth: 0, borderRadius: 22, gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
-                <LiquidGlass borderRadius="22px" bevel={0.1} refraction={0.9} frost={0} edgeHighlight={0.9} shadowIntensity="sm" glowIntensity="none"
-                  tint="rgba(255,255,255,.075)" style={{ height: '100%', minHeight: 132, padding: 12, display: 'flex', flexDirection: 'column' }}>
+                className="card" style={{ textAlign: 'left', minHeight: 128, minWidth: 0, marginTop: 0, padding: 12, display: 'flex', flexDirection: 'column', gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
                 <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                   <div className="clamp2 serif" style={{ fontWeight: 600, fontSize: 15.5, flex: 1 }}>{n.title || firstLine(n.body) || 'Sem título'}</div>
@@ -84,7 +82,6 @@ export function Notes({ active }: { active: boolean }) {
                 </div>
                 <div className="caption" style={{ marginTop: 8 }}>{relTime(n.updatedAt)}</div>
                 </div>
-                </LiquidGlass>
               </motion.button>
             ))}
           </motion.div>

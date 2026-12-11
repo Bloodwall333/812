@@ -16,8 +16,8 @@ export function useFab(tab: string, fn: () => void) {
 export const runFab = (tab: string) => fabActions.get(tab)?.();
 
 /** iOS-style screen: large serif title that hands over to a centered inline title on scroll. */
-export function Screen({ title, subtitle, right, active, children }: {
-  title: string; subtitle?: ReactNode; right?: ReactNode; active: boolean; children: ReactNode;
+export function Screen({ title, subtitle, right, active, children, glow }: {
+  title: string; subtitle?: ReactNode; right?: ReactNode; active: boolean; children: ReactNode; glow?: string;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const raf = useRef(0);
@@ -30,6 +30,7 @@ export function Screen({ title, subtitle, right, active, children }: {
         raf.current = requestAnimationFrame(() => setCollapsed(el.scrollTop > 64));
       }}
     >
+      {glow && <div className="glow" style={{ background: `radial-gradient(60% 70% at 50% 0%, ${glow}55 0%, ${glow}1f 45%, transparent 75%)` }} />}
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
         <motion.h1 className="large-title" animate={{ opacity: collapsed ? 0 : 1 }} transition={{ duration: 0.18 }}>{title}</motion.h1>
         {right && <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>{right}</div>}

@@ -8,7 +8,7 @@ import { LiquidGlass } from '../glass/LiquidGlass';
 import { GlassButton, GlassSlider, Ring, Sheet, spring, Stepper, useConfirm, useToast } from '../glass/ui';
 import { daysBetween, longDate, startOfWeek, streak, time, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
-import { BELTS, uid, update, useStore, type Counter } from '../lib/store';
+import { uid, update, useStore, type Counter } from '../lib/store';
 import { SessionSheet } from './Training';
 
 const COUNTER_COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#FF375F', '#64D2FF', '#FFD60A', '#FFFFFF'];
@@ -47,7 +47,6 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
   const weekCount = useMemo(() => new Set(sessions.filter((s) => s.date >= weekStart).map((s) => s.date)).size, [sessions, weekStart]);
   const trainedToday = days.has(today);
   const activeProtocols = protocols.filter((p) => p.active);
-  const beltInfo = BELTS.find((b) => b.id === belt.color)!;
 
   const drink = (ml: number) => {
     const before = total;
@@ -62,6 +61,18 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
 
   useFab('home', () => drink(settings.cupSize));
 
+  const week = useMemo(() => {
+    const ws = startOfWeek(today);
+    const waterByDay = new Map<string, number>();
+    water.forEach((w) => { const k = todayKey(new Date(w.t)); waterByDay.set(k, (waterByDay.get(k) ?? 0) + w.ml); });
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(ws + 'T12:00:00'); d.setDate(d.getDate() + i);
+      const k = todayKey(d);
+      return { k, day: d.getDate(), dow: d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '').slice(0, 3),
+        today: k === today, future: k > today, trained: days.has(k), water: (waterByDay.get(k) ?? 0) >= settings.waterGoal };
+    });
+  }, [today, days, water, settings.waterGoal]);
+
   const hour = new Date().getHours();
   const greet = hour < 5 ? 'Boa madrugada' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
 
@@ -70,8 +81,22 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
       active={active}
       title={settings.name ? `${greet}, ${settings.name}` : greet}
       subtitle={longDate()}
+      glow="#64D2FF"
       right={<GlassButton label="Ajustes" onClick={openSettings}><Settings2 size={20} /></GlassButton>}
     >
+      {/* ───── week strip ───── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, marginBottom: 14 }}>
+        {week.map((w) => (
+          <div key={w.k} style={{ display: 'grid', justifyItems: 'center', gap: 4 }}>
+            <span className="caption" style={{ fontSize: 10.5, textTransform: 'uppercase', color: w.today ? '#fff' : 'var(--label3)' }}>{w.dow}</span>
+            <span className="mono" style={{ width: 36, height: 36, borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 600,
+              background: w.trained ? '#fff' : w.today ? 'rgba(100,210,255,.18)' : 'rgba(255,255,255,.06)', color: w.trained ? '#000' : w.future ? 'var(--label3)' : '#fff',
+              boxShadow: w.today ? '0 0 0 1.5px #64D2FF' : 'none' }}>{w.day}</span>
+            <span style={{ width: 4, height: 4, borderRadius: 9, background: w.water ? '#64D2FF' : 'transparent' }} />
+          </div>
+        ))}
+      </div>
+
       {/* ───── Water hero over the real photo ───── */}
       <div style={{ position: 'relative', borderRadius: 34, overflow: 'hidden', height: 300, isolation: 'isolate',
         boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08), 0 20px 50px rgba(0,0,0,.7)' }}>
@@ -85,7 +110,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
         </div>
 
         <div style={{ position: 'absolute', left: 14, bottom: 76, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <LiquidGlass backdropImage={photo} borderRadius="999px" width="112px" height="112px" bevel={0.2} refraction={1}
+          <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width="112px" height="112px" bevel={0.2} refraction={1}
             frost={6} edgeHighlight={0.9} shadowIntensity="md" glowIntensity="md" style={{ display: 'grid', placeItems: 'center' }}>
             <span style={{ position: 'relative', zIndex: 2 }}>
               <Ring value={pct} size={102} stroke={8} color={pct >= 1 ? '#30D158' : '#64D2FF'}>
@@ -112,7 +137,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
         <motion.button whileTap={{ scale: 1.12 }} transition={spring} onClick={() => drink(settings.cupSize)}
           aria-label={`Bebi ${settings.cupSize} ml`}
           style={{ position: 'absolute', right: 16, bottom: 84, width: 96, height: 96, borderRadius: 999 }}>
-          <LiquidGlass backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.24} refraction={1.25}
+          <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.24} refraction={1.25}
             frost={0} edgeHighlight={1} shadowIntensity="lg" glowIntensity="lg" style={{ display: 'grid', placeItems: 'center' }}>
             <span style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', gap: 2, textShadow: '0 1px 8px #000a' }}>
               <GlassWater size={30} strokeWidth={2} />
@@ -126,7 +151,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
           {settings.presets.filter((p) => p !== settings.cupSize).slice(0, 3).map((ml) => (
             <motion.button key={ml} whileTap={{ scale: 1.1 }} transition={spring} onClick={() => drink(ml)} aria-label={`Bebi ${ml} ml`}
               style={{ flex: 1, height: 50, borderRadius: 999 }}>
-              <LiquidGlass backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.1}
+              <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.1}
                 frost={4} edgeHighlight={0.8} shadowIntensity="sm" glowIntensity="sm" style={{ display: 'grid', placeItems: 'center' }}>
                 <span style={{ position: 'relative', zIndex: 2, fontWeight: 600, fontSize: 15, textShadow: '0 1px 6px #000a' }}>{ml} ml</span>
               </LiquidGlass>
@@ -134,7 +159,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
           ))}
           <motion.button whileTap={{ scale: 1.1 }} transition={spring} onClick={() => { setCustomMl(settings.cupSize); setCustomOpen(true); }}
             aria-label="Quantidade personalizada" style={{ width: 50, height: 50, borderRadius: 999, flexShrink: 0 }}>
-            <LiquidGlass backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.1}
+            <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.1}
               frost={4} edgeHighlight={0.8} shadowIntensity="sm" glowIntensity="sm" style={{ display: 'grid', placeItems: 'center' }}>
               <Plus size={22} style={{ position: 'relative', zIndex: 2 }} />
             </LiquidGlass>
@@ -188,7 +213,6 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
             {trainedToday ? <><Check size={18} /> Treinou hoje · registrar outro</> : <><Plus size={18} /> Fui treinar hoje</>}
           </button>
         </div>
-        <div className="caption" style={{ marginTop: 10 }}>Faixa {beltInfo.label.toLowerCase()} · {belt.degrees} grau(s) · semana desde {startOfWeek(today).slice(8)}/{startOfWeek(today).slice(5, 7)}</div>
       </div>
 
       {/* ───── Custom counters ───── */}
@@ -196,7 +220,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
       {counters.length === 0 ? (
         <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setCounterEdit('new')}>
           <div style={{ fontWeight: 600 }}>Crie sua própria contagem</div>
-          <div className="footnote" style={{ marginTop: 4 }}>Dias sem faltar, finalizações, flexões, dias de minoxidil… você define o nome, o passo e a meta.</div>
+          <div className="footnote" style={{ marginTop: 2 }}>Você define nome, passo e meta.</div>
         </button>
       ) : (
         <div className="grid2">

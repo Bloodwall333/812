@@ -29,10 +29,10 @@ export function Heatmap({ counts, color = '#30D158', weeks = 18, onPick }: {
               return (
                 <button key={d} aria-label={`${d}: ${n} treino(s)`} disabled={future} onClick={() => onPick?.(d)}
                   style={{
-                    aspectRatio: '1', borderRadius: 4,
-                    background: future ? 'transparent' : n === 0 ? 'rgba(255,255,255,.07)' : color,
-                    opacity: n === 0 ? 1 : Math.min(1, 0.45 + n * 0.3),
-                    outline: d === today ? '1.5px solid rgba(255,255,255,.8)' : 'none', outlineOffset: 1,
+                    height: 9, borderRadius: 99,
+                    background: future ? 'transparent' : n === 0 ? 'rgba(255,255,255,.08)' : color,
+                    opacity: n === 0 ? 1 : Math.min(1, 0.6 + n * 0.25),
+                    boxShadow: d === today ? '0 0 0 1.5px #30D158' : 'none',
                   }} />
               );
             })}

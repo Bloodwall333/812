@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  AlertTriangle, Bookmark, BookmarkCheck, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, Trash2, X,
+  AlertTriangle, ArrowUpRight, Bookmark, BookmarkCheck, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, SlidersHorizontal, Trash2, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen, useFab } from '../components/Screen';
@@ -9,7 +9,7 @@ import { GlassSwitch, Segmented, Sheet, useConfirm, useToast } from '../glass/ui
 import { daysBetween, relTime, shortDate, todayKey } from '../lib/date';
 import { haptic, openUrl, shareText } from '../lib/native';
 import {
-  favicon, fetchPreview, host, PROVIDERS, runSearch, SUGGESTIONS, type ProviderId, type ProviderState, type Result,
+  externalSearches, favicon, fetchPreview, host, PROVIDERS, runSearch, SUGGESTIONS, type ProviderId, type ProviderState, type Result,
 } from '../lib/search';
 import { uid, update, useStore, type Protocol } from '../lib/store';
 import { adherence } from './Home';
@@ -28,7 +28,7 @@ export function Research({ active }: { active: boolean }) {
   });
 
   return (
-    <Screen active={active} title="Looksmax" subtitle="Pesquisa profunda em fóruns, estudos e registro de protocolos">
+    <Screen active={active} title="Looksmax" glow="#BF5AF2">
       <Segmented label="Seção" value={tab} onChange={setTab}
         options={[{ id: 'busca', label: 'Pesquisa' }, { id: 'protocolos', label: 'Protocolos' }, { id: 'salvos', label: 'Salvos' }]} />
       <div style={{ height: 14 }} />
@@ -56,6 +56,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
   const [ran, setRan] = useState('');
   const [state, setState] = useState<Partial<Record<ProviderId, ProviderState>>>({});
   const [filter, setFilter] = useState<ProviderId | 'all'>('all');
+  const [showSources, setShowSources] = useState(false);
   const cancel = useRef<() => void>(() => {});
 
   const go = (raw: string) => {
@@ -95,7 +96,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
     <div>
       {/* glass search field */}
       <form onSubmit={(e) => { e.preventDefault(); go(q); }}>
-        <LiquidGlass borderRadius="999px" height="52px" bevel={0.32} refraction={1.1} frost={2} edgeHighlight={0.85}
+        <LiquidGlass borderRadius="999px" height="48px" bevel={0.32} refraction={1.1} frost={2} edgeHighlight={0.85}
           shadowIntensity="sm" glowIntensity="md" tint="rgba(255,255,255,.09)"
           style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 0 18px' }}>
           <Search size={19} color="var(--label2)" style={{ position: 'relative', zIndex: 2 }} />
@@ -104,15 +105,20 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
             style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 0, fontSize: 17, height: '100%' }} />
           {q && (
             <button type="button" aria-label="Limpar" onClick={() => { setQ(''); inputRef.current?.focus(); }}
-              style={{ position: 'relative', zIndex: 2, width: 36, height: 36, display: 'grid', placeItems: 'center', color: 'var(--label2)' }}>
+              style={{ position: 'relative', zIndex: 2, width: 34, height: 34, display: 'grid', placeItems: 'center', color: 'var(--label2)' }}>
               <X size={18} />
             </button>
           )}
+          <button type="button" aria-label="Fontes" onClick={() => { haptic.select(); setShowSources((v) => !v); }}
+            style={{ position: 'relative', zIndex: 2, width: 34, height: 34, borderRadius: 99, display: 'grid', placeItems: 'center',
+              color: showSources ? '#000' : 'var(--label2)', background: showSources ? '#fff' : 'transparent', transition: 'all .2s' }}>
+            <SlidersHorizontal size={17} />
+          </button>
         </LiquidGlass>
       </form>
 
-      {/* provider toggles */}
-      <div className="chips" style={{ marginTop: 12 }}>
+      {/* provider toggles (hidden by default) */}
+      {showSources && <div className="chips" style={{ marginTop: 10 }}>
         {PROVIDERS.map((p) => {
           const on = enabled.includes(p.id);
           return (
@@ -128,13 +134,13 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {!ran && (
         <>
           <div className="section-title" style={{ fontSize: 17 }}>Sugestões</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {SUGGESTIONS.map((s) => <button key={s} className="pill" onClick={() => go(s)}>{s}</button>)}
+            {SUGGESTIONS.slice(0, 9).map((s) => <button key={s} className="pill" onClick={() => go(s)}>{s}</button>)}
           </div>
           {history.length > 0 && (
             <>
@@ -152,15 +158,6 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
               </div>
             </>
           )}
-          <div className="card" style={{ marginTop: 22 }}>
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>Como a busca funciona</div>
-            {PROVIDERS.map((p) => (
-              <div key={p.id} className="footnote" style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                <span style={{ color: p.color, fontWeight: 600, minWidth: 60 }}>{p.label}</span><span>{p.hint}</span>
-              </div>
-            ))}
-            <div className="caption" style={{ marginTop: 10 }}>Dica: fóruns gringos rendem mais em inglês (ex.: “minoxidil shedding”, “bimatoprost eyebrows”).</div>
-          </div>
         </>
       )}
 
@@ -207,8 +204,15 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
                 </div>
               </div>
             ))}
-            {!loading && !allFailed && merged.length === 0 && <div className="empty">Nada encontrado aqui. Tente outro termo ou ative mais provedores.</div>}
+            {!loading && !allFailed && merged.length === 0 && <div className="empty">Nada encontrado. Tente o termo em inglês ou abra direto:</div>}
           </div>
+          {!loading && (
+            <div className="chips" style={{ marginTop: 12 }}>
+              {externalSearches(ran).map((e) => (
+                <button key={e.label} className="pill" onClick={() => openUrl(e.url)}>{e.label} <ArrowUpRight size={14} /></button>
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>

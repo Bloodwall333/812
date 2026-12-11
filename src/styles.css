@@ -91,17 +91,15 @@ svg { flex-shrink: 0; }
 /* ───────── surfaces ───────── */
 .card {
   position: relative;
-  background: linear-gradient(160deg, rgba(255,255,255,.085), rgba(255,255,255,.035));
+  background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.035));
   border-radius: 22px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.06);
   padding: 13px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .card + .card { margin-top: 10px; }
 .result { content-visibility: auto; contain-intrinsic-size: auto 84px; }
-.group { border-radius: 24px; overflow: hidden; background: rgba(255,255,255,.06);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.05); }
+.group { border-radius: 24px; overflow: hidden; background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.04)); }
 .row {
   display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 8px 14px;
   position: relative; width: 100%; text-align: left;
@@ -116,15 +114,14 @@ svg { flex-shrink: 0; }
 
 .icon-tile {
   width: 29px; height: 29px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 rgba(0,0,0,.2);
+  
 }
 
 /* glass pill buttons (live CSS fallback used for small controls) */
 .pill {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: 32px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 600;
-  background: rgba(255,255,255,.1);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.07);
+  background: rgba(255,255,255,.09);
   white-space: nowrap; transition: transform .25s cubic-bezier(.3,1.6,.5,1), background .2s;
 }
 .pill:active { transform: scale(1.06); background: rgba(255,255,255,.18); }
@@ -137,8 +134,7 @@ svg { flex-shrink: 0; }
 
 .circle-btn {
   width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
-  background: rgba(255,255,255,.1);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), inset 0 0 0 1px rgba(255,255,255,.07);
+  background: rgba(255,255,255,.09);
   transition: transform .25s cubic-bezier(.3,1.6,.5,1);
 }
 .circle-btn:active { transform: scale(1.1); }
@@ -149,8 +145,7 @@ svg { flex-shrink: 0; }
 /* inputs */
 .field {
   width: 100%; height: 44px; border-radius: 13px; border: 0; outline: 0; padding: 0 14px;
-  background: rgba(255,255,255,.08); color: #fff; font-size: 16px;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+  background: rgba(255,255,255,.07); color: #fff; font-size: 15px;
 }
 .field:focus { box-shadow: inset 0 0 0 1.5px rgba(10,132,255,.8); }
 textarea.field { height: auto; min-height: 96px; padding: 12px 14px; resize: none; line-height: 1.45; }
@@ -179,3 +174,14 @@ label.lbl { display: block; font-size: 13px; color: var(--label2); margin: 14px 
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .grid2 > .card, .grid2 > * > .card { margin-top: 0; }
+
+.glow { position: absolute; left: -20%; right: -20%; top: 0; height: 460px; pointer-events: none; z-index: 0; opacity: .9; }
+.screen > *:not(.glow) { position: relative; z-index: 1; }
+.glass-word {
+  font-weight: 800; letter-spacing: -.045em; line-height: .82;
+  background: linear-gradient(180deg, rgba(255,255,255,.95) 0%, rgba(255,255,255,.55) 55%, rgba(255,255,255,.12) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,.35));
+}
+.tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 600;
+  background: rgba(255,255,255,.16); backdrop-filter: blur(12px); }

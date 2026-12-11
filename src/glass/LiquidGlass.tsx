@@ -52,6 +52,8 @@ export interface LiquidGlassProps extends Omit<
   shadowIntensity?: Intensity;
   /** Background tint painted under the refracted backdrop. */
   tint?: string;
+  /** 'soft' = Fresnel rim only (default), 'classic' = adds the 1px white ring. */
+  rim?: 'soft' | 'classic';
 }
 
 const strength = {
@@ -291,6 +293,7 @@ export function LiquidGlass({
   shadowIntensity = 'md',
   glowIntensity = 'sm',
   tint = 'rgba(255,255,255,.06)',
+  rim: rimStyle = 'soft',
   className,
   style,
   onClick,
@@ -760,7 +763,9 @@ export function LiquidGlass({
           display: shaded ? 'none' : undefined,
           backgroundImage: field ? `url("${field.reflection}")` : undefined,
           backgroundSize: '100% 100%',
-          boxShadow: rim
+          boxShadow: rimStyle === 'soft'
+            ? `inset 0 1px 1px rgba(255,255,255,${0.12 * edgeLight}), inset 0 -1px 1px rgba(255,255,255,${0.05 * edgeLight})`
+            : rim
             ? `inset 0 0 0 1px rgba(255,255,255,${(0.25 + rim * 0.5) * edgeLight}), inset 0 0 3px rgba(255,255,255,${rim * 0.36 * edgeLight})`
             : undefined,
         }}

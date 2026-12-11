@@ -53,9 +53,26 @@ export function Training({ active }: { active: boolean }) {
     };
   }, [sessions, today]);
 
+  const months = useMemo(() => {
+    const out: { key: string; label: string; days: number; hours: number; c1: string; c2: string }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const ss = sessions.filter((x) => x.date.startsWith(key));
+      if (!ss.length) continue;
+      const mods = new Map<string, number>();
+      ss.forEach((x) => mods.set(x.type, (mods.get(x.type) ?? 0) + x.minutes));
+      const top = [...mods].sort((a, b) => b[1] - a[1]).map(([k]) => modColor(k));
+      const label = d.toLocaleDateString('pt-BR', { month: 'long' });
+      out.push({ key, label: label.charAt(0).toUpperCase() + label.slice(1), days: new Set(ss.map((x) => x.date)).size,
+        hours: Math.round(ss.reduce((a, x) => a + x.minutes, 0) / 6) / 10, c1: top[0], c2: top[1] ?? top[0] });
+    }
+    return out;
+  }, [sessions]);
+
   const list = useMemo(() => {
     const l = [...sessions].sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1));
-    return dayFilter ? l.filter((s) => s.date === dayFilter) : l;
+    return dayFilter ? l.filter((s) => s.date.startsWith(dayFilter)) : l;
   }, [sessions, dayFilter]);
   const shown = showAll || dayFilter ? list : list.slice(0, 12);
 
@@ -72,49 +89,44 @@ export function Training({ active }: { active: boolean }) {
   };
 
   return (
-    <Screen active={active} title="Treino" subtitle="Jiu-jitsu, musculação, calistenia e artes marciais">
+    <Screen active={active} title="Treino" glow="#30D158">
       {/* belt */}
       <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setBeltOpen(true)}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
-          <span style={{ fontWeight: 700, fontSize: 19 }} className="serif">Faixa {beltInfo.label}</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>Faixa {beltInfo.label}</span>
           <span className="footnote">{belt.degrees} grau{belt.degrees === 1 ? '' : 's'} · desde {shortDate(belt.since)}</span>
         </div>
         <Belt color={belt.color} degrees={belt.degrees} />
       </button>
 
-      {/* stats */}
-      <div className="grid2" style={{ marginTop: 12 }}>
-        <div className="card">
-          <div className="footnote">Sequência</div>
-          <div className="stat">{stats.streak}<small>dias</small></div>
-          <div className="caption">recorde {stats.best}</div>
-        </div>
-        <div className="card">
-          <div className="footnote">Esta semana</div>
-          <div className="stat">{stats.week}<small>/{goal}</small></div>
-          <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-            {Array.from({ length: goal }).map((_, i) => (
-              <motion.span key={i} initial={false} animate={{ background: i < stats.week ? '#30D158' : 'rgba(255,255,255,.12)' }}
-                style={{ flex: 1, height: 5, borderRadius: 4 }} />
-            ))}
-          </div>
-        </div>
-        <div className="card">
-          <div className="footnote">Dias no mês</div>
-          <div className="stat">{stats.month}</div>
-          <div className="caption">{stats.days.size} dias no total</div>
-        </div>
-        <div className="card">
-          <div className="footnote">Horas de tatame</div>
-          <div className="stat">{stats.matHours.toLocaleString('pt-BR')}<small>h</small></div>
-          <div className="caption">{stats.hours.toLocaleString('pt-BR')} h em tudo</div>
-        </div>
+      {/* stats — one quiet row */}
+      <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 6, marginTop: 10 }}>
+        <div><div className="stat">{stats.streak}</div><div className="caption">sequência · rec. {stats.best}</div></div>
+        <div><div className="stat">{stats.week}<small>/{goal}</small></div><div className="caption">esta semana</div></div>
+        <div><div className="stat">{stats.matHours.toLocaleString('pt-BR')}<small>h</small></div><div className="caption">no tatame</div></div>
       </div>
+
+      {/* months — big glass type over a color field */}
+      {months.length > 0 && (
+        <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+          {months.map((m) => (
+            <motion.button key={m.key} whileTap={{ scale: 0.98 }} transition={spring}
+              onClick={() => { haptic.select(); setDayFilter(dayFilter === m.key ? null : m.key); }}
+              style={{ position: 'relative', height: 118, borderRadius: 24, overflow: 'hidden', textAlign: 'left',
+                outline: dayFilter === m.key ? '2px solid rgba(255,255,255,.7)' : 'none', outlineOffset: -2,
+                background: `radial-gradient(110% 120% at 10% 0%, ${m.c1}d0 0%, transparent 62%), radial-gradient(90% 110% at 100% 100%, ${m.c2}b0 0%, transparent 60%), #0c0c0e` }}>
+              <span className="tag" style={{ position: 'absolute', top: 12, left: 12 }}>{m.days} {m.days === 1 ? 'dia' : 'dias'}</span>
+              <span className="tag" style={{ position: 'absolute', top: 12, right: 12 }}>{m.hours.toLocaleString('pt-BR')} h</span>
+              <span className="glass-word" style={{ position: 'absolute', left: 12, bottom: -4, fontSize: 62 }}>{m.label}</span>
+            </motion.button>
+          ))}
+        </div>
+      )}
 
       {/* heatmap */}
       <div className="section-title">Frequência {dayFilter && <small role="button" onClick={() => setDayFilter(null)}>Limpar filtro</small>}</div>
       <div className="card">
-        <Heatmap counts={stats.counts} onPick={(d) => { haptic.select(); setDayFilter(d === dayFilter ? null : d); }} />
+        <Heatmap counts={stats.counts} color="#FFFFFF" onPick={(d) => { haptic.select(); setDayFilter(d === dayFilter ? null : d); }} />
         {stats.total30 > 0 && (
           <>
             <div style={{ display: 'flex', height: 10, borderRadius: 6, overflow: 'hidden', marginTop: 16, gap: 2 }}>
@@ -134,14 +146,14 @@ export function Training({ active }: { active: boolean }) {
 
       {/* sessions */}
       <div className="section-title">
-        {dayFilter ? shortDate(dayFilter) : 'Histórico'}
-        <small role="button" onClick={() => setSheet({ date: dayFilter ?? undefined })}>Registrar</small>
+        {dayFilter ? (dayFilter.length === 7 ? months.find((m) => m.key === dayFilter)?.label ?? dayFilter : shortDate(dayFilter)) : 'Histórico'}
+        <small role="button" onClick={() => setSheet({ date: dayFilter?.length === 10 ? dayFilter : undefined })}>Registrar</small>
       </div>
       {shown.length === 0 ? (
         <div className="card empty">
           <Swords size={34} />
           <div>{dayFilter ? 'Nenhum treino neste dia.' : 'Nenhum treino ainda. Toque no + e comece a contar.'}</div>
-          {dayFilter && <button className="pill on" style={{ marginTop: 12 }} onClick={() => setSheet({ date: dayFilter })}>Registrar neste dia</button>}
+          {dayFilter?.length === 10 && <button className="pill on" style={{ marginTop: 12 }} onClick={() => setSheet({ date: dayFilter })}>Registrar neste dia</button>}
         </div>
       ) : (
         <div className="group">

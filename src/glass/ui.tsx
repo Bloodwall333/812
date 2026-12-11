@@ -99,12 +99,12 @@ export function Sheet({
               y, position: 'absolute', left: 6, right: 6, bottom: 6,
               height: height === 'full' ? 'calc(100% - var(--sat) - 18px)' : height,
               maxHeight: 'calc(100% - var(--sat) - 18px)',
-              borderRadius: 36, overflow: 'hidden', display: 'flex', flexDirection: 'column',
+              borderRadius: 34, overflow: 'hidden', display: 'flex', flexDirection: 'column',
+              background: 'linear-gradient(180deg, rgba(40,40,44,.9), rgba(20,20,22,.94))',
+              backdropFilter: 'blur(28px) saturate(1.6)', boxShadow: '0 -12px 40px rgba(0,0,0,.6)', willChange: 'transform',
             }}
           >
-            <LiquidGlass aria-hidden borderRadius="36px" bevel={0.05} refraction={1.1} frost={26} edgeHighlight={1}
-              shadowIntensity="lg" glowIntensity="none" tint="rgba(22,22,24,.86)"
-              style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }} />
+
             <div
               onPointerDown={(e) => controls.start(e)}
               style={{ position: 'relative', zIndex: 1, touchAction: 'none', flexShrink: 0, padding: '8px 16px 6px', cursor: 'grab' }}
@@ -196,8 +196,8 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
                     transition={spring}
                     style={{
                       position: 'relative', width: 'min(300px, 100%)', borderRadius: 34, padding: '22px 18px 16px',
-                      background: 'rgba(36,36,38,.86)', backdropFilter: 'blur(40px) saturate(1.8)', textAlign: 'center',
-                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 0 1px rgba(255,255,255,.08), 0 20px 60px rgba(0,0,0,.8)',
+                      background: 'rgba(38,38,42,.92)', backdropFilter: 'blur(30px) saturate(1.6)', textAlign: 'center',
+                      boxShadow: '0 20px 60px rgba(0,0,0,.8)',
                     }}
                   >
                     <div style={{ fontWeight: 600, fontSize: 17 }}>{alert.title}</div>
@@ -229,7 +229,7 @@ export function Segmented<T extends string>({
   return (
     <div role="tablist" aria-label={label}
       style={{ position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${n}, 1fr)`, padding: 4, borderRadius: 999,
-        background: 'rgba(255,255,255,.08)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.05)', height: 42 }}>
+        background: 'rgba(255,255,255,.07)', height: 38 }}>
       <motion.div
         aria-hidden
         initial={false}
@@ -237,13 +237,12 @@ export function Segmented<T extends string>({
         transition={spring}
         style={{ position: 'absolute', top: 4, bottom: 4, width: `calc(${100 / n}% - ${8 / n}px)` }}
       >
-        <LiquidGlass width="100%" height="100%" borderRadius="999px" bevel={0.3} refraction={1.2} frost={0}
-          edgeHighlight={0.9} shadowIntensity="sm" glowIntensity="sm" tint="rgba(255,255,255,.16)" />
+        <div style={{ width: '100%', height: '100%', borderRadius: 999, background: 'rgba(255,255,255,.16)', boxShadow: '0 2px 10px rgba(0,0,0,.35)' }} />
       </motion.div>
       {options.map((o) => (
         <button key={o.id} role="tab" aria-selected={o.id === value}
           onClick={() => { if (o.id !== value) { haptic.select(); onChange(o.id); } }}
-          style={{ position: 'relative', zIndex: 2, fontSize: 14, fontWeight: 600, color: o.id === value ? '#fff' : 'var(--label2)',
+          style={{ position: 'relative', zIndex: 2, fontSize: 13.5, fontWeight: 600, color: o.id === value ? '#fff' : 'var(--label2)',
             transition: 'color .2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
           {o.label}
         </button>

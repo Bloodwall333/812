@@ -58,151 +58,176 @@ function ok(status: number) {
   if (status < 200 || status >= 400) throw new Error('HTTP ' + status);
 }
 
-/* ───────────────────── generic web engines ───────────────────── */
+/* ───────────────────── multi-engine web search ───────────────────── */
 
-async function duckduckgo(q: string): Promise<{ title: string; url: string; snippet: string }[]> {
-  const r = await http('https://html.duckduckgo.com/html/', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: 'https://html.duckduckgo.com/' },
-    body: 'q=' + encodeURIComponent(q) + '&kl=wt-wt',
-  });
-  ok(r.status);
-  const doc = new DOMParser().parseFromString(asText(r.data), 'text/html');
-  const out: { title: string; url: string; snippet: string }[] = [];
-  doc.querySelectorAll('.result').forEach((el) => {
-    if (el.classList.contains('result--ad')) return;
-    const a = el.querySelector<HTMLAnchorElement>('a.result__a');
+type Hit = { title: string; url: string; snippet: string };
+const ENGINE_HOSTS = /(^|\.)(google\.[a-z.]+|gstatic\.com|yahoo\.com|yimg\.com|bing\.com|duckduckgo\.com|brave\.com|mojeek\.com|startpage\.com|googleusercontent\.com|microsoft\.com|msn\.com)$/;
+const LYNX = 'Lynx/2.9.0dev.12 libwww-FM/2.14 SSL-MM/1.4.1 GNUTLS/3.7.8';
+
+function unwrap(href: string, base: string): string | null {
+  try {
+    const u = new URL(href, base);
+    for (const k of ['uddg', 'url', 'q', 'u']) {
+      const v = u.searchParams.get(k);
+      if (v && /^https?:\/\//.test(v) && ENGINE_HOSTS.test(u.hostname)) return v;
+    }
+    const ru = u.pathname.match(/\/RU=([^/]+)\//);
+    if (ru) return decodeURIComponent(ru[1]);
+    return /^https?:$/.test(u.protocol) ? u.href : null;
+  } catch { return null; }
+}
+
+/** Layout-agnostic SERP parser: any external link that owns a heading is a result. Survives markup changes. */
+function parseSerp(html: string, base: string): Hit[] {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script,style,noscript,svg').forEach((n) => n.remove());
+  const out: Hit[] = [];
+  const seen = new Set<string>();
+  const cands = doc.querySelectorAll('h2 a[href], h3 a[href], a[href] h2, a[href] h3, a[href] h4, a.result__a, a.result-link, a.title, a[href] .title, a[href] .snippet-title');
+  cands.forEach((el) => {
+    const a = (el.tagName === 'A' ? el : el.closest('a')) as HTMLAnchorElement | null;
     if (!a) return;
-    let href = a.getAttribute('href') || '';
-    const m = href.match(/[?&]uddg=([^&]+)/);
-    if (m) href = decodeURIComponent(m[1]);
-    if (href.startsWith('//')) href = 'https:' + href;
-    if (!/^https?:\/\//.test(href) || host(href).endsWith('duckduckgo.com')) return;
-    out.push({ title: clean(a.innerHTML), url: href, snippet: clean(el.querySelector('.result__snippet')?.innerHTML ?? '') });
+    const url = unwrap(a.getAttribute('href') || '', base);
+    if (!url) return;
+    const h = host(url);
+    if (!h || ENGINE_HOSTS.test(h) || seen.has(url.replace(/[#?].*$/, ''))) return;
+    const heading = a.querySelector('h2,h3,h4') ?? a.closest('h2,h3,h4') ?? a;
+    heading.querySelectorAll('cite, span.fz-ms, .d-ib.p-abs').forEach((n) => n.remove());
+    const title = (a.getAttribute('aria-label') || heading.textContent || '').replace(/\s+/g, ' ').trim();
+    if (title.length < 4) return;
+    const box = a.closest('li, article, .result, .snippet, .g, .algo, [data-hveid], tr') ?? a.parentElement?.parentElement;
+    let snippet = (box?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    snippet = snippet.replace(title, '').replace(/^[\s›·|-]*\S*?\.(com|org|net|br)\S*\s*/i, '').trim().slice(0, 320);
+    seen.add(url.replace(/[#?].*$/, ''));
+    out.push({ title: decode(title), url, snippet: decode(snippet) });
   });
-  if (!out.length && /anomaly|captcha|challenge/i.test(asText(r.data))) throw new Error('DDG bloqueou');
-  return out;
+  return out.slice(0, 25);
 }
 
-async function bing(q: string): Promise<{ title: string; url: string; snippet: string }[]> {
-  const r = await http('https://www.bing.com/search?format=rss&count=30&q=' + encodeURIComponent(q));
-  ok(r.status);
-  const doc = new DOMParser().parseFromString(asText(r.data), 'text/xml');
-  return [...doc.querySelectorAll('item')].map((it) => ({
-    title: clean(it.querySelector('title')?.textContent ?? ''),
-    url: it.querySelector('link')?.textContent?.trim() ?? '',
-    snippet: clean(it.querySelector('description')?.textContent ?? ''),
-  })).filter((x) => /^https?:\/\//.test(x.url));
-}
+const ENGINES: { name: string; run: (q: string) => Promise<Hit[]> }[] = [
+  { name: 'google', run: async (q) => {
+    const u = `https://www.google.com/search?hl=pt-BR&num=20&gbv=1&q=${encodeURIComponent(q)}`;
+    const r = await http(u, { timeout: 9000, headers: { 'User-Agent': LYNX, Accept: 'text/html' } });
+    ok(r.status); return parseSerp(asText(r.data), u);
+  } },
+  { name: 'yahoo', run: async (q) => {
+    const u = `https://search.yahoo.com/search?n=20&p=${encodeURIComponent(q)}`;
+    const r = await http(u, { timeout: 9000 }); ok(r.status); return parseSerp(asText(r.data), u);
+  } },
+  { name: 'brave', run: async (q) => {
+    const u = `https://search.brave.com/search?source=web&q=${encodeURIComponent(q)}`;
+    const r = await http(u, { timeout: 9000 }); ok(r.status); return parseSerp(asText(r.data), u);
+  } },
+  { name: 'mojeek', run: async (q) => {
+    const u = `https://www.mojeek.com/search?q=${encodeURIComponent(q)}`;
+    const r = await http(u, { timeout: 9000 }); ok(r.status); return parseSerp(asText(r.data), u);
+  } },
+  { name: 'ddg', run: async (q) => {
+    const r = await http('https://html.duckduckgo.com/html/', {
+      method: 'POST', timeout: 9000,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: 'https://html.duckduckgo.com/' },
+      body: 'q=' + encodeURIComponent(q) + '&kl=wt-wt',
+    });
+    ok(r.status); return parseSerp(asText(r.data), 'https://html.duckduckgo.com/');
+  } },
+];
 
-async function ddgLite(q: string): Promise<{ title: string; url: string; snippet: string }[]> {
-  const r = await http('https://lite.duckduckgo.com/lite/', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: 'https://lite.duckduckgo.com/' },
-    body: 'q=' + encodeURIComponent(q),
-  });
-  ok(r.status);
-  const doc = new DOMParser().parseFromString(asText(r.data), 'text/html');
-  const out: { title: string; url: string; snippet: string }[] = [];
-  doc.querySelectorAll('a.result-link').forEach((a) => {
-    let href = a.getAttribute('href') || '';
-    const m = href.match(/[?&]uddg=([^&]+)/);
-    if (m) href = decodeURIComponent(m[1]);
-    if (href.startsWith('//')) href = 'https:' + href;
-    if (!/^https?:\/\//.test(href)) return;
-    const row = a.closest('tr');
-    const snip = row?.nextElementSibling?.querySelector('.result-snippet')?.innerHTML ?? '';
-    out.push({ title: clean(a.innerHTML), url: href, snippet: clean(snip) });
-  });
-  return out;
-}
-
-/* ───────────── relevance: drop anything that doesn't mention the query ───────────── */
-const STOP = new Set(['site', 'para', 'com', 'que', 'the', 'and', 'for', 'with', 'how', 'does', 'uma', 'dos', 'das', 'por', 'sem']);
-export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const tokens = (q: string) => norm(q).replace(/site:\S+/g, '').split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !STOP.has(t));
+/* ───────────── relevance ───────────── */
+const STOP = new Set(['site', 'para', 'com', 'que', 'the', 'and', 'for', 'with', 'how', 'does', 'uma', 'dos', 'das', 'por', 'sem', 'org', 'www']);
+export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const tokens = (q: string) => norm(q.replace(/\(.*?\)|site:\S+|\bOR\b/g, ' ')).split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !STOP.has(t));
 export function relevant(q: string, r: { title: string; snippet: string; url: string }) {
   const toks = tokens(q);
   if (!toks.length) return true;
-  const hay = norm(`${r.title} ${r.snippet} ${decodeURIComponent(r.url).replace(/[-_/.]/g, ' ')}`);
-  const hits = toks.filter((t) => hay.includes(t) || (t.length >= 6 && hay.includes(t.slice(0, Math.max(5, t.length - 2)))));
+  let u = r.url; try { u = decodeURIComponent(r.url); } catch { /* keep */ }
+  const hay = norm(`${r.title} ${r.snippet} ${u.replace(/[-_/.]/g, ' ')}`);
+  const hits = toks.filter((t) => hay.includes(t) || (t.length >= 6 && hay.includes(t.slice(0, t.length - 2))));
   return hits.length >= Math.ceil(toks.length * 0.6);
 }
 const onHosts = (u: string, hosts: string[]) => { const h = host(u); return hosts.some((x) => h === x || h.endsWith('.' + x)); };
+const canon = (u: string) => u.replace(/^https?:\/\/(www\.|m\.|old\.)?/, '').replace(/[#?].*$/, '').replace(/\/$/, '');
 
-/** DuckDuckGo → DDG lite → Bing RSS. Each engine's output is relevance-filtered; the first one with real hits wins. */
-async function webSearch(q: string, keep: (x: { title: string; url: string; snippet: string }) => boolean = () => true) {
-  const base = q.replace(/\(.*\)|site:\S+/g, '').trim();
-  let lastErr: unknown = null;
-  for (const engine of [duckduckgo, ddgLite, bing]) {
-    try {
-      const r = (await engine(q)).filter((x) => keep(x) && relevant(base, x));
-      if (r.length) return r;
-    } catch (e) { lastErr = e; }
+const serpCache = new Map<string, { t: number; hits: Hit[] }>();
+/**
+ * All engines in parallel. Results agreed on by several engines rank first; each list is
+ * filtered by `keep` (host rules) and by relevance to the query.
+ */
+async function webSearch(q: string, keep: (x: Hit) => boolean = () => true): Promise<Hit[]> {
+  const cached = serpCache.get(q);
+  let all: Hit[][];
+  if (cached && Date.now() - cached.t < 600000) all = [cached.hits];
+  else {
+    const settled = await Promise.allSettled(ENGINES.map((e) => e.run(q)));
+    all = settled.map((s) => (s.status === 'fulfilled' ? s.value : []));
+    if (settled.every((s) => s.status === 'rejected')) throw new Error('Sem conexão com os buscadores');
   }
-  if (lastErr) throw lastErr instanceof Error ? lastErr : new Error('Busca falhou');
-  return [];
+  const score = new Map<string, { hit: Hit; score: number }>();
+  all.forEach((list) => list.forEach((h, i) => {
+    const k = canon(h.url);
+    const cur = score.get(k);
+    const add = 1 + 1 / (i + 2);
+    if (cur) { cur.score += add; if (h.snippet.length > cur.hit.snippet.length) cur.hit.snippet = h.snippet; }
+    else score.set(k, { hit: { ...h }, score: add });
+  }));
+  const merged = [...score.values()].sort((a, b) => b.score - a.score).map((x) => x.hit);
+  if (!cached) serpCache.set(q, { t: Date.now(), hits: merged });
+  return merged.filter((x) => keep(x) && relevant(q, x));
 }
 
 /* ───────────────────────── providers ───────────────────────── */
 
-async function reddit(q: string): Promise<Result[]> {
-  const mk = (url: string) => http(url, { json: true, headers: { Accept: 'application/json', 'User-Agent': 'android:app.812:v1.1 (personal research app)' } });
-  try {
-    const subs = SUBREDDITS.join('+');
-    const [a, b] = await Promise.allSettled([
-      mk(`https://www.reddit.com/r/${subs}/search.json?q=${encodeURIComponent(q)}&restrict_sr=1&sort=relevance&t=all&limit=25&raw_json=1`),
-      mk(`https://old.reddit.com/search.json?q=${encodeURIComponent(q)}&sort=relevance&t=all&limit=15&raw_json=1`),
-    ]);
-    const seen = new Set<string>();
-    const out: Result[] = [];
-    for (const s of [a, b]) {
-      if (s.status !== 'fulfilled' || s.value.status !== 200) continue;
-      const children = asJson(s.value.data)?.data?.children ?? [];
-      for (const c of children) {
-        const p = c?.data;
-        if (!p?.permalink || seen.has(p.id) || p.over_18) continue;
-        if (!relevant(q, { title: p.title ?? '', snippet: p.selftext ?? '', url: '' })) continue;
-        seen.add(p.id);
-        const preview = p.preview?.images?.[0];
-        const img = preview?.resolutions?.find((x: { width: number }) => x.width >= 216)?.url ?? preview?.source?.url;
-        const thumb = typeof p.thumbnail === 'string' && /^https?:/.test(p.thumbnail) ? p.thumbnail : undefined;
-        const url = 'https://www.reddit.com' + p.permalink;
-        out.push({
-          id: rid('reddit', url), provider: 'reddit', url,
-          title: decode(p.title ?? ''), snippet: clean((p.selftext ?? '').slice(0, 400)),
-          site: 'r/' + p.subreddit, image: img ?? thumb,
-          meta: `${p.score ?? 0} pts · ${p.num_comments ?? 0} coment.`, date: (p.created_utc ?? 0) * 1000,
-        });
-      }
-    }
-    if (out.length) return out;
-    throw new Error('vazio');
-  } catch {
-    const r = await webSearch(`${q} site:reddit.com`, (x) => onHosts(x.url, ['reddit.com']));
-    return r.map((x) => ({ id: rid('reddit', x.url), provider: 'reddit' as const, ...x, site: host(x.url) }));
+const API_UA = 'app812/1.1 (Android; personal research app)';
+
+async function redditJson(q: string): Promise<Result[]> {
+  const subs = SUBREDDITS.join('+');
+  const r = await http(`https://www.reddit.com/r/${subs}/search.json?q=${encodeURIComponent(q)}&restrict_sr=1&sort=relevance&t=all&limit=25&raw_json=1`,
+    { json: true, timeout: 7000, headers: { Accept: 'application/json', 'User-Agent': API_UA } });
+  ok(r.status);
+  const out: Result[] = [];
+  for (const c of asJson(r.data)?.data?.children ?? []) {
+    const p = c?.data;
+    if (!p?.permalink || p.over_18 || !relevant(q, { title: p.title ?? '', snippet: p.selftext ?? '', url: '' })) continue;
+    const preview = p.preview?.images?.[0];
+    const img = preview?.resolutions?.find((x: { width: number }) => x.width >= 216)?.url ?? preview?.source?.url;
+    const url = 'https://www.reddit.com' + p.permalink;
+    out.push({ id: rid('reddit', url), provider: 'reddit', url, title: decode(p.title ?? ''), snippet: clean((p.selftext ?? '').slice(0, 300)),
+      site: 'r/' + p.subreddit, image: img ?? (/^https?:/.test(p.thumbnail ?? '') ? p.thumbnail : undefined),
+      meta: `${p.score ?? 0} pts · ${p.num_comments ?? 0} coment.`, date: (p.created_utc ?? 0) * 1000 });
   }
+  return out;
+}
+
+async function reddit(q: string): Promise<Result[]> {
+  const [j, w] = await Promise.allSettled([
+    redditJson(q),
+    webSearch(`${q} site:reddit.com`, (x) => onHosts(x.url, ['reddit.com']) && /\/comments\//.test(x.url)),
+  ]);
+  const out: Result[] = j.status === 'fulfilled' ? j.value : [];
+  const seen = new Set(out.map((x) => canon(x.url)));
+  if (w.status === 'fulfilled') for (const x of w.value) {
+    if (seen.has(canon(x.url))) continue;
+    seen.add(canon(x.url));
+    const sub = x.url.match(/\/r\/([^/]+)/)?.[1];
+    out.push({ id: rid('reddit', x.url), provider: 'reddit', ...x, title: x.title.replace(/\s*[:|-]\s*r\/\w+\s*$/i, '').replace(/\s*-\s*Reddit$/i, ''), site: sub ? 'r/' + sub : 'reddit.com' });
+  }
+  if (!out.length && j.status === 'rejected' && w.status === 'rejected') throw new Error('Reddit indisponível');
+  return out;
 }
 
 async function forums(q: string): Promise<Result[]> {
-  // Two narrower queries return far more forum threads than one huge OR chain.
-  const groups = [
-    FORUM_SITES.slice(0, 3).map((s) => 'site:' + s).join(' OR '),
-    FORUM_SITES.slice(3).map((s) => 'site:' + s).join(' OR '),
-  ];
-  const forumHosts = FORUM_SITES.map((s) => s.split('/')[0]);
-  const settled = await Promise.allSettled(groups.map((g) => webSearch(`${q} (${g})`, (x) => onHosts(x.url, forumHosts))));
+  const forumHosts = FORUM_SITES.map((s) => s.split('/')[0]).filter((h) => h !== 'reddit.com');
+  const [a, b] = await Promise.allSettled([
+    webSearch(`${q} (${forumHosts.map((h) => 'site:' + h).join(' OR ')})`, (x) => onHosts(x.url, forumHosts)),
+    webSearch(`${q} site:looksmax.org`, (x) => onHosts(x.url, ['looksmax.org'])),
+  ]);
   const seen = new Set<string>();
   const out: Result[] = [];
-  const lists = settled.map((s) => (s.status === 'fulfilled' ? s.value : []));
-  // interleave the two groups so the top of the list mixes sources
-  for (let i = 0; i < 30; i++)
-    for (const l of lists) {
-      const x = l[i];
-      if (!x || seen.has(x.url)) continue;
-      seen.add(x.url);
-      out.push({ id: rid('forums', x.url), provider: 'forums', ...x, site: host(x.url) });
-    }
-  if (!out.length && settled.every((s) => s.status === 'rejected')) throw new Error('Fóruns indisponíveis');
+  for (const s of [b, a]) if (s.status === 'fulfilled') for (const x of s.value) {
+    if (seen.has(canon(x.url))) continue;
+    seen.add(canon(x.url));
+    out.push({ id: rid('forums', x.url), provider: 'forums', ...x, title: x.title.replace(/\s*\|\s*Looksmax\.org.*$/i, ''), site: host(x.url) });
+  }
+  if (!out.length && a.status === 'rejected' && b.status === 'rejected') throw new Error('Fóruns indisponíveis');
   return out;
 }
 
@@ -231,7 +256,7 @@ async function studies(q: string): Promise<Result[]> {
 async function europePmc(q: string): Promise<Result[]> {
   const url = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=20&sort=RELEVANCE&query='
     + encodeURIComponent(q);
-  const r = await http(url, { json: true, timeout: 15000 });
+  const r = await http(url, { json: true, timeout: 12000, headers: { 'User-Agent': API_UA } });
   ok(r.status);
   const list = asJson(r.data)?.resultList?.result ?? [];
   return list.map((p: any): Result => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -252,17 +277,15 @@ async function europePmc(q: string): Promise<Result[]> {
 
 async function wiki(q: string): Promise<Result[]> {
   const one = async (lang: string) => {
-    const r = await http(`https://${lang}.wikipedia.org/w/rest.php/v1/search/page?limit=6&q=${encodeURIComponent(q)}`, { json: true });
+    const u = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrlimit=5&gsrsearch=${encodeURIComponent(q)}`
+      + '&prop=pageimages|extracts&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=320';
+    const r = await http(u, { json: true, timeout: 9000, headers: { 'User-Agent': API_UA, Accept: 'application/json' } });
     ok(r.status);
-    return (asJson(r.data)?.pages ?? []).map((p: any): Result => { // eslint-disable-line @typescript-eslint/no-explicit-any
-      const url = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.key)}`;
-      const t = p.thumbnail?.url as string | undefined;
-      return {
-        id: rid('wiki', url), provider: 'wiki', url, title: p.title, site: `${lang}.wikipedia.org`,
-        snippet: clean(p.excerpt ?? p.description ?? ''), meta: p.description ?? undefined,
-        image: t ? (t.startsWith('//') ? 'https:' + t : t).replace(/\/\d+px-/, '/320px-') : undefined,
-      };
-    });
+    const pages = (asJson(r.data)?.query?.pages ?? []) as { title: string; index: number; extract?: string; thumbnail?: { source: string } }[];
+    return pages.sort((x, y) => x.index - y.index).map((p): Result => {
+      const url = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}`;
+      return { id: rid('wiki', url), provider: 'wiki', url, title: p.title, site: `${lang}.wikipedia.org`, snippet: (p.extract ?? '').slice(0, 300), image: p.thumbnail?.source };
+    }).filter((x) => relevant(q, x));
   };
   const s = await Promise.allSettled([one('pt'), one('en')]);
   const out = s.flatMap((x) => (x.status === 'fulfilled' ? x.value : []));
@@ -282,7 +305,7 @@ async function videos(q: string): Promise<Result[]> {
 }
 
 async function web(q: string): Promise<Result[]> {
-  const r = await webSearch(q, (x) => !/(instagram|facebook|tiktok|pinterest)\.com/.test(host(x.url)));
+  const r = await webSearch(q, (x) => !/(instagram|facebook|tiktok|pinterest|youtube)\.com/.test(host(x.url)));
   return r.map((x) => ({ id: rid('web', x.url), provider: 'web' as const, ...x, site: host(x.url) }));
 }
 
@@ -378,3 +401,11 @@ export function fetchPreview(url: string): Promise<string | null> {
 
 export const favicon = (u: string) => `https://www.google.com/s2/favicons?domain=${host(u)}&sz=128`;
 export { host };
+
+/** Direct links when the user wants the engine itself (opened in the in-app browser). */
+export const externalSearches = (q: string) => [
+  { label: 'Google', url: `https://www.google.com/search?q=${encodeURIComponent(q)}` },
+  { label: 'Reddit', url: `https://www.reddit.com/search/?q=${encodeURIComponent(q)}` },
+  { label: 'looksmax.org', url: `https://www.google.com/search?q=${encodeURIComponent(q + ' site:looksmax.org')}` },
+  { label: 'YouTube', url: `https://m.youtube.com/results?search_query=${encodeURIComponent(q)}` },
+];
