@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { addDays, startOfWeek, todayKey } from '../lib/date';
+import { pl } from '../lib/text';
 
 /** GitHub-style 18-week activity grid, Monday first. */
 export function Heatmap({ counts, color = '#30D158', weeks = 18, onPick }: {
@@ -27,7 +28,7 @@ export function Heatmap({ counts, color = '#30D158', weeks = 18, onPick }: {
               const n = counts.get(d) ?? 0;
               const future = d > today;
               return (
-                <button key={d} aria-label={`${d}: ${n} treino(s)`} disabled={future} onClick={() => onPick?.(d)}
+                <button key={d} aria-label={`${d}: ${pl(n, 'treino', 'treinos')}`} disabled={future} onClick={() => onPick?.(d)}
                   style={{
                     height: 9, borderRadius: 99,
                     background: future ? 'transparent' : n === 0 ? 'rgba(255,255,255,.08)' : color,

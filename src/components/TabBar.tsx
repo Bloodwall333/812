@@ -22,10 +22,11 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   const x = useMotionValue(0);
   const vx = useVelocity(x);
   // the lens stretches with its speed, like iOS 26
-  const scaleX = useTransform(vx, [-2500, 0, 2500], [1.35, 1, 1.35]);
-  const scaleY = useTransform(vx, [-2500, 0, 2500], [0.86, 1, 0.86]);
+  const scaleX = useTransform(vx, [-3000, 0, 3000], [1.16, 1, 1.16], { clamp: true });
+  const scaleY = useTransform(vx, [-3000, 0, 3000], [0.93, 1, 0.93], { clamp: true });
   const [dragging, setDragging] = useState(false);
   const hover = useRef(index);
+  const press = useRef<{ x: number; id: number } | null>(null);
   const pad = 4;
   const grow = 6; // lens is a touch wider than its slot so long labels (Looksmax) breathe
   const slot = w ? (w - pad * 2) / TABS.length : 0;
@@ -33,7 +34,8 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width + 0));
+    // border-box width: the grid columns live inside the padding, so the slot math must too
+    const ro = new ResizeObserver(() => setW(el.getBoundingClientRect().width));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -46,7 +48,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   const pick = (clientX: number) => {
     const r = bar.current!.getBoundingClientRect();
     const rel = Math.min(Math.max(clientX - r.left - pad, 0), r.width - pad * 2 - 1);
-    return { i: Math.floor(rel / slot), pos: Math.min(Math.max(clientX - r.left - slot / 2, pad), r.width - pad - slot) };
+    return { i: Math.min(TABS.length - 1, Math.floor(rel / slot)), pos: Math.min(Math.max(clientX - r.left - slot / 2, pad), r.width - pad - slot) };
   };
 
   return (
@@ -60,30 +62,35 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
           onPointerDown={(e) => {
             if (!slot) return;
             e.currentTarget.setPointerCapture(e.pointerId);
-            setDragging(true);
-            const { i, pos } = pick(e.clientX);
-            hover.current = i;
-            animate(x, pos, { type: 'spring', stiffness: 600, damping: 40 });
+            press.current = { x: e.clientX, id: e.pointerId };
+            hover.current = pick(e.clientX).i;
           }}
           onPointerMove={(e) => {
-            if (!dragging) return;
+            const p = press.current;
+            if (!p || p.id !== e.pointerId) return;
+            // a tap never moves the lens; only a real horizontal drag scrubs it
+            if (!dragging && Math.abs(e.clientX - p.x) < 8) return;
+            if (!dragging) setDragging(true);
             const { i, pos } = pick(e.clientX);
             x.set(pos);
             if (i !== hover.current) { hover.current = i; haptic.select(); }
           }}
-          onPointerUp={() => {
-            if (!dragging) return;
+          onPointerUp={(e) => {
+            const p = press.current;
+            press.current = null;
+            if (!p) return;
+            const i = dragging ? hover.current : pick(e.clientX).i;
             setDragging(false);
-            const t = TABS[hover.current];
+            const t = TABS[i];
             if (t && t.id !== tab) { haptic.light(); onChange(t.id); }
             else animate(x, pad + index * slot, spring);
           }}
-          onPointerCancel={() => setDragging(false)}
+          onPointerCancel={() => { press.current = null; setDragging(false); }}
           style={{ position: 'relative', zIndex: 2, height: '100%', display: 'grid', gridTemplateColumns: `repeat(${TABS.length}, 1fr)`, padding: pad, touchAction: 'none' }}
         >
           {slot > 0 && (
             <motion.div aria-hidden
-              animate={{ scale: dragging ? 1.12 : 1 }} transition={spring}
+              animate={{ scale: dragging ? 1.06 : 1 }} transition={spring}
               style={{ position: 'absolute', top: pad, bottom: pad, left: -grow / 2, width: slot + grow, x }}>
               <motion.div style={{ width: '100%', height: '100%', scaleX, scaleY, borderRadius: 999,
                 background: 'radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.22), rgba(255,255,255,.08) 60%, rgba(255,255,255,.12))',

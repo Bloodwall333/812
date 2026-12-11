@@ -7,6 +7,7 @@ import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import { relTime } from '../lib/date';
 import { haptic, shareText } from '../lib/native';
 import { uid, update, useStore, type Book } from '../lib/store';
+import { pl } from '../lib/text';
 
 const TEMPLATES: Record<Book, { label: string; title: string; body: string }[]> = {
   treino: [
@@ -159,7 +160,7 @@ function Editor({ id, onClose }: { id: string | null; onClose: () => void }) {
                 style={{ width: '100%', minHeight: 240, background: 'transparent', border: 0, outline: 0, resize: 'none', fontSize: 16, lineHeight: 1.55, padding: 0, overflow: 'hidden' }} />
             </div>
           </LiquidGlass>
-          <div className="caption" style={{ textAlign: 'center', marginTop: 10 }}>{words} palavra(s) · {note.body.length} caracteres · salvo automaticamente</div>
+          <div className="caption" style={{ textAlign: 'center', marginTop: 10 }}>{pl(words, 'palavra', 'palavras')} · {pl(note.body.length, 'caractere', 'caracteres')} · salvo automaticamente</div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 18 }}>
             <button className="pill big" onClick={() => {

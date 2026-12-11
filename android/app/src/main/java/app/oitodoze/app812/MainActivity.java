@@ -11,5 +11,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // no native scrollbars / overscroll glow on the WebView (the web layer handles its own scrolling)
+        android.webkit.WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv != null) {
+            wv.setVerticalScrollBarEnabled(false);
+            wv.setHorizontalScrollBarEnabled(false);
+            wv.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
+        }
     }
 }

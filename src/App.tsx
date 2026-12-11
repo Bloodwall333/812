@@ -1,7 +1,34 @@
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { motion } from 'motion/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+
+// Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
+const loadNotes = () => import('./screens/Notes');
+const loadResearch = () => import('./screens/Research');
+const loadSettings = () => import('./screens/Settings');
+const Notes = lazy(() => loadNotes().then((m) => ({ default: m.Notes })));
+const Research = lazy(() => loadResearch().then((m) => ({ default: m.Research })));
+const Settings = lazy(() => loadSettings().then((m) => ({ default: m.Settings })));
+
+/** One screen crashing never takes the others down; the user can retry in place. */
+class TabBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch() { flush(); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="screen" style={{ display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+        <div>
+          <div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>Esta tela falhou.</div>
+          <p className="footnote" style={{ maxWidth: 280, margin: '8px auto 16px' }}>Seus dados estão salvos. {this.state.error.message}</p>
+          <button className="pill big on" onClick={() => this.setState({ error: null })}>Tentar de novo</button>
+        </div>
+      </div>
+    );
+  }
+}
 import { runFab } from './components/Screen';
 import { Intro } from './components/Intro';
 import { TabBar, type TabId } from './components/TabBar';
@@ -11,9 +38,6 @@ import { handleBack, OverlayProvider } from './glass/ui';
 import { isNative } from './lib/native';
 import { flush, useStore } from './lib/store';
 import { Home } from './screens/Home';
-import { Notes } from './screens/Notes';
-import { Research } from './screens/Research';
-import { Settings } from './screens/Settings';
 import { Training } from './screens/Training';
 
 const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas'];
@@ -27,7 +51,12 @@ export default function App() {
   tabRef.current = tab;
   const prevIndex = useRef(0);
   const [intro, setIntro] = useState(true);
-  const endIntro = useCallback(() => setIntro(false), []);
+  const endIntro = useCallback(() => {
+    setIntro(false);
+    // warm the lazy screens once the first frame is settled
+    const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
+    idle(() => { loadResearch(); loadNotes(); loadSettings(); });
+  }, []);
 
   const go = (t: TabId) => {
     prevIndex.current = ORDER.indexOf(tabRef.current);
@@ -77,10 +106,14 @@ export default function App() {
                 transition={{ duration: 0.22, ease: [0.25, 0.8, 0.25, 1] }}
                 style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, willChange: 'transform, opacity' }}
               >
-                {id === 'home' && <Home {...props} openSettings={() => setSettingsOpen(true)} goTo={go} />}
-                {id === 'treino' && <Training {...props} />}
-                {id === 'pesquisa' && <Research {...props} />}
-                {id === 'notas' && <Notes {...props} />}
+                <TabBoundary>
+                  <Suspense fallback={null}>
+                    {id === 'home' && <Home {...props} openSettings={() => setSettingsOpen(true)} goTo={go} />}
+                    {id === 'treino' && <Training {...props} />}
+                    {id === 'pesquisa' && <Research {...props} />}
+                    {id === 'notas' && <Notes {...props} />}
+                  </Suspense>
+                </TabBoundary>
               </motion.section>
             );
           })}
@@ -88,7 +121,7 @@ export default function App() {
         <div className="edge-top" />
         <div className="edge-bottom" />
         <TabBar tab={tab} onChange={go} onFab={() => runFab(tab)} />
-        <Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <Suspense fallback={null}><Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} /></Suspense>
         <UpdateCard />
         {intro && <Intro onDone={endIntro} />}
       </OverlayProvider>

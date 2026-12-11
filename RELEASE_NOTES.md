@@ -1,7 +1,7 @@
-- Aviso de atualização: cartão de vidro desce do topo, baixa e instala direto no app
-- Download verificado: pacote, versão, assinatura e SHA-256 conferidos antes de instalar
-- Abertura com logo redonda, brilho ambiente e transição suave
-- Dock corrigida: a seleção do Looksmax não corta mais o nome
-- Cards, campos, botões e chips agora em vidro, sem superfícies sólidas
-- Tipografia refinada: tamanho óptico, números tabulares e quebras melhores
-- Troca de abas mais rápida e leve
+- Dock corrigida de vez: a seleção fica centralizada em todas as abas, inclusive no Looksmax
+- Toque simples troca de aba sem deformar a seleção; arrastar continua funcionando
+- Atualização dentro do app: o cartão sobe de baixo e a barra de progresso aparece sob os botões
+- Instalação silenciosa no Android 12+ e reabertura automática do 812 após atualizar
+- Abertura sem as bordinhas brancas laterais e mais rápida
+- Telas carregam sob demanda: início mais leve; uma tela com erro não derruba o app
+- Textos com plural correto (1 nota, 2 notas) e sem quebras de palavra estranhas

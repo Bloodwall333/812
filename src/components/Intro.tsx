@@ -6,15 +6,15 @@ import logo from '../assets/logo.webp';
 export function Intro({ onDone }: { onDone: () => void }) {
   const [out, setOut] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setOut(true), 520);
-    const d = setTimeout(onDone, 1150);
+    const t = setTimeout(() => setOut(true), 420);
+    const d = setTimeout(onDone, 950);
     return () => { clearTimeout(t); clearTimeout(d); };
   }, [onDone]);
   return (
     <motion.div aria-hidden initial={{ opacity: 1 }} animate={{ opacity: out ? 0 : 1 }} transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
-      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#000', display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
-      <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: out ? 1.5 : 1 }} transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }}
-        style={{ position: 'absolute', width: 520, height: 520, borderRadius: '50%',
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#000', display: 'grid', placeItems: 'center', pointerEvents: 'none', overflow: 'hidden', contain: 'strict' }}>
+      <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: out ? 1.25 : 1 }} transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }}
+        style={{ position: 'absolute', width: '120vmin', height: '120vmin', borderRadius: '50%',
           background: 'radial-gradient(closest-side, rgba(120,150,255,.22), rgba(191,90,242,.10) 55%, transparent 100%)' }} />
       <motion.div initial={{ scale: 1 }} animate={out ? { scale: 0.82, opacity: 0, filter: 'blur(6px)' } : { scale: 1.035 }}
         transition={out ? { duration: 0.45, ease: [0.4, 0, 1, 1] } : { duration: 0.5, ease: 'easeOut' }}

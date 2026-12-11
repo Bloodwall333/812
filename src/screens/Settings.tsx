@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToast } from '../glass/ui';
 import { exportBackup, haptic } from '../lib/native';
 import { getState, lastSaveError, replaceState, update, useStore } from '../lib/store';
+import { pl } from '../lib/text';
 
 export function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useStore((x) => x.settings);
@@ -76,7 +77,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         <div className="row">
           <IconTile color="#8E8E93"><Database size={18} color="#fff" /></IconTile>
           <span className="grow sub" style={{ whiteSpace: 'normal' }}>
-            {counts.sessions.length} treinos · {counts.water.length} registros de água · {counts.notes.length} notas · {counts.protocols.length} protocolos
+            {pl(counts.sessions.length, 'treino', 'treinos')} · {pl(counts.water.length, 'registro', 'registros')} de água · {pl(counts.notes.length, 'nota', 'notas')} · {pl(counts.protocols.length, 'protocolo', 'protocolos')}
             {lastSaveError ? ` · ERRO AO SALVAR: ${lastSaveError}` : ' · salvo no aparelho'}
           </span>
         </div>

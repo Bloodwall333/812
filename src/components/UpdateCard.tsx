@@ -1,6 +1,6 @@
 import { App as CapApp } from '@capacitor/app';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'motion/react';
-import { ArrowDownToLine, Check, RotateCw, ShieldCheck } from 'lucide-react';
+import { ArrowDownToLine, RotateCw, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../assets/logo.webp';
@@ -8,13 +8,13 @@ import { LiquidGlass } from '../glass/LiquidGlass';
 import { useBackHandler, useToast } from '../glass/ui';
 import { haptic, isNative, openUrl } from '../lib/native';
 import {
-  checkForUpdate, currentVersion, expectedSha, justUpdated, markPending, mb, snooze, Updater, type Release,
+  canSelfUpdate, checkForUpdate, currentVersion, expectedSha, justUpdated, markPending, mb, snooze, Updater, type Release,
 } from '../lib/updater';
 
 type Phase = 'offer' | 'download' | 'verify' | 'install' | 'permission' | 'error';
-const drop = { type: 'spring', stiffness: 360, damping: 30, mass: 0.9 } as const;
+const rise = { type: 'spring', stiffness: 340, damping: 32, mass: 0.9 } as const;
 
-/** Update notice: a Liquid Glass card drops from the top whenever GitHub has a newer signed release. */
+/** Update notice: a Liquid Glass card rises from the bottom whenever GitHub has a newer signed release. */
 export function UpdateCard() {
   const toast = useToast();
   const [rel, setRel] = useState<Release | null>(null);
@@ -23,11 +23,13 @@ export function UpdateCard() {
   const [pct, setPct] = useState(0);
   const [loaded, setLoaded] = useState(0);
   const [err, setErr] = useState('');
-  const busy = phase === 'download' || phase === 'verify';
+  const busy = phase === 'download' || phase === 'verify' || phase === 'install';
   const y = useMotionValue(0);
-  const fade = useTransform(y, [-160, 0], [0, 1]);
+  const fade = useTransform(y, [0, 220], [1, 0]);
   const relRef = useRef(rel);
   relRef.current = rel;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
 
   const check = useCallback(async (force = false) => {
     if (relRef.current) return;
@@ -38,51 +40,54 @@ export function UpdateCard() {
       setPhase('offer'); setPct(0); setErr('');
       setRel(r);
       haptic.success();
-    } catch { /* offline / rate limited: try again on next resume */ }
+    } catch { /* offline / rate limited: next resume tries again */ }
+  }, []);
+
+  const install = useCallback(async () => {
+    setPhase('install');
+    try {
+      const r = await Updater.install();
+      if (r.status === 'permission') setPhase('permission');
+    } catch (e) {
+      setErr((e as Error).message || 'Não foi possível instalar'); setPhase('error');
+    }
   }, []);
 
   useEffect(() => {
     justUpdated().then((v) => { if (v) toast(`812 atualizado para v${v}`); });
-    const t = setTimeout(() => check(), 1800);
+    const t = setTimeout(() => check(), 1600);
     const manual = () => check(true);
     window.addEventListener('update:check', manual);
-    let sub: Promise<{ remove: () => void }> | undefined;
+    const subs: Promise<{ remove: () => void }>[] = [];
     if (isNative) {
-      sub = CapApp.addListener('resume', () => {
-        // back from "install unknown apps" settings → continue the install by itself
+      subs.push(CapApp.addListener('resume', () => {
+        // back from the "install unknown apps" screen → continue by itself
         if (phaseRef.current === 'permission') install();
-        else check();
-      });
+        else if (!relRef.current) check();
+      }));
+      subs.push(Updater.addListener('status', (s) => {
+        if (s.status === 'failure' || s.status === 'aborted') {
+          setErr(s.status === 'aborted' ? 'Instalação cancelada' : s.message || 'O Android recusou a instalação');
+          setPhase('error'); haptic.warn();
+        }
+      }));
     }
-    return () => { clearTimeout(t); window.removeEventListener('update:check', manual); sub?.then((s) => s.remove()).catch(() => {}); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const phaseRef = useRef(phase);
-  phaseRef.current = phase;
+    return () => { clearTimeout(t); window.removeEventListener('update:check', manual); subs.forEach((p) => p.then((s) => s.remove()).catch(() => {})); };
+  }, [check, install, toast]);
 
   const later = () => {
     if (!rel) return;
-    if (busy) Updater.cancel().catch(() => {});
+    if (phase === 'download') Updater.cancel().catch(() => {});
     snooze(rel.build);
     haptic.light();
     setRel(null);
   };
   useBackHandler(!!rel, later);
 
-  async function install() {
-    setPhase('install');
-    try {
-      const r = await Updater.install();
-      if (r.status === 'permission') setPhase('permission');
-    } catch (e) {
-      setErr((e as Error).message || 'Não foi possível abrir o instalador'); setPhase('error');
-    }
-  }
-
   const update = async () => {
     if (!rel) return;
     haptic.medium();
-    if (!isNative) { openUrl(rel.apkUrl); return; }
+    if (!canSelfUpdate()) { openUrl(rel.apkUrl); return; }
     setPhase('download'); setPct(0); setLoaded(0); setErr('');
     const h = await Updater.addListener('progress', (p) => {
       const total = p.total > 0 ? p.total : rel.apkSize;
@@ -92,10 +97,10 @@ export function UpdateCard() {
     try {
       const [res, sha] = await Promise.all([Updater.download({ url: rel.apkUrl }), expectedSha(rel)]);
       setPhase('verify');
-      if (sha && sha !== res.sha256) { await Updater.clear(); throw new Error('SHA-256 não confere — download descartado'); }
+      if (sha && res.sha256 && sha !== res.sha256) { await Updater.clear(); throw new Error('SHA-256 não confere, download descartado'); }
       markPending(rel);
       haptic.success();
-      await new Promise((r) => setTimeout(r, 450));
+      await new Promise((r) => setTimeout(r, 400));
       await install();
     } catch (e) {
       const m = (e as Error).message || 'Falha no download';
@@ -108,35 +113,38 @@ export function UpdateCard() {
   const status =
     phase === 'download' ? `Baixando · ${mb(loaded)} de ${mb(rel?.apkSize ?? 0)}`
     : phase === 'verify' ? 'Verificando assinatura e SHA-256'
-    : phase === 'install' ? 'Abrindo o instalador'
+    : phase === 'install' ? 'Instalando · o 812 reinicia sozinho'
     : phase === 'permission' ? 'Permita "instalar apps" para o 812 e volte'
     : phase === 'error' ? err
-    : null;
+    : '';
+  const fill = phase === 'download' ? Math.max(pct, 0.015) : phase === 'error' || phase === 'permission' ? pct : 1;
 
   return createPortal(
     <AnimatePresence>
       {rel && (
         <>
           <motion.div key="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-            style={{ position: 'fixed', inset: 0, zIndex: 290, background: 'linear-gradient(180deg, rgba(0,0,0,.78), rgba(0,0,0,.2) 75%)', pointerEvents: 'none' }} />
+            style={{ position: 'fixed', inset: 0, zIndex: 290, background: 'linear-gradient(0deg, rgba(0,0,0,.82), rgba(0,0,0,.25) 70%)', pointerEvents: 'none' }} />
           <motion.div
             key="card" role="dialog" aria-label="Atualização disponível"
-            initial={{ y: -360, scale: 0.92 }} animate={{ y: 0, scale: 1 }} exit={{ y: -380, scale: 0.94 }} transition={drop}
-            drag={busy ? false : 'y'} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.9, bottom: 0.08 }}
-            onDragEnd={(_, i) => { if (i.offset.y < -60 || i.velocity.y < -500) later(); }}
-            style={{ position: 'fixed', top: 'calc(var(--sat) + 8px)', left: 10, right: 10, zIndex: 300, y, opacity: fade, maxWidth: 460, margin: '0 auto' }}
+            initial={{ y: 420 }} animate={{ y: 0 }} exit={{ y: 440 }} transition={rise}
+            drag={busy ? false : 'y'} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.06, bottom: 0.9 }}
+            onDragEnd={(_, i) => { if (i.offset.y > 70 || i.velocity.y > 500) later(); }}
+            style={{ position: 'fixed', left: 10, right: 10, bottom: 'calc(var(--sab) + 10px)', zIndex: 300, y, opacity: fade, maxWidth: 460, margin: '0 auto' }}
           >
-            <LiquidGlass borderRadius="30px" bevel={0.18} refraction={0.6} frost={26} edgeHighlight={0.7}
-              tint="rgba(26,26,29,.86)" shadowIntensity="lg" glowIntensity="md"
-              style={{ padding: 16 }}>
+            <LiquidGlass borderRadius="34px" bevel={0.16} refraction={0.6} frost={26} edgeHighlight={0.7}
+              tint="rgba(26,26,29,.88)" shadowIntensity="lg" glowIntensity="md" style={{ padding: '10px 16px 16px' }}>
               <div style={{ position: 'relative', zIndex: 2 }}>
+                <div style={{ width: 36, height: 5, borderRadius: 3, background: 'rgba(255,255,255,.22)', margin: '0 auto 12px' }} />
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <img src={logo} alt="" width={46} height={46} style={{ borderRadius: 99, boxShadow: '0 0 0 1px rgba(255,255,255,.1), 0 6px 18px rgba(0,0,0,.5)' }} />
+                  <img src={logo} alt="" width={46} height={46} style={{ borderRadius: 99, boxShadow: '0 6px 18px rgba(0,0,0,.5)' }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 16.5, fontWeight: 700, letterSpacing: '-.02em' }}>Atualização disponível</div>
-                    <div className="footnote mono" style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span>v{from} → <b style={{ color: '#E9D6B0' }}>v{rel.version}</b> · {mb(rel.apkSize)}</span>
-                      <span className="tag" style={{ height: 20, padding: '0 7px', gap: 3, fontSize: 11, background: 'rgba(48,209,88,.16)', color: '#5BE07F' }}><ShieldCheck size={12} />assinada</span>
+                    <div className="footnote mono" style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span>v{from} → <b style={{ color: '#fff' }}>v{rel.version}</b> · {mb(rel.apkSize)}</span>
+                      <span className="tag" style={{ height: 20, padding: '0 8px', gap: 4, fontSize: 11, background: 'rgba(255,255,255,.12)', color: 'rgba(235,235,245,.75)' }}>
+                        <ShieldCheck size={12} />assinada
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -144,54 +152,52 @@ export function UpdateCard() {
                 <div className="update-notes">
                   {(rel.notes.length ? rel.notes : ['Correções e melhorias de estabilidade.']).map((n, i) => (
                     <div key={i} style={{ display: 'flex', gap: 9 }}>
-                      <span style={{ width: 5, height: 5, borderRadius: 9, background: '#E9D6B0', marginTop: 7, flexShrink: 0 }} />
+                      <span style={{ width: 5, height: 5, borderRadius: 9, background: 'rgba(235,235,245,.5)', marginTop: 7, flexShrink: 0 }} />
                       <span>{n}</span>
                     </div>
                   ))}
                 </div>
 
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
+                  <motion.button whileTap={{ scale: 0.96 }} onClick={later} aria-label={phase === 'download' ? 'Cancelar' : 'Mais tarde'}
+                    disabled={phase === 'verify' || phase === 'install'} style={{ height: 48, borderRadius: 999 }}>
+                    <LiquidGlass borderRadius="999px" width="100%" height="100%" bevel={0.35} refraction={1.1} frost={6} edgeHighlight={0.9}
+                      tint="rgba(255,255,255,.16)" shadowIntensity="sm" glowIntensity="md" style={{ display: 'grid', placeItems: 'center' }}>
+                      <span style={{ position: 'relative', zIndex: 2, fontWeight: 600, fontSize: 15.5, color: '#fff' }}>{phase === 'download' ? 'Cancelar' : 'Mais tarde'}</span>
+                    </LiquidGlass>
+                  </motion.button>
+                  <motion.button whileTap={{ scale: 0.96 }} className="btn-beige" disabled={busy}
+                    onClick={() => (phase === 'permission' ? install() : update())}>
+                    {phase === 'error' ? <><RotateCw size={17} /> Tentar de novo</>
+                      : phase === 'permission' ? <>Instalar</>
+                      : busy ? <><span className="spin" style={{ width: 16, height: 16, borderRadius: 99, border: '2px solid rgba(40,28,10,.25)', borderTopColor: '#2a1d08' }} /> Atualizando</>
+                      : <><ArrowDownToLine size={17} /> Atualizar</>}
+                  </motion.button>
+                </div>
+
                 <AnimatePresence initial={false}>
                   {phase !== 'offer' && (
                     <motion.div key="prog" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.25 }} style={{ overflow: 'hidden' }}>
-                      <div style={{ paddingTop: 12 }}>
+                      transition={{ duration: 0.28, ease: [0.25, 0.8, 0.25, 1] }} style={{ overflow: 'hidden' }}>
+                      <div style={{ paddingTop: 14 }}>
                         <div className="progress-track">
-                          <motion.div className="progress-fill" initial={false}
-                            animate={{ scaleX: phase === 'download' ? Math.max(pct, 0.02) : phase === 'error' ? pct : 1 }}
-                            transition={{ type: 'spring', stiffness: 160, damping: 26 }}
+                          <motion.div className={'progress-fill' + (phase === 'verify' || phase === 'install' ? ' working' : '')} initial={{ scaleX: 0 }}
+                            animate={{ scaleX: fill }} transition={{ type: 'spring', stiffness: 170, damping: 28 }}
                             style={phase === 'error' ? { background: 'linear-gradient(90deg,#ff6961,#ff453a)' } : undefined} />
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, gap: 10 }} className="caption mono">
+                        <div className="caption mono" style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 7 }}>
                           <span style={{ color: phase === 'error' ? '#ff6961' : 'var(--label2)' }}>{status}</span>
-                          {phase === 'download' && <span style={{ color: '#E9D6B0', fontWeight: 600 }}>{Math.round(pct * 100)}%</span>}
-                          {(phase === 'verify' || phase === 'install') && <Check size={14} color="#5BE07F" />}
+                          <span style={{ color: '#E9D6B0', fontWeight: 650 }}>{phase === 'download' ? `${Math.round(pct * 100)}%` : phase === 'error' ? '' : '100%'}</span>
                         </div>
+                        {phase === 'error' && (
+                          <button className="caption" onClick={() => openUrl(rel.pageUrl)} style={{ marginTop: 8, color: 'var(--label2)', textDecoration: 'underline' }}>
+                            Baixar pelo GitHub
+                          </button>
+                        )}
                       </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
-                  <motion.button whileTap={{ scale: 0.96 }} onClick={later} aria-label="Mais tarde" style={{ height: 46, borderRadius: 999 }}>
-                    <LiquidGlass borderRadius="999px" width="100%" height="100%" bevel={0.35} refraction={1.1} frost={6} edgeHighlight={0.9}
-                      tint="rgba(255,255,255,.16)" shadowIntensity="sm" glowIntensity="md"
-                      style={{ display: 'grid', placeItems: 'center' }}>
-                      <span style={{ position: 'relative', zIndex: 2, fontWeight: 600, fontSize: 15.5, color: '#fff' }}>{busy ? 'Cancelar' : 'Mais tarde'}</span>
-                    </LiquidGlass>
-                  </motion.button>
-                  <motion.button whileTap={{ scale: 0.96 }} className="btn-beige" disabled={busy || phase === 'install'}
-                    onClick={() => (phase === 'permission' ? install() : update())}>
-                    {phase === 'error' ? <><RotateCw size={17} /> Tentar de novo</>
-                      : phase === 'permission' ? <>Instalar</>
-                      : busy || phase === 'install' ? <><span className="spin" style={{ width: 16, height: 16, borderRadius: 99, border: '2px solid rgba(40,28,10,.25)', borderTopColor: '#2a1d08' }} /> Atualizando</>
-                      : <><ArrowDownToLine size={17} /> Atualizar</>}
-                  </motion.button>
-                </div>
-                {phase === 'error' && (
-                  <button className="caption" onClick={() => openUrl(rel.pageUrl)} style={{ display: 'block', margin: '10px auto 0', color: 'var(--label2)', textDecoration: 'underline' }}>
-                    Baixar pelo GitHub
-                  </button>
-                )}
               </div>
             </LiquidGlass>
           </motion.div>

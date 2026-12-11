@@ -8,6 +8,7 @@ import { Sheet, spring, Stepper, useConfirm, useToast } from '../glass/ui';
 import { addDays, bestStreak, shortDate, startOfWeek, streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
 import { BELTS, MODALITIES, uid, update, useStore, type Session } from '../lib/store';
+import { pl } from '../lib/text';
 
 const MOD_COLORS: Record<string, string> = {
   'Jiu-jitsu': '#0A84FF', 'No-gi': '#64D2FF', 'Musculação': '#FF9F0A', 'Calistenia': '#30D158', 'Muay Thai': '#FF453A',
@@ -94,7 +95,7 @@ export function Training({ active }: { active: boolean }) {
       <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setBeltOpen(true)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
           <span style={{ fontWeight: 700, fontSize: 16 }}>Faixa {beltInfo.label}</span>
-          <span className="footnote">{belt.degrees} grau{belt.degrees === 1 ? '' : 's'} · desde {shortDate(belt.since)}</span>
+          <span className="footnote">{pl(belt.degrees, 'grau', 'graus')} · desde {shortDate(belt.since).replace(/^(Hoje|Ontem)$/, (m) => m.toLowerCase())}</span>
         </div>
         <Belt color={belt.color} degrees={belt.degrees} />
       </button>
@@ -288,7 +289,7 @@ export function SessionSheet({ open, onClose, edit, date }: { open: boolean; onC
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 6 }}>
         {['Leve', 'Moderado', 'Forte', 'Pesado', 'Guerra'].map((l, i) => (
           <button key={l} onClick={() => { haptic.select(); setIntensity(i + 1); }} className="pill"
-            style={{ height: 44, fontSize: 13, padding: 0, ...(intensity === i + 1 ? { background: `radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.3), transparent 65%), ${modColor(type)}c4`, color: '#fff' } : {}) }}>{l}</button>
+            style={{ height: 44, fontSize: 12, letterSpacing: '-.01em', padding: 0, ...(intensity === i + 1 ? { background: `radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.3), transparent 65%), ${modColor(type)}c4`, color: '#fff' } : {}) }}>{l}</button>
         ))}
       </div>
       <label className="lbl">O que rolou</label>

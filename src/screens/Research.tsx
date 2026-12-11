@@ -13,6 +13,7 @@ import {
 } from '../lib/search';
 import { uid, update, useStore, type Protocol } from '../lib/store';
 import { adherence } from './Home';
+import { pl } from '../lib/text';
 
 type Tab = 'busca' | 'protocolos' | 'salvos';
 
@@ -402,7 +403,7 @@ function Protocols({ onOpen }: { onOpen: (p: Protocol | 'new') => void }) {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
                 <div style={{ flex: 1 }}>
-                  <div className="caption" style={{ marginBottom: 4 }}>Adesão {adh}% · {p.doses.length} aplicação(ões)</div>
+                  <div className="caption" style={{ marginBottom: 4 }}>Adesão {adh}% · {pl(p.doses.length, 'aplicação', 'aplicações')}</div>
                   <div style={{ height: 5, borderRadius: 4, background: 'rgba(255,255,255,.1)', overflow: 'hidden' }}>
                     <div style={{ width: `${adh}%`, height: '100%', background: adh > 80 ? '#30D158' : adh > 50 ? '#FFD60A' : '#FF9F0A' }} />
                   </div>

@@ -1,4 +1,5 @@
 import { BELTS, type BeltColor } from '../lib/store';
+import { pl } from '../lib/text';
 
 /** Rendered belt: woven fabric texture, rank bar (red on black belts) and white degree stripes. */
 export function Belt({ color, degrees, height = 54 }: { color: BeltColor; degrees: number; height?: number }) {
@@ -6,7 +7,7 @@ export function Belt({ color, degrees, height = 54 }: { color: BeltColor; degree
   const id = 'belt-' + color;
   const light = color === 'branca' || color === 'amarela';
   return (
-    <svg viewBox="0 0 340 54" width="100%" height={height} role="img" aria-label={`Faixa ${b.label}, ${degrees} grau(s)`}>
+    <svg viewBox="0 0 340 54" width="100%" height={height} role="img" aria-label={`Faixa ${b.label}, ${pl(degrees, 'grau', 'graus')}`}>
       <defs>
         <pattern id={id + '-weave'} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" fill="transparent" />

@@ -1,0 +1,28 @@
+package app.oitodoze.app812;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInstaller;
+
+/** Result of the PackageInstaller session. Shows the system confirmation when Android asks for it. */
+public class InstallStatusReceiver extends BroadcastReceiver {
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onReceive(Context ctx, Intent intent) {
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) {
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { ctx.startActivity(confirm); } catch (Exception ignored) { }
+            }
+            UpdaterPlugin.emitStatus("confirm", null);
+        } else if (status == PackageInstaller.STATUS_SUCCESS) {
+            UpdaterPlugin.emitStatus("success", null);
+        } else {
+            String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            UpdaterPlugin.emitStatus(status == PackageInstaller.STATUS_FAILURE_ABORTED ? "aborted" : "failure", msg);
+        }
+    }
+}

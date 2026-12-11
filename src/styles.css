@@ -29,7 +29,9 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body, #root { height: 100%; margin: 0; background: var(--bg); overflow: hidden; }
+html, body, #root { height: 100%; margin: 0; background: var(--bg); overflow: hidden; overflow: clip; overscroll-behavior: none; }
+html { scrollbar-width: none; }
+::-webkit-scrollbar { width: 0; height: 0; display: none; }
 body {
   color: var(--label);
   font-family: var(--sans);
@@ -42,7 +44,6 @@ body {
   font-optical-sizing: auto;
   font-kerning: normal;
   font-feature-settings: 'cv11', 'ss01', 'ss03', 'calt', 'kern';
-  hyphens: auto; -webkit-hyphens: auto;
   text-size-adjust: 100%; -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
   user-select: none;
@@ -215,3 +216,5 @@ label.lbl { display: block; font-size: 13px; color: var(--label2); margin: 14px 
   background: radial-gradient(120% 100% at 50% 0%, rgba(255,247,230,.95), rgba(233,214,176,.88) 60%), rgba(222,198,155,.9);
   box-shadow: inset 0 1px 1px rgba(255,255,255,.6), inset 0 -2px 4px rgba(120,85,30,.25), 0 6px 20px rgba(233,214,176,.25); }
 .btn-beige:disabled { filter: saturate(.7) brightness(.92); }
+.progress-fill.working { background: linear-gradient(90deg, #cdb58a 0%, #fff4dc 50%, #cdb58a 100%); background-size: 200% 100%; animation: sweep 1.1s linear infinite; }
+@keyframes sweep { from { background-position: 100% 0 } to { background-position: -100% 0 } }

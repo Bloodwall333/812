@@ -2,7 +2,9 @@ package app.oitodoze.app812;
 
 import android.content.Context;
 import android.content.Intent;
+import android.app.PendingIntent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.net.Uri;
@@ -15,6 +17,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.OutputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -157,6 +161,26 @@ public class UpdaterPlugin extends Plugin {
         call.resolve(r);
     }
 
+    static volatile UpdaterPlugin instance;
+
+    @Override
+    public void load() { instance = this; }
+
+    /** Called by InstallStatusReceiver with the system installer's verdict. */
+    static void emitStatus(String status, String message) {
+        UpdaterPlugin p = instance;
+        if (p == null) return;
+        JSObject o = new JSObject();
+        o.put("status", status);
+        if (message != null) o.put("message", message);
+        p.notifyListeners("status", o);
+    }
+
+    /**
+     * Session install. On Android 12+ a self-update needs no confirmation screen
+     * (USER_ACTION_NOT_REQUIRED + UPDATE_PACKAGES_WITHOUT_USER_ACTION): the app is replaced in place
+     * and UpdateReceiver brings it back. Older systems show the usual confirmation.
+     */
     @PluginMethod
     public void install(PluginCall call) {
         Context ctx = getContext();
@@ -171,15 +195,45 @@ public class UpdaterPlugin extends Plugin {
             call.resolve(r);
             return;
         }
-        Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apk);
-        Intent i = new Intent(Intent.ACTION_VIEW);
-        i.setDataAndType(uri, "application/vnd.android.package-archive");
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        i.putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true);
-        i.putExtra(Intent.EXTRA_RETURN_RESULT, false);
-        ctx.startActivity(i);
-        r.put("status", "installing");
-        call.resolve(r);
+        try {
+            PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(ctx.getPackageName());
+            params.setSize(apk.length());
+            if (Build.VERSION.SDK_INT >= 26) params.setInstallReason(PackageManager.INSTALL_REASON_USER);
+            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+            int id = pi.createSession(params);
+            PackageInstaller.Session session = pi.openSession(id);
+            try {
+                try (OutputStream o = session.openWrite("812.apk", 0, apk.length()); InputStream in = new FileInputStream(apk)) {
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) != -1) o.write(buf, 0, n);
+                    session.fsync(o);
+                }
+                Intent cb = new Intent(ctx, InstallStatusReceiver.class);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                PendingIntent pending = PendingIntent.getBroadcast(ctx, id, cb, flags);
+                session.commit(pending.getIntentSender());
+            } finally {
+                session.close();
+            }
+            r.put("status", "installing");
+            call.resolve(r);
+        } catch (Exception e) {
+            // last resort: classic installer screen
+            try {
+                Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apk);
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, "application/vnd.android.package-archive");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                r.put("status", "installing");
+                call.resolve(r);
+            } catch (Exception e2) {
+                call.reject(e2.getMessage() == null ? "Não foi possível instalar" : e2.getMessage());
+            }
+        }
     }
 
     @PluginMethod

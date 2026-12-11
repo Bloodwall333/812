@@ -17,11 +17,34 @@ interface UpdaterPlugin {
   download(o: { url: string }): Promise<{ sha256: string; size: number }>;
   cancel(): Promise<void>;
   install(): Promise<{ status: 'installing' | 'permission' }>;
+  addListener(e: 'status', cb: (p: { status: 'confirm' | 'success' | 'failure' | 'aborted'; message?: string }) => void): Promise<PluginListenerHandle>;
   canInstall(): Promise<{ value: boolean }>;
   clear(): Promise<void>;
   addListener(e: 'progress', cb: (p: { loaded: number; total: number }) => void): Promise<PluginListenerHandle>;
 }
-export const Updater = registerPlugin<UpdaterPlugin>('Updater');
+const native = registerPlugin<UpdaterPlugin>('Updater');
+
+/** Browser stand-in, only for visual testing (localStorage '812.debug.update' = '1'). */
+const listeners: Record<string, ((p: never) => void)[]> = {};
+const fake: UpdaterPlugin = {
+  async download() {
+    const total = 3_100_000;
+    for (let l = 0; l <= total; l += 155_000) {
+      await new Promise((r) => setTimeout(r, 90));
+      listeners.progress?.forEach((cb) => cb({ loaded: l, total } as never));
+    }
+    return { sha256: '', size: total };
+  },
+  async cancel() {}, async clear() {},
+  async canInstall() { return { value: true }; },
+  async install() { return { status: 'installing' }; },
+  addListener(e: string, cb: (p: never) => void) {
+    (listeners[e] ??= []).push(cb);
+    return Promise.resolve({ remove: async () => { listeners[e] = listeners[e].filter((x) => x !== cb); } });
+  },
+} as UpdaterPlugin;
+export const canSelfUpdate = () => isNative || localStorage.getItem('812.debug.update') === '1';
+export const Updater: UpdaterPlugin = isNative ? native : fake;
 
 export interface Release {
   build: number;
