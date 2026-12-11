@@ -5,5 +5,5 @@
 - Erro ao salvar (armazenamento cheio) agora avisa na hora, em vez de só aparecer escondido nos Ajustes
 - Ajustes mostra a versão real e as fontes de busca certas; a tela não redesenha a cada toque em outra aba
 - Atualizador mais rígido: recusa APK sem assinatura legível e não deixa instalação pela metade no sistema
-- Publicação blindada: só sai atualização assinada com a chave oficial do 812, então ela sempre instala por cima sem perder dados
+- Nova chave de assinatura: instale esta versão manualmente (desinstale a antiga antes). As próximas chegam sozinhas pelo app
 - Segurança: dependência de build vulnerável (tar) corrigida e plugin sem uso removido

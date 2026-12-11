@@ -20,9 +20,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # SHA-256 of the certificate that signed v1.0.1 … v1.0.7. Never change this unless you
-  # deliberately want every phone to uninstall and reinstall the app.
-  SIGNING_CERT_SHA256: b1551a487f096de79c8a4f057b1e10806082e98516c248229aaf5a235be20439
+  # SHA-256 of the official 812 signing certificate (key generation 2, from v1.0.8 on).
+  # Empty = bootstrap: the first build creates the key and it must then be pinned here.
+  # Never change it once set, unless every phone is meant to uninstall and reinstall the app.
+  SIGNING_CERT_SHA256: ''
 
 jobs:
   build:
@@ -86,7 +87,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.812-signing
-          key: 812-signing-v1
+          key: 812-signing-v2
 
       - name: Preparar assinatura
         id: sign
@@ -101,6 +102,13 @@ jobs:
             printf '%s' "$KEYSTORE_PASSWORD" > "$TMP/pass"; K="$TMP"; SRC=secrets
           elif [ -f "$DIR/release.jks" ] && [ -f "$DIR/pass" ]; then
             K="$DIR"; SRC=cache
+          elif [ -z "$SIGNING_CERT_SHA256" ]; then
+            # Bootstrap: no official key exists yet. Create it in the cached folder (saved after the job).
+            mkdir -p "$DIR"; head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28 > "$DIR/pass"
+            keytool -genkeypair -keystore "$DIR/release.jks" -alias app812 -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass "$(cat "$DIR/pass")" -keypass "$(cat "$DIR/pass")" -dname "CN=812, O=812, C=BR" > /dev/null
+            K="$DIR"; SRC=new
+            echo "::warning::Chave oficial NOVA criada (cache 812-signing-v2). Fixe o certificado em SIGNING_CERT_SHA256 e configure ADMIN_TOKEN para guardá-la nos secrets."
           else
             # No real key on this branch: sign with a disposable key so the build is still verified.
             # It is written OUTSIDE the cached folder, so it can never be mistaken for the real key.
@@ -134,7 +142,10 @@ jobs:
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|application-label:|sdkVersion|targetSdkVersion" | tee -a signature.txt
           grep -q "package: name='app.oitodoze.app812' versionCode='$CODE' versionName='$VERSION'" signature.txt
           CERT="$(grep -m1 -oP 'Signer( #1)?: certificate SHA-256 digest: \K[0-9a-f]{64}' signature.txt)"
-          if [ "$CERT" = "$SIGNING_CERT_SHA256" ]; then
+          echo "cert=$CERT" >> "$GITHUB_OUTPUT"
+          if [ -z "$SIGNING_CERT_SHA256" ] && [ "${{ steps.sign.outputs.source }}" != throwaway ]; then
+            echo "official=true" >> "$GITHUB_OUTPUT"; echo "::notice::Bootstrap: certificado oficial = $CERT"
+          elif [ "$CERT" = "$SIGNING_CERT_SHA256" ]; then
             echo "official=true" >> "$GITHUB_OUTPUT"; echo "Assinado com a chave oficial do 812"
           else
             echo "official=false" >> "$GITHUB_OUTPUT"
@@ -150,7 +161,7 @@ jobs:
       # With an ADMIN_TOKEN secret (fine-grained PAT, this repo, "Secrets: read and write"), the build
       # copies it into the repository secrets once, which makes it permanent and usable from any branch.
       - name: Tornar a chave permanente (secrets)
-        if: steps.sign.outputs.source == 'cache' && steps.verify.outputs.official == 'true'
+        if: (steps.sign.outputs.source == 'cache' || steps.sign.outputs.source == 'new') && steps.verify.outputs.official == 'true'
         env:
           GH_TOKEN: ${{ secrets.ADMIN_TOKEN }}
         run: |

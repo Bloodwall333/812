@@ -26,16 +26,17 @@ Uma **Release** (o que o app baixa e instala sozinho) só é publicada quando:
 3. Push num branch que tenha a chave (veja abaixo). O app avisa sozinho em até ~20 min ou em *Ajustes → Procurar atualização*.
 
 ### Chave de assinatura (importante)
-As versões 1.0.1–1.0.8 foram assinadas pela chave criada no primeiro build e guardada no **cache das Actions**.
-Esse cache só é visível no branch `claude/app-812` e expira após 7 dias sem builds. Se sumir, nenhuma
-atualização instala mais por cima — seria preciso desinstalar e perder os dados.
+A partir da v1.0.8 o 812 usa uma **chave nova** (a das versões 1.0.1–1.0.7 ficou no repositório antigo).
+Por isso a v1.0.8 precisa ser instalada **manualmente, desinstalando a versão antiga antes**. Daí em diante,
+o app se atualiza sozinho.
 
-**Torne-a permanente (uma vez só):**
+A chave foi criada pelo primeiro build e está no **cache das Actions**, visível só no branch que a criou e
+válida por 7 dias sem builds. **Torne-a permanente (uma vez só):**
 1. GitHub → *Settings → Developer settings → Personal access tokens → Fine-grained*: crie um token só para
    este repositório com a permissão **Secrets: Read and write**.
 2. Neste repositório: *Settings → Secrets and variables → Actions → New repository secret*, nome `ADMIN_TOKEN`.
-3. Rode o workflow no branch `claude/app-812` (push ou *Run workflow*). Ele copia a chave do cache para os secrets
-   `KEYSTORE_B64` / `KEYSTORE_PASSWORD`. Depois disso a chave funciona em qualquer branch e o `ADMIN_TOKEN` pode ser apagado.
+3. Rode o workflow de novo no mesmo branch (*Actions → APK 812 → Run workflow*). Ele copia a chave para os secrets
+   `KEYSTORE_B64` / `KEYSTORE_PASSWORD`. Depois disso ela vale em qualquer branch e o `ADMIN_TOKEN` pode ser apagado.
 
 ## Desenvolvimento
 ```bash
