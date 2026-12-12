@@ -1,3 +1,2 @@
-- **Chat público liberado**: crie seu perfil na aba Perfil e entre no chat com todo mundo que tem o Misanthropy
-- Pronto para notificações push: assim que o Firebase estiver ligado, as @menções chegam mesmo com o app fechado
-- Correções de permissão no servidor (perfil, posts e mídia)
+- **Notificações push**: quando alguém marca você com @ no chat público, o aviso chega mesmo com o app fechado. Tocar na notificação abre o chat
+- Na primeira abertura depois de criar o perfil, o app pede permissão de notificação: aceite para receber as menções
