@@ -4,13 +4,16 @@ import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { flush } from './lib/store';
+import { installErrorCapture, report } from './lib/errors';
+
+installErrorCapture();
 import './styles.css';
 
 /** Last line of defence: a render crash shows a recovery screen instead of a black void. Data stays intact. */
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch() { flush(); }
+  componentDidCatch(e: Error, info: { componentStack?: string | null }) { flush(); report('render', e, { componentStack: info.componentStack?.slice(0, 3000), root: true }); }
   render() {
     if (!this.state.error) return this.props.children;
     return (

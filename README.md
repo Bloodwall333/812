@@ -29,6 +29,11 @@ Como o projeto tem captcha no cadastro, o app cria a conta pela Edge Function `m
 2. Em Configurações do projeto → Contas de serviço, gere uma chave privada e salve o JSON inteiro
    como secret `FCM_SERVICE_ACCOUNT` nas Edge Functions do Supabase. Sem ele, `mz-push` não faz nada.
 Sem push, as menções avisam com o app aberto ou em segundo plano.
+A chave do Firebase está no Vault do Supabase (`mz_fcm_service_account`, lida por `mz_fcm_sa()`, só service role).
+
+**Conta oficial e manutenção**: `@misanthropy` posta pelo SQL `select mz_admin_post('texto com @menção')`, que só roda com
+acesso de dono ao banco (não existe pela API pública). Erros de todos os aparelhos chegam em `mz_errors`
+(o app só escreve, ninguém lê pela API; guarda 14 dias).
 
 ## Como obter o APK
 

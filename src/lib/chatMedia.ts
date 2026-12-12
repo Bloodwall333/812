@@ -194,6 +194,36 @@ export async function prepareImage(file: Blob): Promise<Prepared> {
   }
 }
 
+/** Mean brightness of a canvas (0-255), sampled on a coarse grid. A black frame means the decoder had
+ *  not painted yet (Android WebView fires `seeked` before the frame is ready). */
+function brightness(c: HTMLCanvasElement) {
+  try {
+    const g = c.getContext('2d')!;
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let sum = 0, n = 0;
+    const step = Math.max(4, Math.floor(d.length / 4 / 400)) * 4;
+    for (let i = 0; i < d.length; i += step) { sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n++; }
+    return n ? sum / n : 0;
+  } catch { return 255; }
+}
+
+/** Waits until the frame at the current position is actually presented. */
+function framePainted(v: HTMLVideoElement): Promise<void> {
+  return new Promise((res) => {
+    const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
+    if (rvfc) {
+      const t = setTimeout(res, 600);
+      rvfc.call(v, () => { clearTimeout(t); res(); });
+      // a paused element only presents a frame after a seek on some engines: nudge playback
+      v.play().then(() => v.pause()).catch(() => {});
+    } else requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(res, 120)));
+  });
+}
+
+/**
+ * Metadata + poster frame for a video. Tries a few positions and skips black frames (fade-ins and
+ * the WebView "seeked before painted" bug), keeping the brightest one if all are dark.
+ */
 export function prepareVideo(file: Blob): Promise<Prepared> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -208,19 +238,31 @@ export function prepareVideo(file: Blob): Promise<Prepared> {
       URL.revokeObjectURL(url);
       resolve(p);
     };
-    const timer = setTimeout(() => finish(base), 5000);
+    const timer = setTimeout(() => finish(base), 9000);
+    const seek = (t: number) => new Promise<void>((res, rej) => {
+      const ok = () => { v.removeEventListener('seeked', ok); res(); };
+      v.addEventListener('seeked', ok);
+      try { v.currentTime = t; } catch (e) { rej(e); }
+    });
     v.muted = true; v.playsInline = true; v.preload = 'auto';
-    v.onloadedmetadata = () => {
+    v.onloadedmetadata = async () => {
       base.w = v.videoWidth || undefined; base.h = v.videoHeight || undefined;
-      base.dur = Number.isFinite(v.duration) ? Math.round(v.duration * 1000) : undefined;
-      try { v.currentTime = Math.min(0.4, (v.duration || 1) / 3); } catch { finish(base); }
-    };
-    v.onseeked = async () => {
-      try {
-        if (!v.videoWidth) return finish(base);
-        const thumb = await canvasBlob(draw(v, v.videoWidth, v.videoHeight, 560), 0.78);
-        finish({ ...base, thumb });
-      } catch { finish(base); }
+      const d = Number.isFinite(v.duration) ? v.duration : 0;
+      base.dur = d ? Math.round(d * 1000) : undefined;
+      if (!v.videoWidth) return finish(base);
+      let best: HTMLCanvasElement | null = null, bestL = -1;
+      for (const t of [Math.min(0.6, d / 4), d * 0.25, d * 0.5].filter((x, i, a) => x >= 0 && a.indexOf(x) === i)) {
+        try {
+          await seek(t);
+          await framePainted(v);
+          const c = draw(v, v.videoWidth, v.videoHeight, 560);
+          const l = brightness(c);
+          if (l > bestL) { best = c; bestL = l; }
+          if (l > 14) break;
+        } catch { /* try the next position */ }
+      }
+      if (!best) return finish(base);
+      try { finish({ ...base, thumb: await canvasBlob(best, 0.8) }); } catch { finish(base); }
     };
     v.onerror = () => finish(base);
     v.src = url;

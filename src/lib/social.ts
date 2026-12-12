@@ -1,3 +1,4 @@
+import { report } from './errors';
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import { prepareImage, prepareVideo } from './chatMedia';
@@ -46,10 +47,12 @@ interface S {
   uid: string | null; me: Profile | null; meLoaded: boolean;
   profiles: Record<string, Profile>;
   msgs: PubMsg[]; live: 'off' | 'connecting' | 'live' | 'offline'; more: boolean; loaded: boolean;
+  /** people with the public chat open right now (realtime presence) */
+  online: number;
 }
 const CACHE = 'misanthropy.pub.v1';
 let st: S = (() => {
-  const base: S = { uid: null, me: null, meLoaded: false, profiles: {}, msgs: [], live: 'off', more: true, loaded: false };
+  const base: S = { uid: null, me: null, meLoaded: false, profiles: {}, msgs: [], live: 'off', more: true, loaded: false, online: 0 };
   try {
     const c = JSON.parse(localStorage.getItem(CACHE) || 'null');
     if (c && Array.isArray(c.msgs)) return { ...base, msgs: c.msgs, profiles: c.profiles ?? {}, me: c.me ?? null, uid: c.me?.id ?? null };
@@ -187,21 +190,13 @@ export function connectChat(onMention?: (m: PubMsg) => void) {
   return connectP;
 }
 async function doConnect() {
-  await ensureSession();
+  const uid = await ensureSession();
   if (channel) return;
   set({ live: 'connecting' });
-  const { data, error } = await sb.from('mz_messages').select('*').order('created_at', { ascending: false }).limit(PAGE);
-  if (error) { set({ live: 'offline' }); throw new Error(errMsg(error)); }
-  const fresh = (data ?? []).reverse();
-  // the cache may hold messages deleted since: keep only what the server still has in this window
-  const oldest = fresh[0]?.created_at ?? '';
-  const keep = st.msgs.filter((m) => m.status || m.created_at < oldest);
-  st = { ...st, msgs: keep };
-  set({ msgs: merge(fresh), loaded: true, more: fresh.length === PAGE });
-  fetchProfiles(fresh.map((m) => m.user_id)).catch(() => {});
-  saveCache();
-  channel = sb.channel('mz-chat')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mz_messages' }, (p) => {
+  // subscribe first and fetch in parallel: nothing sent in between is lost (merge dedupes by id)
+  const ch = sb.channel('mz-chat', { config: { presence: { key: uid } } });
+  channel = ch;
+  ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mz_messages' }, (p) => {
       const m = p.new as PubMsg;
       fetchProfiles([m.user_id]).catch(() => {});
       set({ msgs: merge([m]) });
@@ -212,7 +207,23 @@ async function doConnect() {
       const id = (p.old as { id?: string }).id;
       if (id) { set({ msgs: st.msgs.filter((m) => m.id !== id) }); saveCache(); }
     })
-    .subscribe((s) => set({ live: s === 'SUBSCRIBED' ? 'live' : s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED' ? 'offline' : 'connecting' }));
+    .on('presence', { event: 'sync' }, () => set({ online: Object.keys(ch.presenceState()).length }))
+    .subscribe((s) => {
+      set({ live: s === 'SUBSCRIBED' ? 'live' : s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED' ? 'offline' : 'connecting' });
+      if (s === 'SUBSCRIBED') ch.track({ at: Date.now() }).catch(() => {});
+      else if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') && navigator.onLine) report('realtime', `canal do chat: ${s}`, { status: s });
+    });
+  const { data, error } = await sb.from('mz_messages').select('*').order('created_at', { ascending: false }).limit(PAGE);
+  if (error) { set({ live: 'offline' }); throw new Error(errMsg(error)); }
+  const fresh = (data ?? []).reverse();
+  // the cache may hold messages deleted since: keep only what the server still has in this window
+  const oldest = fresh[0]?.created_at ?? '';
+  const newest = fresh[fresh.length - 1]?.created_at ?? '';
+  const keep = st.msgs.filter((m) => m.status || m.created_at < oldest || (newest && m.created_at > newest));
+  st = { ...st, msgs: keep };
+  set({ msgs: merge(fresh), loaded: true, more: fresh.length === PAGE });
+  fetchProfiles(fresh.map((m) => m.user_id)).catch(() => {});
+  saveCache();
 }
 
 /** after a long background the socket may have missed inserts: refetch the newest page */
@@ -324,6 +335,11 @@ export async function listPosts(userId: string) {
   const { data, error } = await sb.from('mz_posts').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(90);
   if (error) throw new Error(errMsg(error));
   return (data ?? []) as Post[];
+}
+
+export async function countMessages(userId: string) {
+  const { count, error } = await sb.from('mz_messages').select('id', { count: 'exact', head: true }).eq('user_id', userId);
+  return error ? null : count ?? 0;
 }
 
 export async function createPost(p: { file?: Blob | null; body?: string }) {

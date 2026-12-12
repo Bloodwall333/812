@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icons are looked up by name at runtime (FCM payload, LocalNotifications smallIcon),
+     so resource shrinking can't see them being used: keep them explicitly. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_misanthropy,@drawable/ic_stat_812" />

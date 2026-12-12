@@ -34,7 +34,7 @@ async function sync() {
     notifications: plan.slice(0, 60).map((p) => ({
       id: p.id, title: p.title, body: p.body, channelId: 'lembretes',
       schedule: { at: new Date(p.at), allowWhileIdle: true },
-      actionTypeId: p.actionTypeId, smallIcon: 'ic_stat_812', iconColor: '#64D2FF',
+      actionTypeId: p.actionTypeId, smallIcon: 'ic_stat_misanthropy', iconColor: '#F2F2F7',
       extra: { kind: p.kind, ref: p.ref, date: p.date },
     })),
   });

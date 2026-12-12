@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import {
-  AlertTriangle, ArrowUpRight, BellRing, Bookmark, BookmarkCheck, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, SlidersHorizontal, Trash2, X,
+  AlertTriangle, ArrowUpRight, Droplets, Eye, Flame, ScanFace, Sprout, Waves, BellRing, Bookmark, BookmarkCheck, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, SlidersHorizontal, Trash2, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen, useFab } from '../components/Screen';
@@ -149,9 +149,10 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
 
       {!ran && (
         <>
-          <div className="section-title" style={{ fontSize: 17 }}>Sugestões</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {SUGGESTIONS.slice(0, 9).map((s) => <button key={s} className="pill" onClick={() => go(s)}>{s}</button>)}
+          <Atlas onGo={go} />
+          <div className="section-title" style={{ fontSize: 17 }}>Em alta</div>
+          <div className="trend-row">
+            {SUGGESTIONS.map((x, i) => <button key={x} className="trend" onClick={() => go(x)}><span className="mono">{String(i + 1).padStart(2, '0')}</span>{x}</button>)}
           </div>
           {history.length > 0 && (
             <>
@@ -231,6 +232,42 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
 }
 
 /** Left cover = the link's own preview image (og:image), fetched natively and cached. */
+/* ───────── atlas: the landing of the search pane ───────── */
+const AREAS: { id: string; title: string; line: string; hue: string; icon: React.ReactNode; q: string; tags: string[] }[] = [
+  { id: 'cabelo', title: 'Cabelo', line: 'Queda, densidade e linha frontal', hue: '#FF9F0A', icon: <Waves size={20} />, q: 'queda de cabelo tratamento', tags: ['minoxidil', 'finasterida', 'dutasterida', 'ketoconazol', 'dermaroller'] },
+  { id: 'pele', title: 'Pele', line: 'Acne, textura, manchas', hue: '#64D2FF', icon: <Droplets size={20} />, q: 'skincare acne textura', tags: ['tretinoína', 'retinol', 'protetor solar'] },
+  { id: 'rosto', title: 'Rosto', line: 'Mandíbula e estrutura', hue: '#BF5AF2', icon: <ScanFace size={20} />, q: 'jawline estrutura facial', tags: ['mewing', 'jawline', 'canthal tilt'] },
+  { id: 'olhos', title: 'Olhos', line: 'Cílios, sobrancelha, olheiras', hue: '#FF7AE0', icon: <Eye size={20} />, q: 'sobrancelha cílios crescimento', tags: ['bimatoprosta', 'olheiras'] },
+  { id: 'barba', title: 'Barba', line: 'Falhas e densidade', hue: '#30D158', icon: <Sprout size={20} />, q: 'barba minoxidil resultados', tags: ['minoxidil barba', 'microagulhamento'] },
+  { id: 'corpo', title: 'Corpo', line: 'Composição, sono, postura', hue: '#FF453A', icon: <Flame size={20} />, q: 'body recomposition sono hormônios', tags: ['creatina', 'body fat', 'postura', 'sono'] },
+];
+
+function Atlas({ onGo }: { onGo: (q: string) => void }) {
+  return (
+    <>
+      <div className="section-title" style={{ fontSize: 17 }}>Atlas<small style={{ color: 'var(--label3)', cursor: 'default' }}>toque numa área</small></div>
+      <div className="atlas">
+        {AREAS.map((a, i) => (
+          <motion.div key={a.id} role="button" tabIndex={0} className={'atlas-card' + (i === 0 || i === AREAS.length - 1 ? ' wide' : '')} style={{ ['--hue' as string]: a.hue }}
+            initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 32, delay: i * 0.035 }}
+            whileTap={{ scale: 0.975 }}
+            onClick={() => { haptic.light(); onGo(a.q); }} onKeyDown={(e) => { if (e.key === 'Enter') onGo(a.q); }}>
+            <span className="atlas-n mono">{String(i + 1).padStart(2, '0')}</span>
+            <span className="atlas-ico">{a.icon}</span>
+            <div className="atlas-title serif">{a.title}</div>
+            <div className="atlas-line">{a.line}</div>
+            <div className="atlas-tags">
+              {a.tags.slice(0, i === 0 || i === AREAS.length - 1 ? 5 : 2).map((t) => (
+                <button key={t} onClick={(e) => { e.stopPropagation(); haptic.select(); onGo(t); }}>{t}</button>
+              ))}
+            </div>
+          </motion.div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function Cover({ r, size = 62 }: { r: { url: string; image?: string; provider?: ProviderId; site: string }; size?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   // undefined = still resolving, null = page has no usable image, string = cover url

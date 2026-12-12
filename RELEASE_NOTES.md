@@ -1,2 +1,7 @@
-- **Notificações push**: quando alguém marca você com @ no chat público, o aviso chega mesmo com o app fechado. Tocar na notificação abre o chat
-- Na primeira abertura depois de criar o perfil, o app pede permissão de notificação: aceite para receber as menções
+- **Notificações no estilo iOS**: nome de quem marcou como título, a mensagem embaixo, símbolo do Misanthropy no lugar do quadrado preto e cor neutra
+- **Diagnóstico de erros**: se algo quebrar, travar ou ficar lento, aparece um aviso em vidro com a explicação, o log completo em JSON e o botão Exportar JSON. Os erros também chegam para correção automaticamente. Fica em Ajustes → Diagnóstico de erros
+- **Chat mais rápido e mais fluido**: conecta em paralelo, só as mensagens novas animam (o histórico abre instantâneo) e o topo mostra quantas pessoas estão online
+- **Perfis**: abrem na hora com o que já foi visto, mostram quantas mensagens a pessoa mandou no chat e têm o botão Marcar no chat
+- Vídeos postados não aparecem mais como um quadrado preto (a miniatura agora pula quadros escuros; os antigos se corrigem sozinhos)
+- **Looksmax renovado**: Atlas com Cabelo, Pele, Rosto, Olhos, Barba e Corpo, cada área com seus termos, e a faixa Em alta
+- Conta oficial **@misanthropy** no chat público, para avisos e testes

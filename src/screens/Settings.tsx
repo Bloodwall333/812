@@ -1,4 +1,5 @@
-import { ArchiveRestore, BellRing, Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
+import { getReports } from '../lib/errors';
+import { ArchiveRestore, BellRing, Bug, Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToast } from '../glass/ui';
 import { exportBackup, haptic, isNative } from '../lib/native';
@@ -88,6 +89,11 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         <button className="row" onClick={() => file.current?.click()}>
           <IconTile color="#30D158"><Upload size={18} color="#fff" /></IconTile>
           <span className="grow title">Importar backup</span>
+        </button>
+        <button className="row" onClick={() => window.dispatchEvent(new Event('app:errors'))}>
+          <IconTile color="#FF453A"><Bug size={18} color="#fff" /></IconTile>
+          <span className="grow title">Diagnóstico de erros</span>
+          <span className="sub">{getReports().length || 'nenhum'}</span>
         </button>
         {isNative && <AutoBackups open={open} />}
         <div className="row">

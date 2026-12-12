@@ -8,8 +8,9 @@ import { Sheet, spring, useBackHandler, useConfirm, useToast } from '../glass/ui
 import { haptic } from '../lib/native';
 import { askNotifications } from '../lib/reminders';
 import {
-  createPost, deletePost, getProfile, listPosts, loadMe, normUser, publicUrl, saveProfile, usernameFree, useSocial, type Post, type Profile as P,
+  countMessages, createPost, deletePost, getProfile, listPosts, loadMe, normUser, publicUrl, saveProfile, usernameFree, useSocial, type Post, type Profile as P,
 } from '../lib/social';
+import { Thumb } from '../components/Thumb';
 import { Avatar } from '../components/Avatar';
 import { fmtDur } from '../lib/date';
 
@@ -165,16 +166,25 @@ function PostViewer({ post, author, own, onClose, onDeleted }: { post: Post | nu
 }
 
 /* ───────── a profile (own or someone else's) ───────── */
-function ProfileBody({ userId, own, onEdit, onPost, reloadKey }: { userId: string; own: boolean; onEdit?: () => void; onPost?: () => void; reloadKey?: number }) {
+// last known posts/message count per person: re-opening a profile paints instantly, then refreshes
+const postsCache = new Map<string, Post[]>();
+const msgCount = new Map<string, number>();
+
+function ProfileBody({ userId, own, onEdit, onPost, onMention, reloadKey }: {
+  userId: string; own: boolean; onEdit?: () => void; onPost?: () => void; onMention?: (username: string) => void; reloadKey?: number;
+}) {
   const cached = useSocial((s) => s.profiles[userId] ?? null);
+  const myId = useSocial((s) => s.uid);
   const [p, setP] = useState<P | null>(cached);
-  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [posts, setPosts] = useState<Post[] | null>(() => postsCache.get(userId) ?? null);
+  const [msgs, setMsgs] = useState<number | null>(() => msgCount.get(userId) ?? null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<Post | null>(null);
   const load = useCallback(() => {
     setErr(null);
     getProfile(userId, true).then((x) => x && setP(x)).catch(() => {});
-    listPosts(userId).then(setPosts).catch((e) => setErr((e as Error).message));
+    listPosts(userId).then((l) => { postsCache.set(userId, l); setPosts(l); }).catch((e) => setErr((e as Error).message));
+    countMessages(userId).then((n) => { if (n !== null) { msgCount.set(userId, n); setMsgs(n); } }).catch(() => {});
   }, [userId]);
   useEffect(load, [load, reloadKey]);
   useEffect(() => { if (cached) setP(cached); }, [cached]);
@@ -190,8 +200,15 @@ function ProfileBody({ userId, own, onEdit, onPost, reloadKey }: { userId: strin
         <div className="pf-stats">
           <span><b className="mono">{posts?.length ?? '–'}</b> posts</span>
           <i />
+          <span><b className="mono">{msgs ?? '–'}</b> no chat</span>
+          <i />
           <span>desde {since(p?.created_at)}</span>
         </div>
+        {!own && onMention && p && userId !== myId && (
+          <div className="pf-actions">
+            <motion.button whileTap={{ scale: 0.96 }} className="cta" style={{ flex: 'none' }} onClick={() => onMention(p.username)}><AtSign size={17} /> Marcar no chat</motion.button>
+          </div>
+        )}
         {own && (
           <div className="pf-actions">
             <motion.button whileTap={{ scale: 0.96 }} className="pill big" onClick={onEdit}><PenLine size={17} /> Editar perfil</motion.button>
@@ -212,7 +229,7 @@ function ProfileBody({ userId, own, onEdit, onPost, reloadKey }: { userId: strin
             <motion.button key={x.id} className="pf-tile" onClick={() => setOpen(x)}
               initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...spring, delay: Math.min(i, 12) * 0.025 }}>
               {x.kind === 'text' ? <span className="pf-tile-text">{x.body}</span>
-                : <img src={publicUrl(x.thumb_path ?? x.media_path!)} alt="" loading="lazy" decoding="async" />}
+                : <Thumb src={publicUrl(x.thumb_path ?? x.media_path!)} video={x.kind === 'video' && x.media_path ? publicUrl(x.media_path) : undefined} />}
               {x.kind === 'video' && <span className="pf-tile-badge"><Play size={11} fill="#fff" strokeWidth={0} />{x.dur ? fmtDur(x.dur) : ''}</span>}
             </motion.button>
           ) : <span key={i} className="pf-tile skeleton" />)}
@@ -224,10 +241,10 @@ function ProfileBody({ userId, own, onEdit, onPost, reloadKey }: { userId: strin
 }
 
 /** someone else's profile, opened from the chat */
-export function ProfileSheet({ userId, onClose }: { userId: string | null; onClose: () => void }) {
+export function ProfileSheet({ userId, onClose, onMention }: { userId: string | null; onClose: () => void; onMention?: (username: string) => void }) {
   return (
     <Sheet open={!!userId} onClose={onClose} height="full">
-      {userId && <ProfileBody userId={userId} own={false} />}
+      {userId && <ProfileBody userId={userId} own={false} onMention={onMention} />}
     </Sheet>
   );
 }

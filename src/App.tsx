@@ -19,7 +19,7 @@ const Profile = lazy(() => loadProfile().then((m) => ({ default: memo(m.Profile)
 class TabBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch() { flush(); }
+  componentDidCatch(e: Error, info: { componentStack?: string | null }) { flush(); report('render', e, { componentStack: info.componentStack?.slice(0, 3000) }); }
   render() {
     if (!this.state.error) return this.props.children;
     return (
@@ -47,6 +47,8 @@ import { dailyBackup, installDurableStore } from './lib/persist';
 import { installReminders } from './lib/reminders';
 import { installKeyboard } from './lib/keyboard';
 import { installDock } from './lib/dock';
+import { report } from './lib/errors';
+import { ErrorCenter } from './components/ErrorCenter';
 import { addWater } from './screens/Home';
 import { getState } from './lib/store';
 
@@ -207,6 +209,7 @@ export default function App() {
         <SaveErrorWatch />
         <SystemBridge go={go} />
         <SocialBridge go={go} />
+        <ErrorCenter />
         {intro && <Intro onDone={endIntro} />}
     </OverlayProvider>
   );

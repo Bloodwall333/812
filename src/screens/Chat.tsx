@@ -15,6 +15,7 @@ import {
   type ChatMsg,
 } from '../lib/chat';
 import { fmtDur, time, todayKey } from '../lib/date';
+import { Thumb } from '../components/Thumb';
 import { Avatar } from '../components/Avatar';
 import { useKeyboard } from '../lib/keyboard';
 import { haptic, isNative, openUrl } from '../lib/native';
@@ -179,6 +180,8 @@ function MediaBox({ m }: { m: ChatMsg }) {
         <div className="media-missing"><AlertCircle size={20} /><span>arquivo indisponível</span></div>
       ) : showVideoEl ? (
         <video src={url!} muted playsInline preload="metadata" className="media-fill" />
+      ) : url && m.kind === 'video' && m.thumb && m.file && url.startsWith('http') ? (
+        <Thumb className="media-fill" src={url} video={url.replace(m.thumb, m.file)} />
       ) : url ? (
         <img src={url} alt="" loading="lazy" decoding="async" className="media-fill" draggable={false} />
       ) : null}
@@ -192,9 +195,11 @@ function MediaBox({ m }: { m: ChatMsg }) {
   );
 }
 
-export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpen, mine = true, name, avatar, hot, onRetry = retry }: {
+export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpen, mine = true, name, avatar, hot, fresh, onRetry = retry }: {
   m: ChatMsg; tail: boolean; progress?: number; onActions: (m: ChatMsg) => void; onOpen: (m: ChatMsg) => void;
   mine?: boolean; name?: ReactNode; avatar?: ReactNode; hot?: boolean; onRetry?: (id: string) => void;
+  /** only messages that arrive while the thread is open animate in; history renders instantly */
+  fresh?: boolean;
 }) {
   const lp = useLongPress(() => onActions(m));
   const onMention = useContext(MentionCtx);
@@ -208,7 +213,7 @@ export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpe
   return (
     <motion.div
       className={'msg' + (tail ? ' tail' : '') + (mine ? '' : ' theirs')}
-      initial={{ opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring}
+      initial={fresh ? { opacity: 0, y: 14, scale: 0.96 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring}
       style={{ transformOrigin: mine ? 'bottom right' : 'bottom left' }}
     >
       {name}
@@ -306,7 +311,7 @@ function RecordBar({ rec, onCancel, onSend }: { rec: Recorder; onCancel: () => v
 }
 
 /* ───────── composer (shared by both threads) ───────── */
-export interface ComposerApi { camera(): void; focus(): void; record(): void }
+export interface ComposerApi { camera(): void; focus(): void; record(): void; mention(username: string): void }
 
 function Composer({ active, bottom, onHeight, onText, onFiles, onAudio, suggest, api, limitNote }: {
   active: boolean; bottom: string; onHeight: (h: number) => void; onText: (t: string) => void;
@@ -387,7 +392,10 @@ function Composer({ active, bottom, onHeight, onText, onFiles, onAudio, suggest,
     document.addEventListener('visibilitychange', on);
     return () => document.removeEventListener('visibilitychange', on);
   }, [rec, stopRec]);
-  if (api) api.current = { camera: () => inPhoto.current?.click(), focus: () => field.current?.focus(), record: startRec };
+  if (api) api.current = {
+    camera: () => inPhoto.current?.click(), focus: () => field.current?.focus(), record: startRec,
+    mention: (u) => { setText((t) => `${t && !/\s$/.test(t) ? t + ' ' : t}@${u} `); requestAnimationFrame(() => field.current?.focus()); },
+  };
 
   const files = (e: React.ChangeEvent<HTMLInputElement>) => { const f = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; if (f.length) onFiles(f); };
 
@@ -554,6 +562,7 @@ const sendKind = (f: File) => (f.type.startsWith('video/') ? 'video' : f.type.st
 
 /* ───────── private thread (device only) ───────── */
 function LocalThread({ active, bottom, api }: { active: boolean; bottom: string; api: React.MutableRefObject<ComposerApi | null> }) {
+  const opened = useRef(Date.now());
   const ready = useChat((s) => s.ready);
   const msgs = useChat((s) => s.msgs);
   const progress = useChat((s) => s.progress);
@@ -600,7 +609,7 @@ function LocalThread({ active, bottom, api }: { active: boolean; bottom: string;
             </div>
           </div>
         )}
-        {rowsOf(shown, (m) => m.t, (m, tail) => <Bubble key={m.id} m={m} tail={tail} progress={progress[m.id]} onActions={setActions} onOpen={setViewing} />)}
+        {rowsOf(shown, (m) => m.t, (m, tail) => <Bubble key={m.id} m={m} tail={tail} fresh={m.t > opened.current} progress={progress[m.id]} onActions={setActions} onOpen={setViewing} />)}
       </div>
       <Composer active={active} bottom={bottom} onHeight={setCompH} api={api}
         limitNote={`Fotos até ${LIMITS.image / 1e6} MB · vídeos até ${LIMITS.video / 1e6} MB`}
@@ -621,6 +630,7 @@ const toView = (m: PubMsg): ChatMsg => ({
 const resolvePublic = async (name: string) => publicUrl(name);
 
 function PublicThread({ active, bottom, api, openProfile }: { active: boolean; bottom: string; api: React.MutableRefObject<ComposerApi | null>; openProfile: (id: string) => void }) {
+  const opened = useRef(Date.now());
   const me = useSocial((s) => s.me);
   const meLoaded = useSocial((s) => s.meLoaded);
   const uid = useSocial((s) => s.uid);
@@ -696,7 +706,7 @@ function PublicThread({ active, bottom, api, openProfile }: { active: boolean; b
             const p = profiles[m.user_id];
             const v = viewById.get(m.id)!;
             return (
-              <Bubble key={m.id} m={v} tail={tail} mine={mine} hot={!!uid && !mine && m.mentions?.includes(uid)}
+              <Bubble key={m.id} m={v} tail={tail} mine={mine} fresh={v.t > opened.current} hot={!!uid && !mine && m.mentions?.includes(uid)}
                 onActions={setActions} onOpen={setViewing} onRetry={(id) => retryPublic(id)}
                 name={!mine && head ? <button className="msg-name" style={{ color: p ? userColor(p.id) : 'var(--label2)' }} onClick={() => openProfile(m.user_id)}>{p?.nickname ?? '…'}<span>@{p?.username ?? ''}</span></button> : undefined}
                 avatar={<button onClick={() => openProfile(m.user_id)} aria-label={`Perfil de ${p?.nickname ?? ''}`}><Avatar p={p} size={30} /></button>} />
@@ -724,6 +734,7 @@ export function Chat({ active }: { active: boolean }) {
   const [info, setInfo] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const live = useSocial((s) => s.live);
+  const online = useSocial((s) => s.online);
   const confirm = useConfirm();
   const toast = useToast();
   const api = useRef<ComposerApi | null>(null);
@@ -737,7 +748,7 @@ export function Chat({ active }: { active: boolean }) {
         <img src={logo} alt="" className="chat-avatar" />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="chat-title">Chat</div>
-          <div className="chat-sub">{mode === 'pub' ? <><i className={'live-dot ' + live} /> {live === 'live' ? 'ao vivo · todo mundo do app' : live === 'offline' ? 'offline' : 'público'}</> : 'Só você · salvo neste aparelho'}</div>
+          <div className="chat-sub">{mode === 'pub' ? <><i className={'live-dot ' + live} /> {live === 'live' ? (online > 1 ? `ao vivo · ${online} online` : 'ao vivo') : live === 'offline' ? 'offline' : 'conectando'}</> : 'Só você · salvo neste aparelho'}</div>
         </div>
         <div style={{ width: 150 }}>
           <Segmented label="Conversa" value={mode} onChange={choose} options={[{ id: 'pub', label: <><Users size={14} /> Público</> }, { id: 'me', label: 'Só eu' }]} />
@@ -758,7 +769,8 @@ export function Chat({ active }: { active: boolean }) {
           await clearChat(); setInfo(false); toast('Chat apagado');
         }
       }} />
-      <ProfileSheet userId={profileId} onClose={() => setProfileId(null)} />
+      <ProfileSheet userId={profileId} onClose={() => setProfileId(null)}
+        onMention={(u) => { setProfileId(null); if (mode !== 'pub') choose('pub'); setTimeout(() => api.current?.mention(u), 260); }} />
     </div>
   );
 }

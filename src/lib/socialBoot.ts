@@ -22,8 +22,9 @@ export async function bootSocial(toast: Toast, openChat: () => void) {
   const label = (m: import('./social').PubMsg) => {
     const p = s.getSocial().profiles[m.user_id];
     const who = p?.nickname ?? 'Alguém';
-    const what = m.kind === 'text' ? (m.body ?? '').slice(0, 140) : m.kind === 'image' ? 'enviou uma foto' : m.kind === 'video' ? 'enviou um vídeo' : 'enviou um áudio';
-    return { title: `${who} marcou você`, body: what };
+    const raw = m.kind === 'text' ? (m.body ?? '').replace(/^(\s*@[a-z0-9_.]+)+\s*/i, '').slice(0, 140) : '';
+    const what = m.kind === 'text' ? (raw ? `marcou você: ${raw}` : 'marcou você') : m.kind === 'image' ? 'marcou você numa foto' : m.kind === 'video' ? 'marcou você num vídeo' : 'marcou você num áudio';
+    return { title: who, body: what };
   };
   const notify = async (m: import('./social').PubMsg) => {
     await s.fetchProfiles([m.user_id]).catch(() => {});
@@ -32,10 +33,10 @@ export async function bootSocial(toast: Toast, openChat: () => void) {
       if (pushActive()) return; // FCM already shows it as a system notification
       let h = 0; for (const c of m.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
       LocalNotifications.schedule({ notifications: [{
-        id: 5000 + (h % 4000), title, body, channelId: 'social', smallIcon: 'ic_stat_812', iconColor: '#FF7AE0', extra: { kind: 'mention' },
+        id: 5000 + (h % 4000), title, body, channelId: 'social', smallIcon: 'ic_stat_misanthropy', iconColor: '#F2F2F7', extra: { kind: 'mention' },
       }] }).catch(() => {});
     } else {
-      toast(`${title}: ${body}`, { label: 'Ver', run: openChat });
+      toast(`${title} ${body}`, { label: 'Ver', run: openChat });
     }
   };
   startPush(openChat);
