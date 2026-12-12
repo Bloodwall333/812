@@ -1,3 +1,5 @@
+- **Mensagens dos outros em cinza**: balões neutros, sem rosa; nomes em tons suaves e legíveis, menções em azul
+- **Fotos e vídeos no estilo Telegram**: a imagem ocupa toda a largura do balão, o nome não quebra mais em duas linhas e imagens largas não são cortadas
 - **Pesquisa Looksmax muito mais profunda**: termos em português são traduzidos para o inglês da comunidade ("secar rosto" → "lose face fat", "queda de cabelo" → "hair loss", mais de 120 termos de pele, cabelo, rosto, olhos, barba, corpo e substâncias) e cada fonte pesquisa nas duas línguas ao mesmo tempo
 - **Mais fontes**: 31 subreddits de looksmax, PullPush (arquivo do Reddit, funciona mesmo quando o Reddit bloqueia), busca direta no YouTube, Bing como sexto buscador, 12 fóruns (looksmax.org, lookism, hairlosstalk, baldtruthtalk, meso-rx…), OpenAlex nos estudos e a nova aba **Guias** (Examine, Healthline, Mayo Clinic, DermNet, Tua Saúde, Drauzio…)
 - **Nunca mais vazio**: se uma fonte não acha nada exato, ela tenta de novo aceitando correspondências parciais; estudos no tema aparecem primeiro

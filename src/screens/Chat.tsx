@@ -172,7 +172,7 @@ const AudioBubble = memo(function AudioBubble({ m }: { m: ChatMsg }) {
 
 function MediaBox({ m }: { m: ChatMsg }) {
   const { url, broken } = useMediaUrl(m, 'thumb');
-  const ratio = m.w && m.h ? Math.min(1.6, Math.max(0.56, m.w / m.h)) : m.kind === 'video' ? 16 / 9 : 1;
+  const ratio = m.w && m.h ? Math.min(2, Math.max(0.56, m.w / m.h)) : m.kind === 'video' ? 16 / 9 : 1;
   const showVideoEl = m.kind === 'video' && !m.thumb && url;
   return (
     <div className="media-box" style={{ aspectRatio: String(ratio) }}>

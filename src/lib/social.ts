@@ -371,5 +371,6 @@ export async function deletePost(p: Post) {
 }
 
 /** stable per-user accent for names in the chat */
-const HUES = ['#FF6B9A', '#FF9F45', '#FFD34E', '#6EE07A', '#4FD1E8', '#7AA7FF', '#B58CFF', '#FF7AE0'];
+// Muted, readable on #232327; no pinks (they read as an alert on dark grey).
+const HUES = ['#FF9F45', '#FFD34E', '#6EE07A', '#4FD1E8', '#7AA7FF', '#B58CFF', '#64D2FF', '#A2E7C1'];
 export const userColor = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return HUES[h % HUES.length]; };
