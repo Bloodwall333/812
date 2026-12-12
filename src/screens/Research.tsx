@@ -9,7 +9,7 @@ import { GlassSwitch, Segmented, Sheet, useBackHandler, useConfirm, useToast } f
 import { daysBetween, relTime, shortDate, todayKey } from '../lib/date';
 import { haptic, openUrl, shareText } from '../lib/native';
 import {
-  externalSearches, favicon, fetchPreview, host, PROVIDERS, runSearch, SUGGESTIONS, type ProviderId, type ProviderState, type Result,
+  expand, externalSearches, favicon, norm, fetchPreview, host, PROVIDERS, runSearch, SUGGESTIONS, type ProviderId, type ProviderState, type Result,
 } from '../lib/search';
 import { uid, update, useStore, type Protocol } from '../lib/store';
 import { adherence } from './Home';
@@ -180,7 +180,10 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
         <>
           <motion.div className="res-head" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
             <button className="res-back" aria-label="Voltar" onClick={back}><ChevronLeft size={20} /></button>
-            <div className="grow"><small>Resultados para</small><b>{ran}</b></div>
+            <div className="grow">
+              <small>Resultados para</small><b>{ran}</b>
+              {expand(ran).en && norm(expand(ran).en) !== norm(ran) && <em className="res-also">também em inglês: {expand(ran).en}</em>}
+            </div>
           </motion.div>
           <div className="chips" style={{ marginTop: 10 }}>
             <button className={'pill ' + (filter === 'all' ? 'on' : '')} onClick={() => setFilter('all')}>

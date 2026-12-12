@@ -1,3 +1,7 @@
+- **Pesquisa Looksmax muito mais profunda**: termos em português são traduzidos para o inglês da comunidade ("secar rosto" → "lose face fat", "queda de cabelo" → "hair loss", mais de 120 termos de pele, cabelo, rosto, olhos, barba, corpo e substâncias) e cada fonte pesquisa nas duas línguas ao mesmo tempo
+- **Mais fontes**: 31 subreddits de looksmax, PullPush (arquivo do Reddit, funciona mesmo quando o Reddit bloqueia), busca direta no YouTube, Bing como sexto buscador, 12 fóruns (looksmax.org, lookism, hairlosstalk, baldtruthtalk, meso-rx…), OpenAlex nos estudos e a nova aba **Guias** (Examine, Healthline, Mayo Clinic, DermNet, Tua Saúde, Drauzio…)
+- **Nunca mais vazio**: se uma fonte não acha nada exato, ela tenta de novo aceitando correspondências parciais; estudos no tema aparecem primeiro
+- **Corrigido**: vídeos do YouTube eram tratados como o mesmo link e só sobrava um resultado
 - **Chat redesenhado no formato do Telegram**: nome de quem fala dentro do balão, horário encaixado na última linha (não quebra mais), cantos agrupados por sequência e menção destacada com uma faixa discreta em vez do contorno brilhante
 - **Topo do chat em vidro líquido**: cápsula central com o nome da conversa e quantos estão online; toque nela para trocar entre Chat público e Só eu. À esquerda o símbolo (volta para as últimas mensagens), à direita sua foto
 - **Perfil no estilo Telegram**: botões em blocos (Marcar, Copiar @, Editar, Postar), cartão com bio, username e números, e status online

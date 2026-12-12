@@ -41,6 +41,8 @@ export interface Settings {
   haptics: boolean;
   trainingGoalWeek: number;
   providers: string[];
+  /** Bumped when a provider is added, so saved lists pick it up once. */
+  providersV?: number;
   reminders: Reminders;
 }
 
@@ -83,7 +85,7 @@ export const MODALITIES = [
   'Boxe', 'Wrestling', 'Judô', 'MMA', 'Corrida', 'Mobilidade', 'Outro',
 ];
 
-export const ALL_PROVIDERS = ['reddit', 'forums', 'studies', 'wiki', 'videos', 'web'];
+export const ALL_PROVIDERS = ['reddit', 'forums', 'guides', 'studies', 'wiki', 'videos', 'web'];
 
 /* ───────────────────── Defaults & validation ───────────────────── */
 
@@ -147,7 +149,8 @@ export function sanitize(raw: unknown): State {
       glass: s.glass === 'balanced' ? 'balanced' : 'max',
       haptics: bool(s.haptics, true),
       trainingGoalWeek: Math.round(num(s.trainingGoalWeek, 4, 1, 14)),
-      providers: providers.length ? providers : d.settings.providers,
+      providers: providers.length ? (s.providersV === 2 || providers.includes('guides') ? providers : [...providers, 'guides']) : d.settings.providers,
+      providersV: 2,
       reminders: {
         water: bool(rm.water, dr.water), waterStart: hhmm(rm.waterStart, dr.waterStart), waterEnd: hhmm(rm.waterEnd, dr.waterEnd),
         waterEvery: Math.round(num(rm.waterEvery, dr.waterEvery, 30, 360)),

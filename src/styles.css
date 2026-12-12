@@ -658,3 +658,4 @@ html[data-blur=off] .lg, [data-tier=lite] .lg { background: #1c1c20; -webkit-bac
 .atlas-title { font-size: 21px; }
 .atlas-card.wide .atlas-title { font-size: 26px; }
 .atlas-tags button { background: rgba(255,255,255,.055); color: rgba(255,255,255,.88); font-weight: 550; }
+.res-also { display: block; margin-top: 3px; font-style: normal; font-size: 12px; color: var(--label3, #8e8e93); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
