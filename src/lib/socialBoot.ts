@@ -1,6 +1,7 @@
 import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { isNative } from './native';
+import { pushActive, startPush } from './push';
 
 /**
  * Background side of the public chat: keeps the realtime connection while the app is alive and
@@ -28,6 +29,7 @@ export async function bootSocial(toast: Toast, openChat: () => void) {
     await s.fetchProfiles([m.user_id]).catch(() => {});
     const { title, body } = label(m);
     if (isNative && document.hidden) {
+      if (pushActive()) return; // FCM already shows it as a system notification
       let h = 0; for (const c of m.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
       LocalNotifications.schedule({ notifications: [{
         id: 5000 + (h % 4000), title, body, channelId: 'social', smallIcon: 'ic_stat_812', iconColor: '#FF7AE0', extra: { kind: 'mention' },
@@ -36,6 +38,7 @@ export async function bootSocial(toast: Toast, openChat: () => void) {
       toast(`${title}: ${body}`, { label: 'Ver', run: openChat });
     }
   };
+  startPush(openChat);
   await s.connectChat(notify).catch(() => {});
   const missed = async () => {
     const list = await s.missedMentions().catch(() => []);

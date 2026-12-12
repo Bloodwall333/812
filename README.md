@@ -18,9 +18,17 @@ impediria a atualização por cima das instalações existentes.
 Chat público, perfis e posts usam o projeto Supabase `cugkqkzoohwwyrfooysh`, em tabelas próprias
 (`mz_profiles`, `mz_messages`, `mz_posts`) com RLS, limite de envio no banco e mídia no bucket
 `misanthropy`. O app só leva a chave publicável. Cada aparelho entra com uma conta anônima.
-Se a proteção por captcha do Supabase estiver ligada, o cadastro anônimo é recusado; a Edge
-Function `mz-join` existe para criar a conta pelo servidor, mas fica desligada até o dono aprovar.
-Menções avisam com o app aberto ou em segundo plano; com o app fechado de vez precisaria de FCM.
+Como o projeto tem captcha no cadastro, o app cria a conta pela Edge Function `mz-join`
+(limite de 10 contas por hora por rede).
+
+**Push (FCM)**: menções disparam o gatilho `mz_push_on_mention`, que chama a Edge Function
+`mz-push`; ela envia pelo Firebase para os tokens em `mz_push_tokens`. Para ligar:
+1. No Firebase, adicione o app Android `app.oitodoze.app812` e baixe o `google-services.json`.
+   Coloque em `android/app/google-services.json` (ou no secret `GOOGLE_SERVICES_JSON` do GitHub).
+   O CI só liga o push no APK se o arquivo for desse pacote.
+2. Em Configurações do projeto → Contas de serviço, gere uma chave privada e salve o JSON inteiro
+   como secret `FCM_SERVICE_ACCOUNT` nas Edge Functions do Supabase. Sem ele, `mz-push` não faz nada.
+Sem push, as menções avisam com o app aberto ou em segundo plano.
 
 ## Como obter o APK
 

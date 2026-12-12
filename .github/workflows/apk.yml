@@ -75,6 +75,21 @@ jobs:
       - name: Testes unitários
         run: npm test
 
+      # Push (FCM): on when android/app/google-services.json is in the repo or the secret
+      # GOOGLE_SERVICES_JSON holds it. The file must be for app.oitodoze.app812; otherwise the APK
+      # is built without push and mentions use the realtime/local-notification path.
+      - name: Firebase (push)
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          f=android/app/google-services.json
+          if [ ! -s "$f" ] && [ -n "$GSJ" ]; then printf '%s' "$GSJ" > "$f"; fi
+          if [ -s "$f" ] && node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1]));process.exit(j.client.some(c=>c.client_info?.android_client_info?.package_name==="app.oitodoze.app812")?0:1)' "$f"; then
+            echo "VITE_FCM=1" >> "$GITHUB_ENV"; echo "Push FCM: ligado"
+          else
+            rm -f "$f"; echo "::warning::Push FCM desligado (sem google-services.json para app.oitodoze.app812)"
+          fi
+
       - name: Build web
         env:
           APP_BUILD: ${{ steps.ver.outputs.code }}

@@ -1,6 +1,3 @@
-- Nova aba **Perfil**: foto, apelido, @username e bio. Poste fotos, vídeos ou textos, que aparecem numa grade no seu perfil
-- **Chat público**: todo mundo que tem o Misanthropy conversa no mesmo chat, com apelido e foto. Toque no nome de alguém para ver o perfil e os posts da pessoa. Seu chat privado continua lá, em "Só eu"
-- **@Menções**: marque alguém com @ e a pessoa recebe uma notificação (com o app aberto ou em segundo plano)
-- Áudio com mais qualidade: gravação em 48 kHz, 128 kbps, sem o filtro que deixava a voz abafada
-- Barra de abas estilo iOS: ao rolar a tela ela vira um círculo de vidro com o ícone da aba atual; toque nele para abrir a barra de novo
-- Troca de abas mais suave e notificações de lembrete que não apagam mais as de menção
+- **Chat público liberado**: crie seu perfil na aba Perfil e entre no chat com todo mundo que tem o Misanthropy
+- Pronto para notificações push: assim que o Firebase estiver ligado, as @menções chegam mesmo com o app fechado
+- Correções de permissão no servidor (perfil, posts e mídia)
