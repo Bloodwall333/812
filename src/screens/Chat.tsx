@@ -2,14 +2,14 @@ import { Share } from '@capacitor/share';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle, ArrowUp, Camera, Check, Copy, HardDrive, Image as ImageIcon, Mic, Pause, Play, Plus, RotateCw,
-  Share2, Trash2, Users, Video, X,
+  ChevronDown, Lock, Share2, Trash2, Users, Video, X,
 } from 'lucide-react';
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../assets/logo.webp';
 import { useFab } from '../components/Screen';
 import { Glass } from '../glass/Glass';
-import { Segmented, Sheet, spring, useBackHandler, useConfirm, useToast } from '../glass/ui';
+import { Sheet, spring, useBackHandler, useConfirm, useToast } from '../glass/ui';
 import {
   chatUsage, clearChat, LIMITS, loadChat, mediaShareUri, mediaUrl, previews, removeMsg, retry, sendMedia, sendText, useChat,
   type ChatMsg,
@@ -216,7 +216,6 @@ export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpe
       initial={fresh ? { opacity: 0, y: 14, scale: 0.96 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring}
       style={{ transformOrigin: mine ? 'bottom right' : 'bottom left' }}
     >
-      {name}
       <div className="msg-line">
       {!mine && <span className="msg-av">{tail ? avatar : null}</span>}
       <div
@@ -224,6 +223,7 @@ export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpe
         {...lp}
         onClick={() => { if (lp.consumed()) return; if (isMedia && !m.status) onOpen(m); }}
       >
+        {name && <div className="bubble-name" onClick={(e) => e.stopPropagation()}>{name}</div>}
         {isMedia && <MediaBox m={m} />}
         {m.kind === 'audio' && <AudioBubble m={m} />}
         {m.text && <div className="bubble-text">{linkify(m.text, onMention)}{!isMedia && m.kind === 'text' && <span className="meta-spacer" />}</div>}
@@ -708,7 +708,7 @@ function PublicThread({ active, bottom, api, openProfile }: { active: boolean; b
             return (
               <Bubble key={m.id} m={v} tail={tail} mine={mine} fresh={v.t > opened.current} hot={!!uid && !mine && m.mentions?.includes(uid)}
                 onActions={setActions} onOpen={setViewing} onRetry={(id) => retryPublic(id)}
-                name={!mine && head ? <button className="msg-name" style={{ color: p ? userColor(p.id) : 'var(--label2)' }} onClick={() => openProfile(m.user_id)}>{p?.nickname ?? '…'}<span>@{p?.username ?? ''}</span></button> : undefined}
+                name={!mine && head ? <button className="msg-name" style={{ color: p ? userColor(p.id) : 'var(--label2)' }} onClick={() => openProfile(m.user_id)}>{p?.nickname ?? '…'}</button> : undefined}
                 avatar={<button onClick={() => openProfile(m.user_id)} aria-label={`Perfil de ${p?.nickname ?? ''}`}><Avatar p={p} size={30} /></button>} />
             );
           }, (a, b) => a.user_id === b.user_id)}
@@ -735,6 +735,8 @@ export function Chat({ active }: { active: boolean }) {
   const [profileId, setProfileId] = useState<string | null>(null);
   const live = useSocial((s) => s.live);
   const online = useSocial((s) => s.online);
+  const me = useSocial((s) => s.me);
+  const [menu, setMenu] = useState(false);
   const confirm = useConfirm();
   const toast = useToast();
   const api = useRef<ComposerApi | null>(null);
@@ -744,17 +746,35 @@ export function Chat({ active }: { active: boolean }) {
 
   return (
     <div className="chat-screen">
-      <header className="chat-head">
-        <img src={logo} alt="" className="chat-avatar" />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="chat-title">Chat</div>
-          <div className="chat-sub">{mode === 'pub' ? <><i className={'live-dot ' + live} /> {live === 'live' ? (online > 1 ? `ao vivo · ${online} online` : 'ao vivo') : live === 'offline' ? 'offline' : 'conectando'}</> : 'Só você · salvo neste aparelho'}</div>
+      <header className="chat-head tg">
+        <button className="head-circle lg" aria-label="Ir para as últimas mensagens"
+          onClick={() => document.querySelector('.chat-pane .chat-list')?.scrollTo({ top: 1e9, behavior: 'smooth' })}>
+          <img src={logo} alt="" />
+        </button>
+        <div className="head-center">
+          <button className={'head-capsule lg' + (menu ? ' open' : '')} aria-haspopup="menu" aria-expanded={menu} onClick={() => { haptic.select(); setMenu((v) => !v); }}>
+            <span className="head-title">{mode === 'pub' ? 'Chat público' : 'Só eu'}<ChevronDown size={14} className="head-chev" /></span>
+            <span className="chat-sub">{mode === 'pub'
+              ? <><i className={'live-dot ' + live} />{live === 'live' ? (online > 1 ? `${online} online` : 'ao vivo') : live === 'offline' ? 'offline' : 'conectando…'}</>
+              : 'salvo neste aparelho'}</span>
+          </button>
+          <AnimatePresence>
+            {menu && (
+              <motion.div role="menu" className="head-menu lg" initial={{ opacity: 0, y: -8, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.96 }} transition={spring}>
+                {([['pub', <Users size={17} />, 'Chat público', 'todo mundo do app'], ['me', <Lock size={16} />, 'Só eu', 'privado, no aparelho']] as const).map(([id, icon, t, sub]) => (
+                  <button key={id} role="menuitemradio" aria-checked={mode === id} className={'head-opt' + (mode === id ? ' on' : '')} onClick={() => { haptic.select(); choose(id); setMenu(false); }}>
+                    <span className="head-opt-ico">{icon}</span><span className="grow"><b>{t}</b><small>{sub}</small></span>{mode === id && <Check size={16} />}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-        <div style={{ width: 150 }}>
-          <Segmented label="Conversa" value={mode} onChange={choose} options={[{ id: 'pub', label: <><Users size={14} /> Público</> }, { id: 'me', label: 'Só eu' }]} />
-        </div>
-        {mode === 'me' && <button className="circle-btn" aria-label="Armazenamento do chat" onClick={() => setInfo(true)}><HardDrive size={18} /></button>}
+        {mode === 'pub'
+          ? <button className="head-circle lg" aria-label="Meu perfil" onClick={() => window.dispatchEvent(new CustomEvent('app:go', { detail: 'perfil' }))}><Avatar p={me} size={44} /></button>
+          : <button className="head-circle lg" aria-label="Armazenamento do chat" onClick={() => setInfo(true)}><HardDrive size={19} /></button>}
       </header>
+      {menu && <div className="head-scrim" onClick={() => setMenu(false)} />}
 
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.div key={mode} className="chat-pane" initial={{ opacity: 0, x: mode === 'me' ? 24 : -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: mode === 'me' ? -24 : 24 }} transition={{ duration: 0.22, ease: [0.25, 0.8, 0.25, 1] }}>

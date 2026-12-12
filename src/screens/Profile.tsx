@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { AtSign, Camera, Check, Image as ImageIcon, PenLine, Play, Plus, RotateCw, Trash2, Type, X } from 'lucide-react';
+import { AtSign, Camera, Copy, Check, Image as ImageIcon, PenLine, Play, Plus, RotateCw, Trash2, Type, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../assets/logo.webp';
@@ -166,6 +166,14 @@ function PostViewer({ post, author, own, onClose, onDeleted }: { post: Post | nu
 }
 
 /* ───────── a profile (own or someone else's) ───────── */
+function Tile({ icon, label, onClick, accent }: { icon: React.ReactNode; label: string; onClick?: () => void; accent?: boolean }) {
+  return (
+    <motion.button whileTap={{ scale: 0.95 }} className={'pf-tile-btn' + (accent ? ' accent' : '')} onClick={onClick}>
+      {icon}<span>{label}</span>
+    </motion.button>
+  );
+}
+
 // last known posts/message count per person: re-opening a profile paints instantly, then refreshes
 const postsCache = new Map<string, Post[]>();
 const msgCount = new Map<string, number>();
@@ -180,6 +188,9 @@ function ProfileBody({ userId, own, onEdit, onPost, onMention, reloadKey }: {
   const [msgs, setMsgs] = useState<number | null>(() => msgCount.get(userId) ?? null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<Post | null>(null);
+  const toast = useToast();
+  const online = useSocial((s) => s.onlineIds.includes(userId));
+  const copyHandle = () => { if (p) navigator.clipboard.writeText('@' + p.username).then(() => toast('@' + p.username + ' copiado')).catch(() => {}); };
   const load = useCallback(() => {
     setErr(null);
     getProfile(userId, true).then((x) => x && setP(x)).catch(() => {});
@@ -193,29 +204,34 @@ function ProfileBody({ userId, own, onEdit, onPost, onMention, reloadKey }: {
     <>
       <div className="pf-hero">
         <div className="pf-glow" aria-hidden />
-        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring}><Avatar p={p} size={108} ring /></motion.div>
+        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring}><Avatar p={p} size={104} ring /></motion.div>
         <div className="pf-name serif">{p?.nickname ?? '…'}</div>
-        <div className="pf-handle">@{p?.username ?? ''}</div>
-        {p?.bio ? <p className="pf-bio">{p.bio}</p> : null}
-        <div className="pf-stats">
-          <span><b className="mono">{posts?.length ?? '–'}</b> posts</span>
-          <i />
-          <span><b className="mono">{msgs ?? '–'}</b> no chat</span>
-          <i />
-          <span>desde {since(p?.created_at)}</span>
-        </div>
-        {!own && onMention && p && userId !== myId && (
-          <div className="pf-actions">
-            <motion.button whileTap={{ scale: 0.96 }} className="cta" style={{ flex: 'none' }} onClick={() => onMention(p.username)}><AtSign size={17} /> Marcar no chat</motion.button>
-          </div>
-        )}
-        {own && (
-          <div className="pf-actions">
-            <motion.button whileTap={{ scale: 0.96 }} className="pill big" onClick={onEdit}><PenLine size={17} /> Editar perfil</motion.button>
-            <motion.button whileTap={{ scale: 0.96 }} className="cta" style={{ flex: 'none' }} onClick={onPost}><Plus size={18} /> Postar</motion.button>
-          </div>
+        <div className="pf-handle">@{p?.username ?? ''}{online ? <span className="pf-online"> · online</span> : null}</div>
+      </div>
+      <div className="pf-tiles">
+        {own ? (
+          <>
+            <Tile icon={<PenLine size={20} />} label="Editar" onClick={onEdit} />
+            <Tile icon={<Plus size={21} />} label="Postar" onClick={onPost} accent />
+            <Tile icon={<Copy size={19} />} label="Copiar @" onClick={copyHandle} />
+          </>
+        ) : (
+          <>
+            {onMention && p && userId !== myId && <Tile icon={<AtSign size={20} />} label="Marcar" onClick={() => onMention(p.username)} accent />}
+            <Tile icon={<Copy size={19} />} label="Copiar @" onClick={copyHandle} />
+          </>
         )}
       </div>
+      <div className="pf-info">
+        {p?.bio ? <div className="pf-row"><div className="pf-val">{p.bio}</div><div className="pf-lab">bio</div></div> : null}
+        <div className="pf-row"><div className="pf-val">@{p?.username ?? ''}</div><div className="pf-lab">username</div></div>
+        <div className="pf-row pf-nums">
+          <span><b className="mono">{posts?.length ?? '–'}</b>posts</span>
+          <span><b className="mono">{msgs ?? '–'}</b>no chat</span>
+          <span><b>{since(p?.created_at)}</b>desde</span>
+        </div>
+      </div>
+      <div className="pf-section">Posts</div>
       {err ? (
         <div className="empty"><p>Não carreguei os posts: {err}</p><button className="pill" onClick={load}><RotateCw size={15} /> Tentar de novo</button></div>
       ) : posts && posts.length === 0 ? (

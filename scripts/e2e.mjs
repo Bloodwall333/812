@@ -79,7 +79,7 @@ try {
   await p.waitForTimeout(1300);
   await p.getByRole('tab', { name: 'Chat', exact: true }).click();
   await p.waitForTimeout(500);
-  await p.getByRole('tab', { name: 'Só eu', exact: true }).click();
+  await p.locator('.head-capsule').click(); await p.getByRole('menuitemradio', { name: /Só eu/ }).click(); await p.waitForTimeout(400);
   await p.waitForTimeout(400);
   await p.getByLabel('Mensagem').fill('primeira mensagem https://example.com');
   await p.getByRole('button', { name: 'Enviar', exact: true }).click();

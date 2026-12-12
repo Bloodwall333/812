@@ -1,11 +1,11 @@
 import { motion } from 'motion/react';
 import {
-  AlertTriangle, ArrowUpRight, Droplets, Eye, Flame, ScanFace, Sprout, Waves, BellRing, Bookmark, BookmarkCheck, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, SlidersHorizontal, Trash2, X,
+  AlertTriangle, ArrowUpRight, Droplets, Eye, Flame, ScanFace, Sprout, Waves, BellRing, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, SlidersHorizontal, Trash2, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen, useFab } from '../components/Screen';
 import { Glass } from '../glass/Glass';
-import { GlassSwitch, Segmented, Sheet, useConfirm, useToast } from '../glass/ui';
+import { GlassSwitch, Segmented, Sheet, useBackHandler, useConfirm, useToast } from '../glass/ui';
 import { daysBetween, relTime, shortDate, todayKey } from '../lib/date';
 import { haptic, openUrl, shareText } from '../lib/native';
 import {
@@ -85,6 +85,9 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
     update((s) => { s.history = [query, ...s.history.filter((h) => h.toLowerCase() !== query.toLowerCase())].slice(0, 20); });
   };
   useEffect(() => () => cancel.current(), []);
+  // results are a layer over the landing: the back gesture, the arrow and clearing the field all return
+  const back = () => { cancel.current(); cancel.current = () => {}; setRan(''); setQ(''); setState({}); setFilter('all'); haptic.select(); };
+  useBackHandler(!!ran, back);
   useEffect(() => {
     if (pendingQuery) { go(pendingQuery); clearPending(); }
   }, [pendingQuery]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -115,7 +118,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
             enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label="Pesquisar"
             style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 0, fontSize: 17, height: '100%' }} />
           {q && (
-            <button type="button" aria-label="Limpar" onClick={() => { setQ(''); inputRef.current?.focus(); }}
+            <button type="button" aria-label="Limpar" onClick={() => { if (ran) back(); else { setQ(''); inputRef.current?.focus(); } }}
               style={{ position: 'relative', zIndex: 2, width: 34, height: 34, display: 'grid', placeItems: 'center', color: 'var(--label2)' }}>
               <X size={18} />
             </button>
@@ -175,7 +178,11 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
 
       {ran && (
         <>
-          <div className="chips" style={{ marginTop: 14 }}>
+          <motion.div className="res-head" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
+            <button className="res-back" aria-label="Voltar" onClick={back}><ChevronLeft size={20} /></button>
+            <div className="grow"><small>Resultados para</small><b>{ran}</b></div>
+          </motion.div>
+          <div className="chips" style={{ marginTop: 10 }}>
             <button className={'pill ' + (filter === 'all' ? 'on' : '')} onClick={() => setFilter('all')}>
               Tudo {loading && <Loader2 size={14} className="spin" />}
             </button>
@@ -245,7 +252,6 @@ const AREAS: { id: string; title: string; line: string; hue: string; icon: React
 function Atlas({ onGo }: { onGo: (q: string) => void }) {
   return (
     <>
-      <div className="section-title" style={{ fontSize: 17 }}>Atlas<small style={{ color: 'var(--label3)', cursor: 'default' }}>toque numa área</small></div>
       <div className="atlas">
         {AREAS.map((a, i) => (
           <motion.div key={a.id} role="button" tabIndex={0} className={'atlas-card' + (i === 0 || i === AREAS.length - 1 ? ' wide' : '')} style={{ ['--hue' as string]: a.hue }}

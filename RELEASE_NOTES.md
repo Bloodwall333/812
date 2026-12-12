@@ -1,7 +1,4 @@
-- **Notificações no estilo iOS**: nome de quem marcou como título, a mensagem embaixo, símbolo do Misanthropy no lugar do quadrado preto e cor neutra
-- **Diagnóstico de erros**: se algo quebrar, travar ou ficar lento, aparece um aviso em vidro com a explicação, o log completo em JSON e o botão Exportar JSON. Os erros também chegam para correção automaticamente. Fica em Ajustes → Diagnóstico de erros
-- **Chat mais rápido e mais fluido**: conecta em paralelo, só as mensagens novas animam (o histórico abre instantâneo) e o topo mostra quantas pessoas estão online
-- **Perfis**: abrem na hora com o que já foi visto, mostram quantas mensagens a pessoa mandou no chat e têm o botão Marcar no chat
-- Vídeos postados não aparecem mais como um quadrado preto (a miniatura agora pula quadros escuros; os antigos se corrigem sozinhos)
-- **Looksmax renovado**: Atlas com Cabelo, Pele, Rosto, Olhos, Barba e Corpo, cada área com seus termos, e a faixa Em alta
-- Conta oficial **@misanthropy** no chat público, para avisos e testes
+- **Chat redesenhado no formato do Telegram**: nome de quem fala dentro do balão, horário encaixado na última linha (não quebra mais), cantos agrupados por sequência e menção destacada com uma faixa discreta em vez do contorno brilhante
+- **Topo do chat em vidro líquido**: cápsula central com o nome da conversa e quantos estão online; toque nela para trocar entre Chat público e Só eu. À esquerda o símbolo (volta para as últimas mensagens), à direita sua foto
+- **Perfil no estilo Telegram**: botões em blocos (Marcar, Copiar @, Editar, Postar), cartão com bio, username e números, e status online
+- **Looksmax**: ao abrir uma área ou pesquisa agora existe o botão de voltar (e o gesto de voltar do Android também funciona); as áreas ganharam um visual mais sóbrio

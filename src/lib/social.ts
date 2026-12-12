@@ -49,10 +49,11 @@ interface S {
   msgs: PubMsg[]; live: 'off' | 'connecting' | 'live' | 'offline'; more: boolean; loaded: boolean;
   /** people with the public chat open right now (realtime presence) */
   online: number;
+  onlineIds: string[];
 }
 const CACHE = 'misanthropy.pub.v1';
 let st: S = (() => {
-  const base: S = { uid: null, me: null, meLoaded: false, profiles: {}, msgs: [], live: 'off', more: true, loaded: false, online: 0 };
+  const base: S = { uid: null, me: null, meLoaded: false, profiles: {}, msgs: [], live: 'off', more: true, loaded: false, online: 0, onlineIds: [] };
   try {
     const c = JSON.parse(localStorage.getItem(CACHE) || 'null');
     if (c && Array.isArray(c.msgs)) return { ...base, msgs: c.msgs, profiles: c.profiles ?? {}, me: c.me ?? null, uid: c.me?.id ?? null };
@@ -207,7 +208,7 @@ async function doConnect() {
       const id = (p.old as { id?: string }).id;
       if (id) { set({ msgs: st.msgs.filter((m) => m.id !== id) }); saveCache(); }
     })
-    .on('presence', { event: 'sync' }, () => set({ online: Object.keys(ch.presenceState()).length }))
+    .on('presence', { event: 'sync' }, () => { const ids = Object.keys(ch.presenceState()); set({ online: ids.length, onlineIds: ids }); })
     .subscribe((s) => {
       set({ live: s === 'SUBSCRIBED' ? 'live' : s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED' ? 'offline' : 'connecting' });
       if (s === 'SUBSCRIBED') ch.track({ at: Date.now() }).catch(() => {});
