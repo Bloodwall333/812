@@ -1,7 +1,6 @@
-- Novo nome e nova cara: o app agora é **Misanthropy**, com o novo símbolo no ícone, na abertura e no app inteiro
-- Chat novo: um canto só seu para texto, fotos, vídeos e mensagens de voz. Câmera, gravação de vídeo, galeria e áudio com forma de onda. Tudo guardado na memória privada do aparelho (não no cache, que o Android apaga sozinho), sem conta e sem nuvem
-- Visualizador em tela cheia para fotos e vídeos, com compartilhar e apagar; segure uma mensagem para copiar, compartilhar ou apagar
-- Tela Hoje refeita: dias da semana em blocos, cartões deslizantes com números em matriz de pontos (água, semana, jornada), barra de água com o botão azul e um mosaico com sequência, treino de hoje e média de água dos últimos 7 dias
-- Vidro novo (glassmorphism) no lugar do Liquid Glass: muito mais leve, rolagem e troca de abas mais fluidas, menos bateria
-- Em Ajustes, "Desfoque do vidro" deixa a barra e os painéis opacos se quiser economizar ainda mais
-- Câmera pelo app corrigida (antes podia fechar ao tirar foto)
+- Nova aba **Perfil**: foto, apelido, @username e bio. Poste fotos, vídeos ou textos, que aparecem numa grade no seu perfil
+- **Chat público**: todo mundo que tem o Misanthropy conversa no mesmo chat, com apelido e foto. Toque no nome de alguém para ver o perfil e os posts da pessoa. Seu chat privado continua lá, em "Só eu"
+- **@Menções**: marque alguém com @ e a pessoa recebe uma notificação (com o app aberto ou em segundo plano)
+- Áudio com mais qualidade: gravação em 48 kHz, 128 kbps, sem o filtro que deixava a voz abafada
+- Barra de abas estilo iOS: ao rolar a tela ela vira um círculo de vidro com o ícone da aba atual; toque nele para abrir a barra de novo
+- Troca de abas mais suave e notificações de lembrete que não apagam mais as de menção

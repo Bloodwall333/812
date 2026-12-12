@@ -1,20 +1,35 @@
-import { animate, motion, useMotionValue, useTransform, useVelocity } from 'motion/react';
-import { House, MessageCircle, NotebookPen, Plus, ScanFace, Swords } from 'lucide-react';
+import { animate, AnimatePresence, motion, useMotionValue, useTransform, useVelocity } from 'motion/react';
+import { House, MessageCircle, NotebookPen, Plus, ScanFace, Swords, UserRound } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Glass } from '../glass/Glass';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
+import { setDock, useDockCollapsed } from '../lib/dock';
 
-export type TabId = 'home' | 'treino' | 'chat' | 'pesquisa' | 'notas';
+export type TabId = 'home' | 'treino' | 'chat' | 'pesquisa' | 'notas' | 'perfil';
 export const TABS: { id: TabId; label: string; Icon: typeof House }[] = [
   { id: 'home', label: 'Hoje', Icon: House },
   { id: 'treino', label: 'Treino', Icon: Swords },
   { id: 'chat', label: 'Chat', Icon: MessageCircle },
   { id: 'pesquisa', label: 'Looksmax', Icon: ScanFace },
   { id: 'notas', label: 'Notas', Icon: NotebookPen },
+  { id: 'perfil', label: 'Perfil', Icon: UserRound },
 ];
 
-const TAB_COLORS: Record<TabId, string> = { home: '#64D2FF', treino: '#30D158', chat: '#5AA2FF', pesquisa: '#BF5AF2', notas: '#FFFFFF' };
+/** profile photo for the Perfil tab, without pulling the network client into the startup bundle */
+function useFace() {
+  const url = (me?: { avatar_path?: string | null } | null) =>
+    me?.avatar_path ? `https://cugkqkzoohwwyrfooysh.supabase.co/storage/v1/object/public/misanthropy/${me.avatar_path}` : null;
+  const [face, setFace] = useState(() => { try { return url(JSON.parse(localStorage.getItem('misanthropy.pub.v1') || 'null')?.me); } catch { return null; } });
+  useEffect(() => {
+    const on = (e: Event) => setFace(url((e as CustomEvent).detail));
+    window.addEventListener('social:me', on);
+    return () => window.removeEventListener('social:me', on);
+  }, []);
+  return face;
+}
+
+const TAB_COLORS: Record<TabId, string> = { home: '#64D2FF', treino: '#30D158', chat: '#5AA2FF', pesquisa: '#BF5AF2', notas: '#FFFFFF', perfil: '#FF7AE0' };
 
 export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: TabId) => void; onFab: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -35,6 +50,20 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   const pad = 4;
   const grow = 4; // lens is a touch wider than its slot so long labels (Looksmax) breathe
   const slot = w ? (w - pad * 2) / TABS.length : 0;
+  const collapsed = useDockCollapsed();
+  const outer = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(0);
+  const face = useFace();
+  useLayoutEffect(() => {
+    const el = outer.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setFull(Math.max(200, el.clientWidth - 24 - 66)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => { setDock(false); }, [tab]);
+  const Active = TABS[index]?.Icon ?? House;
+  const narrow = slot > 0 && slot < 52;
 
   useLayoutEffect(() => {
     const el = bar.current;
@@ -57,8 +86,12 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   };
 
   return (
-    <div className="tabbar" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '0 12px calc(var(--sab) + 12px)', display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none' }}>
-      <Glass float borderRadius="999px" height="58px" style={{ flex: 1, pointerEvents: 'auto' }}>
+    <div ref={outer} className="tabbar" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '0 12px calc(var(--sab) + 12px)', display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none' }}>
+      <motion.div initial={false} animate={{ width: collapsed ? 58 : full || '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.9 }}
+        style={{ height: 58, pointerEvents: 'auto', flexShrink: 0 }}>
+      <Glass float borderRadius="999px" width="100%" height="58px">
+        <motion.div initial={false} animate={{ opacity: collapsed ? 0 : 1, scale: collapsed ? 0.92 : 1, filter: collapsed ? 'blur(4px)' : 'blur(0px)' }}
+          transition={{ duration: 0.22 }} style={{ width: full || '100%', height: '100%', pointerEvents: collapsed ? 'none' : 'auto', transformOrigin: `${((index + 0.5) / TABS.length) * 100}% 50%` }}>
         <div
           ref={bar}
           role="tablist"
@@ -110,15 +143,27 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
                 onClick={(e) => { if (e.detail === 0) choose(id); }}
                 style={{ position: 'relative', display: 'grid', placeItems: 'center', alignContent: 'center', gap: 2,
                   color: on ? TAB_COLORS[id] : 'rgba(255,255,255,.75)', transition: 'color .25s' }}>
-                <motion.span animate={{ scale: on ? 1.06 : 1, y: on ? -1 : 0 }} transition={spring} style={{ display: 'grid', placeItems: 'center' }}>
-                  <Icon size={20} strokeWidth={on ? 2.2 : 1.8} />
+                <motion.span animate={{ scale: on ? 1.08 : 1, y: on ? -1 : 0 }} transition={spring} style={{ display: 'grid', placeItems: 'center' }}>
+                  {id === 'perfil' && face ? <img src={face} alt="" className={'tab-face' + (on ? ' on' : '')} /> : <Icon size={narrow ? 22 : 20} strokeWidth={on ? 2.2 : 1.8} />}
                 </motion.span>
-                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', lineHeight: 1 }}>{label}</span>
+                {!narrow && <span style={{ fontSize: 9.5, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', lineHeight: 1 }}>{label}</span>}
               </button>
             );
           })}
         </div>
+        </motion.div>
+        <AnimatePresence>
+          {collapsed && (
+            <motion.button key="mini" className="dock-mini" aria-label="Abrir navegação" onClick={() => { haptic.light(); setDock(false); }}
+              initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={spring}
+              style={{ color: TAB_COLORS[sel] }}>
+              {sel === 'perfil' && face ? <img src={face} alt="" className="tab-face" /> : <Active size={23} strokeWidth={2.2} />}
+            </motion.button>
+          )}
+        </AnimatePresence>
       </Glass>
+      </motion.div>
+      <span style={{ flex: 1 }} />
 
       <motion.button whileTap={{ scale: 1.14 }} transition={spring} aria-label="Ação rápida"
         onClick={() => { haptic.medium(); onFab(); }}

@@ -8,10 +8,12 @@ const loadNotes = () => import('./screens/Notes');
 const loadResearch = () => import('./screens/Research');
 const loadSettings = () => import('./screens/Settings');
 const loadChat = () => import('./screens/Chat');
+const loadProfile = () => import('./screens/Profile');
 const Notes = lazy(() => loadNotes().then((m) => ({ default: memo(m.Notes) })));
 const Research = lazy(() => loadResearch().then((m) => ({ default: memo(m.Research) })));
 const Settings = lazy(() => loadSettings().then((m) => ({ default: m.Settings })));
 const Chat = lazy(() => loadChat().then((m) => ({ default: memo(m.Chat) })));
+const Profile = lazy(() => loadProfile().then((m) => ({ default: memo(m.Profile) })));
 
 /** One screen crashing never takes the others down; the user can retry in place. */
 class TabBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -44,6 +46,7 @@ import { holdMoving, installPerfGovernor } from './lib/perf';
 import { dailyBackup, installDurableStore } from './lib/persist';
 import { installReminders } from './lib/reminders';
 import { installKeyboard } from './lib/keyboard';
+import { installDock } from './lib/dock';
 import { addWater } from './screens/Home';
 import { getState } from './lib/store';
 
@@ -52,8 +55,9 @@ const Home = memo(HomeScreen);
 const Training = memo(TrainingScreen);
 installPerfGovernor();
 installKeyboard();
+installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'chat', 'pesquisa', 'notas'];
+const ORDER: TabId[] = ['home', 'treino', 'chat', 'pesquisa', 'notas', 'perfil'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -78,6 +82,20 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
     installReminders((t, msg) => { go(t); if (msg) toast(msg); });
     installDurableStore().then(() => dailyBackup()).catch(() => {});
     return () => { sub.then((h) => h.remove()).catch(() => {}); };
+  }, [go, toast]);
+  return null;
+}
+
+/** public chat in the background: realtime + @mention notifications; also app-wide "go to tab" events */
+function SocialBridge({ go }: { go: (t: TabId) => void }) {
+  const toast = useToast();
+  useEffect(() => {
+    const start = () => { import('./lib/socialBoot').then((m) => m.bootSocial(toast, () => go('chat'))).catch(() => {}); };
+    const t = setTimeout(start, 1500);
+    const onGo = (e: Event) => go((e as CustomEvent).detail as TabId);
+    window.addEventListener('social:me', start);
+    window.addEventListener('app:go', onGo);
+    return () => { clearTimeout(t); window.removeEventListener('social:me', start); window.removeEventListener('app:go', onGo); };
   }, [go, toast]);
   return null;
 }
@@ -111,7 +129,7 @@ export default function App() {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    idle(() => { loadChat(); loadResearch(); loadNotes(); loadSettings(); });
+    idle(() => { loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); });
   }, []);
 
   const go = useCallback((t: TabId) => {
@@ -162,8 +180,8 @@ export default function App() {
                 aria-hidden={!on}
                 inert={!on}
                 initial={false}
-                animate={on ? { opacity: 1, x: 0 } : { opacity: 0, x: -18 * dir }}
-                transition={{ duration: 0.22, ease: [0.25, 0.8, 0.25, 1] }}
+                animate={on ? { opacity: 1, x: 0, scale: 1 } : { opacity: 0, x: -22 * dir, scale: 0.985 }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                 style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, willChange: 'transform, opacity', contain: 'strict' }}
               >
                 <TabBoundary>
@@ -171,6 +189,7 @@ export default function App() {
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
                     {id === 'chat' && <Chat active={on} />}
+                    {id === 'perfil' && <Profile active={on} />}
                     {id === 'pesquisa' && <Research active={on} />}
                     {id === 'notas' && <Notes active={on} />}
                   </Suspense>
@@ -187,6 +206,7 @@ export default function App() {
         <UpdateCard />
         <SaveErrorWatch />
         <SystemBridge go={go} />
+        <SocialBridge go={go} />
         {intro && <Intro onDone={endIntro} />}
     </OverlayProvider>
   );

@@ -2,30 +2,34 @@ import { Share } from '@capacitor/share';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle, ArrowUp, Camera, Check, Copy, HardDrive, Image as ImageIcon, Mic, Pause, Play, Plus, RotateCw,
-  Share2, Trash2, Video, X,
+  Share2, Trash2, Users, Video, X,
 } from 'lucide-react';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../assets/logo.webp';
 import { useFab } from '../components/Screen';
 import { Glass } from '../glass/Glass';
-import { Sheet, spring, useBackHandler, useConfirm, useToast } from '../glass/ui';
+import { Segmented, Sheet, spring, useBackHandler, useConfirm, useToast } from '../glass/ui';
 import {
   chatUsage, clearChat, LIMITS, loadChat, mediaShareUri, mediaUrl, previews, removeMsg, retry, sendMedia, sendText, useChat,
   type ChatMsg,
 } from '../lib/chat';
-import { time, todayKey } from '../lib/date';
+import { fmtDur, time, todayKey } from '../lib/date';
+import { Avatar } from '../components/Avatar';
 import { useKeyboard } from '../lib/keyboard';
 import { haptic, isNative, openUrl } from '../lib/native';
 import { canRecord, startRecording, type Recorder } from '../lib/recorder';
+import {
+  connectChat, deletePublic, loadMe, loadOlder, markMentionsSeen, publicUrl, retryPublic, searchUsers, sendPublicMedia,
+  sendPublicText, userColor, useSocial, type Profile, type PubMsg,
+} from '../lib/social';
+import { ProfileSheet } from './Profile';
 
 const PAGE = 60;
 const GROUP_MS = 4 * 60_000;
 
-export const fmtDur = (ms = 0) => {
-  const s = Math.max(0, Math.round(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
+export { dayLabel, useLongPress };
+
 const fmtBytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 
 function dayLabel(k: string) {
@@ -39,28 +43,44 @@ function dayLabel(k: string) {
 }
 
 /* ───────── media url hook: stored file, or the in-memory preview while it is still saving ───────── */
+/** how a media name becomes a URL: device file (private chat) or public storage (public chat) */
+export const MediaCtx = createContext<(name: string) => Promise<string>>(mediaUrl);
+
 function useMediaUrl(m: ChatMsg, which: 'thumb' | 'file') {
+  const resolve = useContext(MediaCtx);
   const name = which === 'thumb' ? m.thumb ?? m.file : m.file;
-  const [url, setUrl] = useState<string | null>(() => previews.get(m.id) ?? null);
+  const pv = m.preview ?? previews.get(m.id) ?? null;
+  const [url, setUrl] = useState<string | null>(pv);
   const [broken, setBroken] = useState(false);
   useEffect(() => {
-    if (!name) { setUrl(previews.get(m.id) ?? null); return; }
+    if (!name) { setUrl(pv); return; }
     let live = true;
-    mediaUrl(name).then((u) => { if (live) { setUrl(u); setBroken(false); } }).catch(() => { if (live && !previews.get(m.id)) setBroken(true); });
+    resolve(name).then((u) => { if (live) { setUrl(u); setBroken(false); } }).catch(() => { if (live && !pv) setBroken(true); });
     return () => { live = false; };
-  }, [name, m.id]);
+  }, [name, m.id, pv, resolve]);
   return { url, broken };
 }
 
-function linkify(text: string): ReactNode[] {
+/** tapping an @mention (public chat) */
+export const MentionCtx = createContext<((username: string) => void) | null>(null);
+
+function linkify(text: string, onMention: ((u: string) => void) | null): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g;
+  const re = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])|(^|[^\w.])(@[a-z0-9_.]{3,20})/gi;
   let last = 0, m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
-    const href = m[1];
-    out.push(<a key={m.index} href={href} onClick={(e) => { e.preventDefault(); e.stopPropagation(); openUrl(href); }} className="chat-link">{href}</a>);
-    last = m.index + href.length;
+    if (m[1]) {
+      if (m.index > last) out.push(text.slice(last, m.index));
+      const href = m[1];
+      out.push(<a key={m.index} href={href} onClick={(e) => { e.preventDefault(); e.stopPropagation(); openUrl(href); }} className="chat-link">{href}</a>);
+      last = m.index + href.length;
+    } else if (onMention) {
+      const at = m.index + m[2].length;
+      if (at > last) out.push(text.slice(last, at));
+      const tag = m[3];
+      out.push(<span key={at} className="mention" onClick={(e) => { e.stopPropagation(); onMention(tag.slice(1).toLowerCase()); }}>{tag}</span>);
+      last = at + tag.length;
+    }
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
@@ -172,10 +192,12 @@ function MediaBox({ m }: { m: ChatMsg }) {
   );
 }
 
-const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpen }: {
+export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpen, mine = true, name, avatar, hot, onRetry = retry }: {
   m: ChatMsg; tail: boolean; progress?: number; onActions: (m: ChatMsg) => void; onOpen: (m: ChatMsg) => void;
+  mine?: boolean; name?: ReactNode; avatar?: ReactNode; hot?: boolean; onRetry?: (id: string) => void;
 }) {
   const lp = useLongPress(() => onActions(m));
+  const onMention = useContext(MentionCtx);
   const isMedia = m.kind === 'image' || m.kind === 'video';
   const meta = (
     <span className="meta">
@@ -185,18 +207,21 @@ const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpen }: {
   );
   return (
     <motion.div
-      className={'msg' + (tail ? ' tail' : '')}
+      className={'msg' + (tail ? ' tail' : '') + (mine ? '' : ' theirs')}
       initial={{ opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring}
-      style={{ transformOrigin: 'bottom right' }}
+      style={{ transformOrigin: mine ? 'bottom right' : 'bottom left' }}
     >
+      {name}
+      <div className="msg-line">
+      {!mine && <span className="msg-av">{tail ? avatar : null}</span>}
       <div
-        className={'bubble ' + m.kind + (isMedia ? ' media' : '') + (m.status === 'error' ? ' failed' : '')}
+        className={'bubble ' + m.kind + (isMedia ? ' media' : '') + (m.status === 'error' ? ' failed' : '') + (hot ? ' hot' : '')}
         {...lp}
         onClick={() => { if (lp.consumed()) return; if (isMedia && !m.status) onOpen(m); }}
       >
         {isMedia && <MediaBox m={m} />}
         {m.kind === 'audio' && <AudioBubble m={m} />}
-        {m.text && <div className="bubble-text">{linkify(m.text)}{!isMedia && m.kind === 'text' && <span className="meta-spacer" />}</div>}
+        {m.text && <div className="bubble-text">{linkify(m.text, onMention)}{!isMedia && m.kind === 'text' && <span className="meta-spacer" />}</div>}
         {isMedia && !m.text ? <span className="meta on-media">{time(m.t)}{m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <AlertCircle size={12} /> : <Check size={12} strokeWidth={2.6} />}</span> : meta}
         {m.status === 'saving' && progress !== undefined && isMedia && (
           <div className="save-veil">
@@ -208,8 +233,9 @@ const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpen }: {
           </div>
         )}
       </div>
+      </div>
       {m.status === 'error' && (
-        <button className="msg-retry" onClick={() => retry(m.id)}>
+        <button className="msg-retry" onClick={() => onRetry(m.id)}>
           <RotateCw size={13} /> Não salvo{m.error ? ` · ${m.error}` : ''} · tentar de novo
         </button>
       )}
@@ -218,7 +244,7 @@ const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpen }: {
 });
 
 /* ───────── fullscreen viewer ───────── */
-function Viewer({ m, onClose, onShare, onDelete }: { m: ChatMsg | null; onClose: () => void; onShare: (m: ChatMsg) => void; onDelete: (m: ChatMsg) => void }) {
+export function Viewer({ m, onClose, onShare, onDelete }: { m: ChatMsg | null; onClose: () => void; onShare: (m: ChatMsg) => void; onDelete: (m: ChatMsg) => void }) {
   useBackHandler(!!m, onClose);
   return createPortal(
     <AnimatePresence>
@@ -279,112 +305,69 @@ function RecordBar({ rec, onCancel, onSend }: { rec: Recorder; onCancel: () => v
   );
 }
 
-/* ───────── screen ───────── */
-export function Chat({ active }: { active: boolean }) {
-  const ready = useChat((s) => s.ready);
-  const msgs = useChat((s) => s.msgs);
-  const progress = useChat((s) => s.progress);
-  const saveError = useChat((s) => s.error);
+/* ───────── composer (shared by both threads) ───────── */
+export interface ComposerApi { camera(): void; focus(): void; record(): void }
+
+function Composer({ active, bottom, onHeight, onText, onFiles, onAudio, suggest, api, limitNote }: {
+  active: boolean; bottom: string; onHeight: (h: number) => void; onText: (t: string) => void;
+  onFiles: (files: File[]) => void; onAudio: (r: { blob: Blob; dur: number; wave: string }) => Promise<void>;
+  suggest?: (q: string) => Promise<Profile[]>; api?: React.MutableRefObject<ComposerApi | null>; limitNote: string;
+}) {
   const toast = useToast();
-  const confirm = useConfirm();
-  const kb = useKeyboard();
   const [text, setText] = useState('');
-  const [limit, setLimit] = useState(PAGE);
   const [attach, setAttach] = useState(false);
-  const [info, setInfo] = useState(false);
-  const [actions, setActions] = useState<ChatMsg | null>(null);
-  const [viewing, setViewing] = useState<ChatMsg | null>(null);
   const [rec, setRec] = useState<Recorder | null>(null);
-  const [compH, setCompH] = useState(56);
-  const list = useRef<HTMLDivElement>(null);
+  const [sugg, setSugg] = useState<Profile[]>([]);
   const field = useRef<HTMLTextAreaElement>(null);
-  const comp = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const inPhoto = useRef<HTMLInputElement>(null);
   const inVideo = useRef<HTMLInputElement>(null);
   const inGallery = useRef<HTMLInputElement>(null);
-  const nearBottom = useRef(true);
-  const prepend = useRef<number | null>(null);
-  const lastLen = useRef(0);
-
-  useEffect(() => { loadChat(); }, []);
-  useEffect(() => { if (saveError) toast(saveError); }, [saveError, toast]);
-
-  const shown = useMemo(() => msgs.slice(-limit), [msgs, limit]);
-
-  // keep the view pinned to the newest message; keep position when older ones load above
-  useLayoutEffect(() => {
-    const el = list.current;
-    if (!el) return;
-    if (prepend.current !== null) {
-      el.scrollTop = el.scrollHeight - prepend.current;
-      prepend.current = null;
-    } else if (msgs.length !== lastLen.current) {
-      const grew = msgs.length > lastLen.current;
-      const first = lastLen.current === 0;
-      if (first || (grew && nearBottom.current) || (grew && msgs[msgs.length - 1]?.t > Date.now() - 2000)) {
-        el.scrollTo({ top: el.scrollHeight, behavior: first ? 'auto' : 'smooth' });
-      }
-    }
-    lastLen.current = msgs.length;
-  }, [msgs, shown]);
-
-  // keyboard/composer resize: stay at the bottom if we were there
-  useLayoutEffect(() => {
-    const el = list.current;
-    if (el && nearBottom.current) el.scrollTop = el.scrollHeight;
-  }, [kb.open, compH]);
 
   useLayoutEffect(() => {
-    const c = comp.current;
+    const c = box.current;
     if (!c) return;
-    const ro = new ResizeObserver(() => setCompH(c.offsetHeight));
+    const ro = new ResizeObserver(() => onHeight(c.offsetHeight));
     ro.observe(c);
     return () => ro.disconnect();
-  }, []);
-
-  const onScroll = () => {
-    const el = list.current!;
-    nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-    if (el.scrollTop < 240 && limit < msgs.length && prepend.current === null) {
-      prepend.current = el.scrollHeight - el.scrollTop;
-      setLimit((l) => l + PAGE);
-    }
-  };
-
-  const autosize = () => {
+  }, [onHeight]);
+  useLayoutEffect(() => {
     const f = field.current;
     if (!f) return;
     f.style.height = 'auto';
     f.style.height = Math.min(132, f.scrollHeight) + 'px';
+  }, [text, rec]);
+
+  // @mention suggestions for the word under the caret
+  useEffect(() => {
+    if (!suggest) return;
+    const m = /(^|\s)@([a-z0-9_.]{1,20})$/i.exec(text.slice(0, field.current?.selectionStart ?? text.length));
+    if (!m) { setSugg([]); return; }
+    let live = true;
+    const t = setTimeout(() => suggest(m[2]).then((r) => { if (live) setSugg(r); }).catch(() => {}), 160);
+    return () => { live = false; clearTimeout(t); };
+  }, [text, suggest]);
+  const pick = (p: Profile) => {
+    const caret = field.current?.selectionStart ?? text.length;
+    const head = text.slice(0, caret).replace(/@([a-z0-9_.]{0,20})$/i, `@${p.username} `);
+    setText(head + text.slice(caret));
+    setSugg([]);
+    haptic.select();
+    requestAnimationFrame(() => { field.current?.focus(); field.current?.setSelectionRange(head.length, head.length); });
   };
-  useLayoutEffect(autosize, [text]);
 
   const send = () => {
     if (!text.trim()) return;
     haptic.light();
-    sendText(text);
+    onText(text);
     setText('');
-    nearBottom.current = true;
     field.current?.focus();
   };
-
-  const sendFiles = useCallback(async (files: FileList | File[] | null) => {
-    const arr = files ? Array.from(files) : [];
-    for (const f of arr) {
-      const kind = f.type.startsWith('video/') ? 'video' : f.type.startsWith('image/') ? 'image' : /\.(mp4|mov|mkv|webm|3gp)$/i.test(f.name) ? 'video' : 'image';
-      try { nearBottom.current = true; await sendMedia(kind, f); }
-      catch (e) { toast(`Não enviei ${f.name || 'o arquivo'}: ${(e as Error).message}`); }
-    }
-  }, [toast]);
-
   const startRec = async () => {
     if (rec) return;
     if (!canRecord()) { toast('Gravação de áudio indisponível neste aparelho'); return; }
-    try {
-      haptic.medium();
-      const r = await startRecording(15 * 60_000, () => toast('Limite de 15 minutos: toque em enviar'));
-      setRec(r);
-    } catch (e) { toast((e as Error).message); }
+    try { haptic.medium(); setRec(await startRecording(15 * 60_000, () => toast('Limite de 15 minutos: toque em enviar'))); }
+    catch (e) { toast((e as Error).message); }
   };
   const stopRec = useCallback(async (keep: boolean) => {
     const r = rec;
@@ -394,126 +377,56 @@ export function Chat({ active }: { active: boolean }) {
     const out = await r.stop();
     if (!out) { toast('Áudio curto demais'); return; }
     haptic.success();
-    nearBottom.current = true;
-    try { await sendMedia('audio', out.blob, { dur: out.dur, wave: out.wave }); } catch (e) { toast('Não salvei o áudio: ' + (e as Error).message); }
-  }, [rec, toast]);
+    try { await onAudio(out); } catch (e) { toast('Não enviei o áudio: ' + (e as Error).message); }
+  }, [rec, toast, onAudio]);
   useBackHandler(!!rec, () => stopRec(false));
-  // leaving the tab mid-recording keeps the audio instead of losing it
+  // leaving the tab or the app mid-recording keeps the audio instead of losing it
   useEffect(() => { if (!active && rec) stopRec(true); }, [active, rec, stopRec]);
   useEffect(() => {
-    const onPause = () => { if (rec) stopRec(true); };
-    document.addEventListener('visibilitychange', onPause);
-    return () => document.removeEventListener('visibilitychange', onPause);
+    const on = () => { if (document.hidden && rec) stopRec(true); };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
   }, [rec, stopRec]);
+  if (api) api.current = { camera: () => inPhoto.current?.click(), focus: () => field.current?.focus(), record: startRec };
 
-  useFab('chat', () => inPhoto.current?.click());
-
-  const share = async (m: ChatMsg) => {
-    try {
-      if (m.kind === 'text') {
-        if (isNative) await Share.share({ text: m.text });
-        else if (navigator.share) await navigator.share({ text: m.text });
-        else { await navigator.clipboard.writeText(m.text ?? ''); toast('Copiado'); }
-        return;
-      }
-      if (!m.file) return;
-      if (isNative) {
-        const uri = await mediaShareUri(m.file);
-        if (!uri) throw new Error('arquivo indisponível');
-        await Share.share({ files: [uri], text: m.text, dialogTitle: 'Compartilhar' });
-      } else {
-        const u = await mediaUrl(m.file);
-        const a = document.createElement('a');
-        a.href = u; a.download = m.file; a.click();
-      }
-    } catch (e) {
-      const msg = (e as Error)?.message ?? '';
-      if (!/cancel|abort/i.test(msg)) toast('Não consegui compartilhar' + (msg ? ': ' + msg : ''));
-    }
-  };
-  const copy = async (m: ChatMsg) => {
-    try { await navigator.clipboard.writeText(m.text ?? ''); }
-    catch {
-      const t = document.createElement('textarea');
-      t.value = m.text ?? ''; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
-    }
-    haptic.light();
-    toast('Texto copiado');
-  };
-  const del = async (m: ChatMsg) => {
-    const what = m.kind === 'text' ? 'mensagem' : m.kind === 'image' ? 'foto' : m.kind === 'video' ? 'vídeo' : 'áudio';
-    if (!(await confirm({ title: `Apagar ${what}?`, message: 'Some deste aparelho para sempre.', confirm: 'Apagar', destructive: true }))) return;
-    setViewing(null); setActions(null);
-    await removeMsg(m.id);
-    haptic.light();
-  };
-
-  const bottom = kb.open ? `${kb.inset + 8}px` : 'calc(var(--sab) + var(--tabbar) + 14px)';
-
-  // rows: day separators + bubbles, with grouping (tail on the last of a burst)
-  const rows: ReactNode[] = [];
-  let lastDay = '';
-  shown.forEach((m, i) => {
-    const day = todayKey(new Date(m.t));
-    if (day !== lastDay) {
-      rows.push(<div key={'d' + day} className="day-sep"><span>{dayLabel(day)}</span></div>);
-      lastDay = day;
-    }
-    const next = shown[i + 1];
-    const tail = !next || next.t - m.t > GROUP_MS || todayKey(new Date(next.t)) !== day;
-    rows.push(<Bubble key={m.id} m={m} tail={tail} progress={progress[m.id]} onActions={setActions} onOpen={setViewing} />);
-  });
+  const files = (e: React.ChangeEvent<HTMLInputElement>) => { const f = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = ''; if (f.length) onFiles(f); };
 
   return (
-    <div className="chat-screen">
-      <header className="chat-head">
-        <img src={logo} alt="" className="chat-avatar" />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="chat-title">Chat</div>
-          <div className="chat-sub">Só você · salvo neste aparelho</div>
-        </div>
-        <button className="circle-btn" aria-label="Armazenamento do chat" onClick={() => setInfo(true)}><HardDrive size={18} /></button>
-      </header>
-
-      <div ref={list} className="chat-list" onScroll={onScroll} style={{ paddingBottom: `calc(${bottom} + ${compH + 14}px)` }}>
-        {limit < msgs.length && <div className="caption" style={{ textAlign: 'center', padding: 10 }}>carregando anteriores…</div>}
-        {ready && msgs.length === 0 && (
-          <div className="chat-empty">
-            <img src={logo} alt="" />
-            <div className="serif" style={{ fontSize: 22, fontWeight: 600 }}>Seu canto.</div>
-            <p className="footnote">Fotos, vídeos, áudios e ideias. Tudo fica guardado só neste aparelho, sem conta e sem nuvem.</p>
-            <div className="chat-empty-actions">
-              <button className="pill" onClick={() => inPhoto.current?.click()}><Camera size={16} /> Foto</button>
-              <button className="pill" onClick={startRec}><Mic size={16} /> Áudio</button>
-              <button className="pill" onClick={() => field.current?.focus()}>Escrever</button>
-            </div>
-          </div>
-        )}
-        {rows}
-      </div>
-
-      <div ref={comp} className="composer" style={{ bottom }}>
+    <>
+      <div ref={box} className="composer" style={{ bottom }}>
+        <AnimatePresence>
+          {sugg.length > 0 && !rec && (
+            <motion.div className="mention-pop glass glass-float" initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6 }} transition={spring}>
+              {sugg.map((p) => (
+                <button key={p.id} className="mention-row" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(p)}>
+                  <Avatar p={p} size={30} />
+                  <span className="grow"><b>{p.nickname}</b> <span className="caption">@{p.username}</span></span>
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
         <AnimatePresence mode="popLayout" initial={false}>
           {rec ? (
             <RecordBar key="rec" rec={rec} onCancel={() => stopRec(false)} onSend={() => stopRec(true)} />
           ) : (
             <motion.div key="type" className="comp-row" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-              <motion.button whileTap={{ scale: 0.9 }} className="comp-btn glass glass-float" aria-label="Anexar" onClick={() => { haptic.light(); setAttach(true); }}>
+              <motion.button whileTap={{ scale: 0.88 }} className="comp-btn glass glass-float" aria-label="Anexar" onClick={() => { haptic.light(); setAttach(true); }}>
                 <Plus size={22} />
               </motion.button>
               <Glass float borderRadius="24px" className="comp-field">
-                <textarea ref={field} rows={1} value={text} maxLength={LIMITS.text} placeholder="Mensagem"
+                <textarea ref={field} rows={1} value={text} maxLength={LIMITS.text} placeholder={suggest ? 'Mensagem · @ para marcar' : 'Mensagem'}
                   onChange={(e) => setText(e.target.value)} aria-label="Mensagem" enterKeyHint="enter" />
               </Glass>
               <AnimatePresence mode="popLayout" initial={false}>
                 {text.trim() ? (
-                  <motion.button key="send" whileTap={{ scale: 0.9 }} className="comp-btn send" aria-label="Enviar"
-                    initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={spring}
+                  <motion.button key="send" whileTap={{ scale: 0.88 }} className="comp-btn send" aria-label="Enviar"
+                    initial={{ scale: 0.4, opacity: 0, rotate: -40 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} exit={{ scale: 0.4, opacity: 0 }} transition={spring}
                     onPointerDown={(e) => e.preventDefault() /* keep the keyboard up */} onClick={send}>
                     <ArrowUp size={22} strokeWidth={2.6} />
                   </motion.button>
                 ) : (
-                  <motion.button key="mic" whileTap={{ scale: 0.9 }} className="comp-btn glass glass-float" aria-label="Gravar áudio"
+                  <motion.button key="mic" whileTap={{ scale: 0.88 }} className="comp-btn glass glass-float" aria-label="Gravar áudio"
                     initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={spring}
                     onClick={startRec}>
                     <Mic size={21} />
@@ -525,9 +438,9 @@ export function Chat({ active }: { active: boolean }) {
         </AnimatePresence>
       </div>
 
-      <input ref={inPhoto} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
-      <input ref={inVideo} type="file" accept="video/*" capture="environment" hidden onChange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
-      <input ref={inGallery} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }} />
+      <input ref={inPhoto} type="file" accept="image/*" capture="environment" hidden onChange={files} />
+      <input ref={inVideo} type="file" accept="video/*" capture="environment" hidden onChange={files} />
+      <input ref={inGallery} type="file" accept="image/*,video/*" multiple hidden onChange={files} />
 
       <Sheet open={attach} onClose={() => setAttach(false)} title="Enviar">
         <div className="attach-grid">
@@ -536,38 +449,316 @@ export function Chat({ active }: { active: boolean }) {
             { label: 'Vídeo', sub: 'gravar agora', Icon: Video, c: '#FF375F', run: () => inVideo.current?.click() },
             { label: 'Galeria', sub: 'fotos e vídeos', Icon: ImageIcon, c: '#BF5AF2', run: () => inGallery.current?.click() },
             { label: 'Áudio', sub: 'mensagem de voz', Icon: Mic, c: '#FF9F0A', run: startRec },
-          ].map(({ label, sub, Icon, c, run }) => (
-            <motion.button key={label} whileTap={{ scale: 0.95 }} className="attach-tile" onClick={() => { setAttach(false); setTimeout(run, 60); }}>
+          ].map(({ label, sub, Icon, c, run }, i) => (
+            <motion.button key={label} whileTap={{ scale: 0.95 }} className="attach-tile"
+              initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.03 * i }}
+              onClick={() => { setAttach(false); setTimeout(run, 60); }}>
               <span className="attach-ico" style={{ background: c }}><Icon size={22} color="#fff" /></span>
               <span style={{ fontWeight: 600 }}>{label}</span>
               <span className="caption">{sub}</span>
             </motion.button>
           ))}
         </div>
-        <p className="footnote" style={{ textAlign: 'center', marginTop: 14 }}>Fotos até {LIMITS.image / 1e6} MB · vídeos até {LIMITS.video / 1e6} MB</p>
+        <p className="footnote" style={{ textAlign: 'center', marginTop: 14 }}>{limitNote}</p>
       </Sheet>
+    </>
+  );
+}
 
-      <Sheet open={!!actions} onClose={() => setActions(null)}>
-        {actions && (
-          <div className="group" style={{ marginTop: 4 }}>
-            {actions.text && <button className="row" onClick={() => { copy(actions); setActions(null); }}><Copy size={19} /><span className="grow title">Copiar texto</span></button>}
-            {!actions.status && <button className="row" onClick={() => { const m = actions; setActions(null); share(m); }}><Share2 size={19} /><span className="grow title">Compartilhar</span></button>}
-            {(actions.kind === 'image' || actions.kind === 'video') && !actions.status && (
-              <button className="row" onClick={() => { const m = actions; setActions(null); setViewing(m); }}><ImageIcon size={19} /><span className="grow title">Abrir</span></button>
-            )}
-            <button className="row" style={{ color: '#ff6961' }} onClick={() => del(actions)}><Trash2 size={19} /><span className="grow title">Apagar</span></button>
+/* ───────── scroll behaviour shared by both threads ───────── */
+function useThread(count: number, canLoadMore: boolean, loadMore: () => void, deps: unknown[]) {
+  const list = useRef<HTMLDivElement>(null);
+  const nearBottom = useRef(true);
+  const prepend = useRef<number | null>(null);
+  const last = useRef(0);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    if (prepend.current !== null) { el.scrollTop = el.scrollHeight - prepend.current; prepend.current = null; }
+    else if (count !== last.current) {
+      const first = last.current === 0;
+      if (first || (count > last.current && nearBottom.current)) el.scrollTo({ top: el.scrollHeight, behavior: first ? 'auto' : 'smooth' });
+    }
+    last.current = count;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  const onScroll = () => {
+    const el = list.current!;
+    nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+    if (el.scrollTop < 240 && canLoadMore && prepend.current === null) { prepend.current = el.scrollHeight - el.scrollTop; loadMore(); }
+  };
+  const pin = () => { nearBottom.current = true; };
+  const stick = () => { const el = list.current; if (el && nearBottom.current) el.scrollTop = el.scrollHeight; };
+  return { list, onScroll, pin, stick };
+}
+
+function rowsOf<T>(items: T[], tOf: (x: T) => number, render: (x: T, tail: boolean, head: boolean) => ReactNode, sameAuthor: (a: T, b: T) => boolean = () => true) {
+  const rows: ReactNode[] = [];
+  let lastDay = '';
+  items.forEach((m, i) => {
+    const t = tOf(m), day = todayKey(new Date(t));
+    const prev = items[i - 1], next = items[i + 1];
+    if (day !== lastDay) { rows.push(<div key={'d' + day} className="day-sep"><span>{dayLabel(day)}</span></div>); lastDay = day; }
+    const tail = !next || tOf(next) - t > GROUP_MS || todayKey(new Date(tOf(next))) !== day || !sameAuthor(m, next);
+    const head = !prev || t - tOf(prev) > GROUP_MS || todayKey(new Date(tOf(prev))) !== day || !sameAuthor(m, prev);
+    rows.push(render(m, tail, head));
+  });
+  return rows;
+}
+
+async function shareMedia(m: ChatMsg, uri: string | null, url: string | null, toast: (t: string) => void) {
+  try {
+    if (m.kind === 'text') {
+      if (isNative) await Share.share({ text: m.text });
+      else if (navigator.share) await navigator.share({ text: m.text });
+      else { await navigator.clipboard.writeText(m.text ?? ''); toast('Copiado'); }
+      return;
+    }
+    if (isNative && uri) await Share.share({ files: [uri], text: m.text, dialogTitle: 'Compartilhar' });
+    else if (isNative && url) await Share.share({ url, dialogTitle: 'Compartilhar' });
+    else if (url) { const a = document.createElement('a'); a.href = url; a.download = m.file ?? 'arquivo'; a.click(); }
+  } catch (e) {
+    const msg = (e as Error)?.message ?? '';
+    if (!/cancel|abort/i.test(msg)) toast('Não consegui compartilhar' + (msg ? ': ' + msg : ''));
+  }
+}
+async function copyText(m: ChatMsg, toast: (t: string) => void) {
+  try { await navigator.clipboard.writeText(m.text ?? ''); }
+  catch { const t = document.createElement('textarea'); t.value = m.text ?? ''; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+  haptic.light();
+  toast('Texto copiado');
+}
+
+function ActionsSheet({ m, onClose, onCopy, onShare, onOpen, onDelete, extra }: {
+  m: ChatMsg | null; onClose: () => void; onCopy: (m: ChatMsg) => void; onShare: (m: ChatMsg) => void; onOpen: (m: ChatMsg) => void;
+  onDelete?: (m: ChatMsg) => void; extra?: ReactNode;
+}) {
+  return (
+    <Sheet open={!!m} onClose={onClose}>
+      {m && (
+        <div className="group" style={{ marginTop: 4 }}>
+          {extra}
+          {m.text && <button className="row" onClick={() => { onCopy(m); onClose(); }}><Copy size={19} /><span className="grow title">Copiar texto</span></button>}
+          {!m.status && <button className="row" onClick={() => { onClose(); onShare(m); }}><Share2 size={19} /><span className="grow title">Compartilhar</span></button>}
+          {(m.kind === 'image' || m.kind === 'video') && !m.status && <button className="row" onClick={() => { onClose(); onOpen(m); }}><ImageIcon size={19} /><span className="grow title">Abrir</span></button>}
+          {onDelete && <button className="row" style={{ color: '#ff6961' }} onClick={() => onDelete(m)}><Trash2 size={19} /><span className="grow title">Apagar</span></button>}
+        </div>
+      )}
+      {m && <div className="caption" style={{ textAlign: 'center', marginTop: 10 }}>{dayLabel(todayKey(new Date(m.t)))} às {time(m.t)}{m.size ? ` · ${fmtBytes(m.size)}` : ''}</div>}
+    </Sheet>
+  );
+}
+
+const kindName = (m: ChatMsg) => (m.kind === 'text' ? 'mensagem' : m.kind === 'image' ? 'foto' : m.kind === 'video' ? 'vídeo' : 'áudio');
+const sendKind = (f: File) => (f.type.startsWith('video/') ? 'video' : f.type.startsWith('image/') ? 'image' : /\.(mp4|mov|mkv|webm|3gp)$/i.test(f.name) ? 'video' : 'image');
+
+/* ───────── private thread (device only) ───────── */
+function LocalThread({ active, bottom, api }: { active: boolean; bottom: string; api: React.MutableRefObject<ComposerApi | null> }) {
+  const ready = useChat((s) => s.ready);
+  const msgs = useChat((s) => s.msgs);
+  const progress = useChat((s) => s.progress);
+  const saveError = useChat((s) => s.error);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const kb = useKeyboard();
+  const [limit, setLimit] = useState(PAGE);
+  const [actions, setActions] = useState<ChatMsg | null>(null);
+  const [viewing, setViewing] = useState<ChatMsg | null>(null);
+  const [compH, setCompH] = useState(56);
+  useEffect(() => { loadChat(); }, []);
+  useEffect(() => { if (saveError) toast(saveError); }, [saveError, toast]);
+  const shown = useMemo(() => msgs.slice(-limit), [msgs, limit]);
+  const th = useThread(msgs.length, limit < msgs.length, () => setLimit((l) => l + PAGE), [msgs, shown]);
+  useLayoutEffect(th.stick, [kb.open, compH]);
+
+  const share = async (m: ChatMsg) => shareMedia(m, m.file ? await mediaShareUri(m.file) : null, m.file ? await mediaUrl(m.file).catch(() => null) : null, toast);
+  const del = async (m: ChatMsg) => {
+    if (!(await confirm({ title: `Apagar ${kindName(m)}?`, message: 'Some deste aparelho para sempre.', confirm: 'Apagar', destructive: true }))) return;
+    setViewing(null); setActions(null);
+    await removeMsg(m.id);
+    haptic.light();
+  };
+  const files = async (fs: File[]) => {
+    for (const f of fs) {
+      try { th.pin(); await sendMedia(sendKind(f), f); } catch (e) { toast(`Não enviei ${f.name || 'o arquivo'}: ${(e as Error).message}`); }
+    }
+  };
+
+  return (
+    <>
+      <div ref={th.list} className="chat-list" onScroll={th.onScroll} style={{ paddingBottom: `calc(${bottom} + ${compH + 14}px)` }}>
+        {limit < msgs.length && <div className="caption" style={{ textAlign: 'center', padding: 10 }}>carregando anteriores…</div>}
+        {ready && msgs.length === 0 && (
+          <div className="chat-empty">
+            <img src={logo} alt="" />
+            <div className="serif" style={{ fontSize: 22, fontWeight: 600 }}>Seu canto.</div>
+            <p className="footnote">Fotos, vídeos, áudios e ideias. Tudo fica guardado só neste aparelho, sem conta e sem nuvem.</p>
+            <div className="chat-empty-actions">
+              <button className="pill" onClick={() => api.current?.camera()}><Camera size={16} /> Foto</button>
+              <button className="pill" onClick={() => api.current?.record()}><Mic size={16} /> Áudio</button>
+              <button className="pill" onClick={() => api.current?.focus()}>Escrever</button>
+            </div>
           </div>
         )}
-        {actions && <div className="caption" style={{ textAlign: 'center', marginTop: 10 }}>{dayLabel(todayKey(new Date(actions.t)))} às {time(actions.t)}{actions.size ? ` · ${fmtBytes(actions.size)}` : ''}</div>}
-      </Sheet>
+        {rowsOf(shown, (m) => m.t, (m, tail) => <Bubble key={m.id} m={m} tail={tail} progress={progress[m.id]} onActions={setActions} onOpen={setViewing} />)}
+      </div>
+      <Composer active={active} bottom={bottom} onHeight={setCompH} api={api}
+        limitNote={`Fotos até ${LIMITS.image / 1e6} MB · vídeos até ${LIMITS.video / 1e6} MB`}
+        onText={(t) => { th.pin(); sendText(t); }} onFiles={files}
+        onAudio={async (r) => { th.pin(); await sendMedia('audio', r.blob, { dur: r.dur, wave: r.wave }); }} />
+      <ActionsSheet m={actions} onClose={() => setActions(null)} onCopy={(m) => copyText(m, toast)} onShare={share} onOpen={setViewing} onDelete={del} />
+      <Viewer m={viewing} onClose={() => setViewing(null)} onShare={share} onDelete={del} />
+    </>
+  );
+}
+
+/* ───────── public thread (everyone who installed the app) ───────── */
+const toView = (m: PubMsg): ChatMsg => ({
+  id: m.id, t: Date.parse(m.created_at), kind: m.kind, text: m.body ?? undefined, file: m.media_path ?? undefined, thumb: m.thumb_path ?? undefined,
+  mime: m.mime ?? undefined, size: m.size ?? undefined, dur: m.dur ?? undefined, w: m.w ?? undefined, h: m.h ?? undefined, wave: m.wave ?? undefined,
+  status: m.status === 'sending' ? 'saving' : m.status, error: m.error, preview: m.preview,
+});
+const resolvePublic = async (name: string) => publicUrl(name);
+
+function PublicThread({ active, bottom, api, openProfile }: { active: boolean; bottom: string; api: React.MutableRefObject<ComposerApi | null>; openProfile: (id: string) => void }) {
+  const me = useSocial((s) => s.me);
+  const meLoaded = useSocial((s) => s.meLoaded);
+  const uid = useSocial((s) => s.uid);
+  const msgs = useSocial((s) => s.msgs);
+  const profiles = useSocial((s) => s.profiles);
+  const live = useSocial((s) => s.live);
+  const more = useSocial((s) => s.more);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const kb = useKeyboard();
+  const [actions, setActions] = useState<ChatMsg | null>(null);
+  const [viewing, setViewing] = useState<ChatMsg | null>(null);
+  const [compH, setCompH] = useState(56);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let dead = false;
+    loadMe().then((p) => { if (p && !dead) return connectChat(); }).catch((e) => { if (!dead) setErr((e as Error).message); });
+    return () => { dead = true; };
+  }, [me?.id]);
+  useEffect(() => { if (active) markMentionsSeen(); }, [active, msgs.length]);
+
+  const byId = useMemo(() => new Map(msgs.map((m) => [m.id, m])), [msgs]);
+  const views = useMemo(() => msgs.map(toView), [msgs]);
+  const viewById = useMemo(() => new Map(views.map((v) => [v.id, v])), [views]);
+  const th = useThread(views.length, more && live === 'live', () => { loadOlder().catch(() => {}); }, [views]);
+  useLayoutEffect(th.stick, [kb.open, compH]);
+
+  const onMention = useCallback((u: string) => {
+    const p = Object.values(profiles).find((x) => x.username === u);
+    if (p) openProfile(p.id); else searchUsers(u).then((r) => { const hit = r.find((x) => x.username === u); if (hit) openProfile(hit.id); else toast(`@${u} não existe`); });
+  }, [profiles, openProfile, toast]);
+
+  if (!meLoaded && !me) {
+    return <div className="chat-empty" style={{ marginTop: '40vh' }}>{err ? <><p className="footnote">Chat público fora do ar: {err}</p><button className="pill" onClick={() => { setErr(null); loadMe().catch((e) => setErr((e as Error).message)); }}><RotateCw size={15} /> Tentar de novo</button></> : <span className="spin" style={{ width: 22, height: 22, borderRadius: 99, border: '2.5px solid rgba(255,255,255,.2)', borderTopColor: '#fff' }} />}</div>;
+  }
+  if (!me) {
+    return (
+      <div className="chat-empty join">
+        <div className="join-orbit"><img src={logo} alt="" /></div>
+        <div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>Entre na conversa.</div>
+        <p className="footnote">O chat público junta todo mundo que tem o Misanthropy. Crie um perfil com nome e foto para falar, marcar e ser marcado.</p>
+        <button className="cta" style={{ flex: 'none', marginTop: 10 }} onClick={() => window.dispatchEvent(new CustomEvent('app:go', { detail: 'perfil' }))}>Criar meu perfil</button>
+      </div>
+    );
+  }
+
+  const share = async (m: ChatMsg) => shareMedia(m, null, m.file ? publicUrl(m.file) : null, toast);
+  const del = async (m: ChatMsg) => {
+    const pm = byId.get(m.id);
+    if (!pm || !(await confirm({ title: `Apagar ${kindName(m)}?`, message: 'Some para todo mundo.', confirm: 'Apagar', destructive: true }))) return;
+    setViewing(null); setActions(null);
+    try { await deletePublic(pm); haptic.light(); } catch (e) { toast('Não apaguei: ' + (e as Error).message); }
+  };
+  const files = async (fs: File[]) => {
+    for (const f of fs) {
+      try { th.pin(); await sendPublicMedia(sendKind(f), f); } catch (e) { toast(`Não enviei: ${(e as Error).message}`); }
+    }
+  };
+  const actor = actions ? byId.get(actions.id) : null;
+
+  return (
+    <MediaCtx.Provider value={resolvePublic}>
+      <MentionCtx.Provider value={onMention}>
+        <div ref={th.list} className="chat-list" onScroll={th.onScroll} style={{ paddingBottom: `calc(${bottom} + ${compH + 14}px)` }}>
+          {more && live === 'live' && msgs.length >= 50 && <div className="caption" style={{ textAlign: 'center', padding: 10 }}>carregando anteriores…</div>}
+          {live !== 'live' && <div className={'live-pill ' + live}>{live === 'offline' ? 'sem conexão · mostrando o que já estava salvo' : 'conectando…'}</div>}
+          {msgs.length === 0 && live === 'live' && (
+            <div className="chat-empty"><p className="footnote">Ninguém falou nada ainda. Seja o primeiro.</p></div>
+          )}
+          {rowsOf(msgs, (m) => Date.parse(m.created_at), (m, tail, head) => {
+            const mine = m.user_id === uid;
+            const p = profiles[m.user_id];
+            const v = viewById.get(m.id)!;
+            return (
+              <Bubble key={m.id} m={v} tail={tail} mine={mine} hot={!!uid && !mine && m.mentions?.includes(uid)}
+                onActions={setActions} onOpen={setViewing} onRetry={(id) => retryPublic(id)}
+                name={!mine && head ? <button className="msg-name" style={{ color: p ? userColor(p.id) : 'var(--label2)' }} onClick={() => openProfile(m.user_id)}>{p?.nickname ?? '…'}<span>@{p?.username ?? ''}</span></button> : undefined}
+                avatar={<button onClick={() => openProfile(m.user_id)} aria-label={`Perfil de ${p?.nickname ?? ''}`}><Avatar p={p} size={30} /></button>} />
+            );
+          }, (a, b) => a.user_id === b.user_id)}
+        </div>
+        <Composer active={active} bottom={bottom} onHeight={setCompH} api={api} suggest={searchUsers}
+          limitNote="Fotos, vídeos e áudios até 50 MB · todo mundo no chat público vê"
+          onText={(t) => { th.pin(); sendPublicText(t); }} onFiles={files}
+          onAudio={async (r) => { th.pin(); await sendPublicMedia('audio', r.blob, { dur: r.dur, wave: r.wave }); }} />
+        <ActionsSheet m={actions} onClose={() => setActions(null)} onCopy={(m) => copyText(m, toast)} onShare={share} onOpen={setViewing}
+          onDelete={actor && actor.user_id === uid ? del : undefined}
+          extra={actor && actor.user_id !== uid ? <button className="row" onClick={() => { setActions(null); openProfile(actor.user_id); }}><Avatar p={profiles[actor.user_id]} size={24} /><span className="grow title">Ver perfil de {profiles[actor.user_id]?.nickname ?? '…'}</span></button> : undefined} />
+        <Viewer m={viewing} onClose={() => setViewing(null)} onShare={share} onDelete={(m) => (byId.get(m.id)?.user_id === uid ? del(m) : toast('Só quem enviou pode apagar'))} />
+      </MentionCtx.Provider>
+    </MediaCtx.Provider>
+  );
+}
+
+/* ───────── screen ───────── */
+type Mode = 'pub' | 'me';
+export function Chat({ active }: { active: boolean }) {
+  const kb = useKeyboard();
+  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem('misanthropy.chat.mode') === 'me' ? 'me' : 'pub'));
+  const [info, setInfo] = useState(false);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const live = useSocial((s) => s.live);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const api = useRef<ComposerApi | null>(null);
+  const choose = (m: Mode) => { setMode(m); localStorage.setItem('misanthropy.chat.mode', m); };
+  useFab('chat', () => api.current?.camera());
+  const bottom = kb.open ? `${kb.inset + 8}px` : 'calc(var(--sab) + var(--tabbar) + 14px)';
+
+  return (
+    <div className="chat-screen">
+      <header className="chat-head">
+        <img src={logo} alt="" className="chat-avatar" />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="chat-title">Chat</div>
+          <div className="chat-sub">{mode === 'pub' ? <><i className={'live-dot ' + live} /> {live === 'live' ? 'ao vivo · todo mundo do app' : live === 'offline' ? 'offline' : 'público'}</> : 'Só você · salvo neste aparelho'}</div>
+        </div>
+        <div style={{ width: 150 }}>
+          <Segmented label="Conversa" value={mode} onChange={choose} options={[{ id: 'pub', label: <><Users size={14} /> Público</> }, { id: 'me', label: 'Só eu' }]} />
+        </div>
+        {mode === 'me' && <button className="circle-btn" aria-label="Armazenamento do chat" onClick={() => setInfo(true)}><HardDrive size={18} /></button>}
+      </header>
+
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.div key={mode} className="chat-pane" initial={{ opacity: 0, x: mode === 'me' ? 24 : -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: mode === 'me' ? -24 : 24 }} transition={{ duration: 0.22, ease: [0.25, 0.8, 0.25, 1] }}>
+          {mode === 'pub'
+            ? <PublicThread active={active} bottom={bottom} api={api} openProfile={setProfileId} />
+            : <LocalThread active={active} bottom={bottom} api={api} />}
+        </motion.div>
+      </AnimatePresence>
 
       <ChatInfo open={info} onClose={() => setInfo(false)} onClear={async () => {
         if (await confirm({ title: 'Apagar todo o chat?', message: 'Mensagens, fotos, vídeos e áudios somem deste aparelho.', confirm: 'Apagar tudo', destructive: true })) {
           await clearChat(); setInfo(false); toast('Chat apagado');
         }
       }} />
-
-      <Viewer m={viewing} onClose={() => setViewing(null)} onShare={share} onDelete={del} />
+      <ProfileSheet userId={profileId} onClose={() => setProfileId(null)} />
     </div>
   );
 }

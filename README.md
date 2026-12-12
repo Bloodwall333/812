@@ -9,8 +9,18 @@ impediria a atualização por cima das instalações existentes.
 | **Hoje** | Dias da semana em blocos, cartões deslizantes com números em matriz de pontos (água, semana, jornada), barra de água com atalhos de ml, histórico com desfazer, mosaico (sequência, treino de hoje, média de 7 dias), rotina de protocolos e contadores. |
 | **Treino** | Faixa renderizada (cor + graus), sequência/recorde, dias no mês, horas de tatame, heatmap de 18 semanas, modalidades (jiu-jitsu, no-gi, musculação, calistenia, muay thai…), histórico editável, tarefas. |
 | **Looksmax** | Pesquisa em Reddit (subs de looksmax/queda de cabelo/skincare), fóruns (looksmax.org, lookism.net, hairlosstalk, tressless…), estudos (Europe PMC/PubMed), Wikipedia, YouTube e web. A capa à esquerda é o preview real do link (`og:image`). Protocolos com dose, adesão, check-ins de eficácia e efeitos colaterais. Salvos. |
-| **Chat** | Conversa só sua: texto, fotos (câmera/galeria), vídeos e mensagens de voz com forma de onda. Mídia em `files/chat` (memória privada do app, não o cache), índice atômico `chat/index.json`; no navegador, IndexedDB. |
+| **Chat** | **Público**: um chat único para todo mundo que instalou o app, com apelido e foto de cada um, @menções com notificação e toque no nome para ver o perfil. **Só eu**: conversa privada com texto, fotos, vídeos e voz guardados em `files/chat` (memória privada do app); no navegador, IndexedDB. |
+| **Perfil** | Foto, apelido, @username e bio; posts de foto, vídeo ou texto em grade de 3 colunas. Perfis dos outros abrem pelo chat. |
 | **Notas** | Dois blocos (Geral e Treino), documento em vidro, modelos, fixar, mover, compartilhar, autosave. |
+
+## Backend social (Supabase)
+
+Chat público, perfis e posts usam o projeto Supabase `cugkqkzoohwwyrfooysh`, em tabelas próprias
+(`mz_profiles`, `mz_messages`, `mz_posts`) com RLS, limite de envio no banco e mídia no bucket
+`misanthropy`. O app só leva a chave publicável. Cada aparelho entra com uma conta anônima.
+Se a proteção por captcha do Supabase estiver ligada, o cadastro anônimo é recusado; a Edge
+Function `mz-join` existe para criar a conta pelo servidor, mas fica desligada até o dono aprovar.
+Menções avisam com o app aberto ou em segundo plano; com o app fechado de vez precisaria de FCM.
 
 ## Como obter o APK
 

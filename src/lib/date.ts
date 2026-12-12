@@ -63,3 +63,9 @@ export function bestStreak(days: Set<string>) {
   }
   return best;
 }
+
+/** 83_000 → "1:23" */
+export const fmtDur = (ms = 0) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};

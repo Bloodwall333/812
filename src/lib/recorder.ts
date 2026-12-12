@@ -24,13 +24,15 @@ export async function startRecording(maxMs = 15 * 60_000, onLimit?: () => void):
   if (!canRecord()) throw new Error('gravação de áudio indisponível neste aparelho');
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    // voice notes are not calls: echo cancellation only adds artifacts. 48 kHz mono, gentle noise suppression.
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, sampleRate: 48000, sampleSize: 16, echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
     const n = (e as DOMException)?.name;
     throw new Error(n === 'NotAllowedError' || n === 'SecurityError' ? 'permita o microfone para gravar áudio' : 'microfone indisponível');
   }
   const mime = pickMime();
-  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 48000 } : undefined);
+  // Opus at 128 kbps: transparent for voice, ~1 MB per minute
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
 

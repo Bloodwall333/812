@@ -46,13 +46,14 @@ export const scheduleSync = () => {
   timer = window.setTimeout(() => { sync().catch(() => { lastSig = ''; }); }, 800);
 };
 
-export type NotifyNav = (target: 'home' | 'treino' | 'pesquisa', toast?: string) => void;
+export type NotifyNav = (target: 'home' | 'treino' | 'pesquisa' | 'chat' | 'perfil', toast?: string) => void;
 
 let installed = false;
 export async function installReminders(nav: NotifyNav) {
   if (!isNative || installed) return;
   installed = true;
   try {
+    await LocalNotifications.createChannel({ id: 'social', name: 'Menções', description: 'Quando alguém marca você no chat', importance: 4, vibration: true });
     await LocalNotifications.createChannel({ id: 'lembretes', name: 'Lembretes', description: 'Água, protocolos e treino', importance: 4, vibration: true });
     await LocalNotifications.registerActionTypes({ types: [
       { id: 'water', actions: [{ id: 'drink', title: `+${getState().settings.cupSize} ml` }] },
@@ -74,6 +75,7 @@ export async function installReminders(nav: NotifyNav) {
         nav('home', 'Aplicação registrada');
       } else nav('home');
     } else if (x.kind === 'training') nav('treino');
+    else if (x.kind === 'mention') nav('chat');
   });
   subscribe(scheduleSync);
   CapApp.addListener('resume', scheduleSync);

@@ -35,7 +35,7 @@ try {
   await p.getByRole('button', { name: 'Desfazer' }).first().click();
   await p.waitForTimeout(250);
   check('desfazer funciona', (await p.locator('.hero-pct').innerText()) === '0%');
-  for (const t of ['Treino', 'Chat', 'Looksmax', 'Notas', 'Hoje']) {
+  for (const t of ['Treino', 'Chat', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) {
     await p.getByRole('tab', { name: t, exact: true }).click();
     await p.waitForTimeout(350);
   }
@@ -79,6 +79,8 @@ try {
   await p.waitForTimeout(1300);
   await p.getByRole('tab', { name: 'Chat', exact: true }).click();
   await p.waitForTimeout(500);
+  await p.getByRole('tab', { name: 'Só eu', exact: true }).click();
+  await p.waitForTimeout(400);
   await p.getByLabel('Mensagem').fill('primeira mensagem https://example.com');
   await p.getByRole('button', { name: 'Enviar', exact: true }).click();
   await p.waitForTimeout(300);
@@ -115,7 +117,19 @@ try {
   check('apagar foto remove do chat', (await p.locator('.bubble.media').count()) === 0);
   await p.context().close();
 
-  // 6. Midnight rollover with a fake clock
+  // 6. Dock folds into a circle on scroll and unfolds on tap
+  p = await page();
+  await p.goto(url);
+  await p.waitForTimeout(1300);
+  await p.locator('.screen').first().evaluate(async (e) => { for (let y = 0; y <= 400; y += 40) { e.scrollTop = y; await new Promise((r) => setTimeout(r, 16)); } });
+  await p.waitForTimeout(600);
+  check('dock vira círculo ao rolar', await p.getByRole('button', { name: 'Abrir navegação' }).isVisible());
+  await p.getByRole('button', { name: 'Abrir navegação' }).click();
+  await p.waitForTimeout(600);
+  check('toque no círculo reabre o dock', await p.getByRole('tab', { name: 'Treino', exact: true }).isVisible());
+  await p.context().close();
+
+  // 7. Midnight rollover with a fake clock
   p = await page();
   await p.clock.install({ time: new Date(2026, 11, 11, 23, 59, 40) });
   await p.goto(url);

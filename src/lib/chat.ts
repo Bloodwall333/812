@@ -30,6 +30,8 @@ export interface ChatMsg {
   /** in memory only: not yet on disk */
   status?: 'saving' | 'error';
   error?: string;
+  /** in memory only: object URL shown while uploading (public chat) */
+  preview?: string;
 }
 
 export const LIMITS = { text: 8000, image: 40e6, video: 300e6, audio: 60e6 };
