@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeftRight, NotebookPen, Pin, PinOff, Search, Share2, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen, useFab } from '../components/Screen';
-import { LiquidGlass } from '../glass/LiquidGlass';
+import { Glass } from '../glass/Glass';
 import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import { relTime } from '../lib/date';
 import { haptic, shareText } from '../lib/native';
@@ -151,9 +151,8 @@ function Editor({ id, onClose }: { id: string | null; onClose: () => void }) {
             </button>
           </div>
 
-          {/* the document: a sheet of liquid glass paper */}
-          <LiquidGlass borderRadius="26px" bevel={0.07} refraction={1.2} frost={0} edgeHighlight={1} shadowIntensity="lg" glowIntensity="md"
-            tint="linear-gradient(165deg, rgba(255,255,255,.13), rgba(255,255,255,.04) 45%, rgba(255,255,255,.07))" style={{ padding: '18px 16px 16px' }}>
+          {/* the document: a sheet of frosted glass paper */}
+          <Glass borderRadius="26px" tint="linear-gradient(165deg, rgba(255,255,255,.11), rgba(255,255,255,.035) 45%, rgba(255,255,255,.06))" style={{ padding: '18px 16px 16px', overflow: 'visible' }}>
             <div style={{ position: 'relative', zIndex: 2 }}>
               <input value={note.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Título" maxLength={200}
                 className="serif" style={{ width: '100%', background: 'transparent', border: 0, outline: 0, fontSize: 24, fontWeight: 600, letterSpacing: '-.02em', padding: 0 }} />
@@ -161,7 +160,7 @@ function Editor({ id, onClose }: { id: string | null; onClose: () => void }) {
               <textarea ref={body} value={note.body} onChange={(e) => patch({ body: e.target.value })} placeholder="Comece a escrever…"
                 style={{ width: '100%', minHeight: 240, background: 'transparent', border: 0, outline: 0, resize: 'none', fontSize: 16, lineHeight: 1.55, padding: 0, overflow: 'hidden' }} />
             </div>
-          </LiquidGlass>
+          </Glass>
           <div className="caption" style={{ textAlign: 'center', marginTop: 10 }}>{pl(words, 'palavra', 'palavras')} · {pl(note.body.length, 'caractere', 'caracteres')} · salvo automaticamente</div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 18 }}>

@@ -2,11 +2,11 @@ import {
   AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type PanInfo,
 } from 'motion/react';
 import {
-  createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState,
-  type ReactNode, type RefObject,
+  createContext, useCallback, useContext, useEffect, useRef, useState,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { LiquidGlass } from './LiquidGlass';
+import { Glass } from './Glass';
 import { haptic } from '../lib/native';
 
 export const spring = { type: 'spring', stiffness: 420, damping: 34, mass: 0.9 } as const;
@@ -33,7 +33,7 @@ export function handleBack() {
 
 /* ───────── Glass button ───────── */
 export function GlassButton({
-  children, onClick, size = 44, width, radius, label, tint, refraction = 1.1, className, disabled,
+  children, onClick, size = 44, width, radius, label, tint, className, disabled,
 }: {
   children: ReactNode; onClick?: () => void; size?: number; width?: number; radius?: string; label: string;
   tint?: string; refraction?: number; className?: string; disabled?: boolean;
@@ -49,16 +49,12 @@ export function GlassButton({
       transition={spring}
       style={{ width: width ?? size, height: size, borderRadius: radius ?? 999, flexShrink: 0, opacity: disabled ? 0.4 : 1 }}
     >
-      <LiquidGlass
-        width="100%" height="100%" borderRadius={radius ?? '999px'} bevel={0.22} refraction={refraction}
-        frost={2} edgeHighlight={0.7} shadowIntensity="sm" glowIntensity="md"
-        tint={tint ?? 'rgba(255,255,255,.1)'}
-        style={{ display: 'grid', placeItems: 'center', color: '#fff' }}
-      >
-        <span style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', gap: 6, gridAutoFlow: 'column', fontWeight: 600 }}>
+      <Glass width="100%" height="100%" borderRadius={radius ?? '999px'} strong tint={tint}
+        style={{ display: 'grid', placeItems: 'center', color: '#fff' }}>
+        <span style={{ display: 'grid', placeItems: 'center', gap: 6, gridAutoFlow: 'column', fontWeight: 600 }}>
           {children}
         </span>
-      </LiquidGlass>
+      </Glass>
     </motion.button>
   );
 }
@@ -87,7 +83,7 @@ export function Sheet({
             style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.55)', opacity: scrim }}
           />
           <motion.div
-            role="dialog" aria-modal="true" aria-label={title}
+            role="dialog" aria-modal="true" aria-label={title} className="blur-bg"
             initial={reduced ? { opacity: 0 } : { y: '100%' }}
             animate={reduced ? { opacity: 1 } : { y: 0 }}
             exit={reduced ? { opacity: 0 } : { y: '100%' }}
@@ -100,8 +96,9 @@ export function Sheet({
               height: height === 'full' ? 'calc(100% - var(--sat) - 18px)' : height,
               maxHeight: 'calc(100% - var(--sat) - 18px)',
               borderRadius: 34, overflow: 'hidden', display: 'flex', flexDirection: 'column',
-              background: 'linear-gradient(180deg, rgba(40,40,44,.9), rgba(20,20,22,.94))',
-              backdropFilter: 'blur(28px) saturate(1.6)', boxShadow: '0 -12px 40px rgba(0,0,0,.6)', willChange: 'transform',
+              background: 'linear-gradient(180deg, rgba(38,38,42,.86), rgba(18,18,20,.92))',
+              backdropFilter: 'blur(26px) saturate(1.6)', WebkitBackdropFilter: 'blur(26px) saturate(1.6)',
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12), 0 -12px 40px rgba(0,0,0,.6)', willChange: 'transform',
             }}
           >
 
@@ -168,19 +165,16 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
                     exit={{ y: -60, scale: 0.9, opacity: 0 }} transition={spring}
                     style={{ pointerEvents: 'auto', justifySelf: 'center', width: 'min(420px, 100%)' }}
                   >
-                    <LiquidGlass
-                      borderRadius="24px" bevel={0.3} refraction={0.9} frost={14} edgeHighlight={0.8}
-                      tint="rgba(40,40,44,.72)" shadowIntensity="md" glowIntensity="lg"
-                      style={{ minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 10px 10px 18px' }}
-                    >
-                      <span style={{ position: 'relative', zIndex: 2, flex: 1, fontSize: 15, fontWeight: 500 }}>{t.text}</span>
+                    <Glass float borderRadius="24px"
+                      style={{ minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 10px 10px 18px' }}>
+                      <span style={{ flex: 1, fontSize: 15, fontWeight: 500 }}>{t.text}</span>
                       {t.action && (
-                        <button className="pill" style={{ position: 'relative', zIndex: 2 }}
+                        <button className="pill"
                           onClick={() => { t.action!.run(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>
                           {t.action.label}
                         </button>
                       )}
-                    </LiquidGlass>
+                    </Glass>
                   </motion.div>
                 ))}
               </AnimatePresence>
@@ -196,7 +190,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
                     transition={spring}
                     style={{
                       position: 'relative', width: 'min(300px, 100%)', borderRadius: 34, padding: '22px 18px 16px',
-                      background: 'rgba(38,38,42,.92)', backdropFilter: 'blur(30px) saturate(1.6)', textAlign: 'center',
+                      background: 'rgba(38,38,42,.94)', textAlign: 'center',
                       boxShadow: '0 20px 60px rgba(0,0,0,.8)',
                     }}
                   >
@@ -251,58 +245,22 @@ export function Segmented<T extends string>({
   );
 }
 
-/* ───────── Glass Switch & Slider (ported from ui-layouts liquid-glass-controls, MIT) ───────── */
-function Track({ image, width, height, children }: { image: RefObject<HTMLImageElement | null>; width: number; height: number; children: string }) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${children}</svg>`;
-  return (
-    <img ref={image} src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)} alt="" draggable={false}
-      style={{ pointerEvents: 'none', position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-  );
-}
-
-function Thumb({ image, left, pressed, follow = false, glide = false, width = 44, height = 26 }: {
-  image: RefObject<HTMLImageElement | null>; left: string; pressed: boolean; follow?: boolean; glide?: boolean; width?: number; height?: number;
-}) {
-  const reduced = useReducedMotion();
-  return (
-    <LiquidGlass
-      aria-hidden="true" backdropImage={image} borderRadius="999px" width={`${width}px`} height={`${height}px`}
-      frost={0} edgeHighlight={0.32} bevel={0.23} refraction={1.15} initial={false}
-      animate={{ left, scaleX: pressed ? (glide ? 1.28 : 1.25) : 1, scaleY: pressed ? (glide ? 1.54 : 1.24) : 1 }}
-      transition={reduced ? { duration: 0 } : {
-        type: 'spring', stiffness: 490, damping: 30,
-        ...(glide && { scaleX: { duration: 0.12, ease: 'easeOut' }, scaleY: { duration: 0.12, ease: 'easeOut' } }),
-        left: glide ? { type: 'tween', duration: 0.28, ease: 'easeInOut' } : follow ? { duration: 0 } : { type: 'spring', stiffness: 490, damping: 30 },
-      }}
-      style={{ position: 'absolute', top: '50%', x: '-50%', y: '-50%', pointerEvents: 'none', boxShadow: '0 2px 6px #0006' }}
-    >
-      <span style={{ position: 'absolute', inset: 0, borderRadius: 999, background: '#fff', transition: 'opacity .15s', opacity: pressed ? 0 : 1 }} />
-    </LiquidGlass>
-  );
-}
-
+/* ───────── Switch & Slider: pure CSS/transform, nothing re-rasterised while they move ───────── */
 export function GlassSwitch({ label, checked, onCheckedChange }: { label: string; checked: boolean; onCheckedChange: (v: boolean) => void }) {
-  const image = useRef<HTMLImageElement>(null);
-  const reduced = useReducedMotion();
-  const last = useRef(checked);
-  const [traveling, setTraveling] = useState(false);
-  const W = 64, H = 40, thumbW = 38, inset = 2 + 2 + thumbW / 2;
-  useLayoutEffect(() => {
-    const changed = last.current !== checked;
-    last.current = checked;
-    if (reduced || !changed) { setTraveling(false); return; }
-    setTraveling(true);
-    const t = window.setTimeout(() => setTraveling(false), 280);
-    return () => window.clearTimeout(t);
-  }, [checked, reduced]);
+  const [pressed, setPressed] = useState(false);
+  const W = 52, H = 32, T = 28;
   return (
     <button type="button" role="switch" aria-label={label} aria-checked={checked}
       onClick={() => { haptic.select(); onCheckedChange(!checked); }}
-      style={{ width: W, height: H, position: 'relative', borderRadius: 999, flexShrink: 0 }}>
-      <Track image={image} width={W} height={H}>
-        {`<rect x="2" y="6" width="${W - 4}" height="28" rx="14" fill="${checked ? '#30D158' : '#39393D'}"/>`}
-      </Track>
-      <Thumb image={image} left={`${checked ? W - inset : inset}px`} pressed={traveling} width={thumbW} height={24} glide />
+      onPointerDown={() => setPressed(true)} onPointerUp={() => setPressed(false)} onPointerCancel={() => setPressed(false)} onPointerLeave={() => setPressed(false)}
+      style={{ width: W, height: H, position: 'relative', borderRadius: 999, flexShrink: 0,
+        background: checked ? 'var(--green)' : 'rgba(120,120,128,.32)', transition: 'background-color .22s ease',
+        boxShadow: 'inset 0 1px 1px rgba(0,0,0,.25)' }}>
+      <motion.span aria-hidden initial={false}
+        animate={{ x: checked ? W - T - 2 - (pressed ? 6 : 0) : 2, width: pressed ? T + 6 : T }}
+        transition={{ type: 'spring', stiffness: 600, damping: 36 }}
+        style={{ position: 'absolute', top: 2, left: 0, height: T, borderRadius: 999,
+          background: 'linear-gradient(180deg, #fff, #ececf0)', boxShadow: '0 2px 6px rgba(0,0,0,.35), 0 0 0 .5px rgba(0,0,0,.06)' }} />
     </button>
   );
 }
@@ -310,17 +268,7 @@ export function GlassSwitch({ label, checked, onCheckedChange }: { label: string
 export function GlassSlider({ label, value, min = 0, max = 100, step = 1, onValueChange, accent = '#0A84FF' }: {
   label: string; value: number; min?: number; max?: number; step?: number; onValueChange: (v: number) => void; accent?: string;
 }) {
-  const image = useRef<HTMLImageElement>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(320);
   const [pressed, setPressed] = useState(false);
-  const thumb = 52, H = 56;
-  useEffect(() => {
-    if (!track.current) return;
-    const o = new ResizeObserver(([e]) => { if (e.contentRect.width > thumb) setWidth(e.contentRect.width); });
-    o.observe(track.current);
-    return () => o.disconnect();
-  }, []);
   useEffect(() => {
     if (!pressed) return;
     const up = () => setPressed(false);
@@ -328,15 +276,17 @@ export function GlassSlider({ label, value, min = 0, max = 100, step = 1, onValu
     window.addEventListener('pointercancel', up);
     return () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
   }, [pressed]);
-  const progress = Math.min(1, Math.max(0, (value - min) / (max - min)));
-  const rail = width - thumb, filled = rail * progress, inset = thumb / 2;
+  const p = Math.min(1, Math.max(0, (value - min) / (max - min)));
   const lastStep = useRef(value);
+  const thumb = 30;
   return (
-    <div ref={track} style={{ position: 'relative', width: '100%', height: H }}>
-      <Track image={image} width={width} height={H}>
-        {`<rect x="${inset}" y="${H / 2 - 4}" width="${rail}" height="8" rx="4" fill="#3A3A3C"/><rect x="${inset}" y="${H / 2 - 4}" width="${filled}" height="8" rx="4" fill="${accent}"/>`}
-      </Track>
-      <Thumb image={image} left={`${((inset + filled) / width) * 100}%`} pressed={pressed} follow={pressed} width={thumb} height={30} />
+    <div style={{ position: 'relative', width: '100%', height: 48, display: 'grid', alignItems: 'center' }}>
+      <div style={{ position: 'relative', height: 8, borderRadius: 8, background: 'rgba(120,120,128,.3)', margin: `0 ${thumb / 2}px`, overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', inset: 0, background: accent, borderRadius: 8, transformOrigin: 'left center', transform: `scaleX(${p})` }} />
+      </div>
+      <div aria-hidden style={{ position: 'absolute', top: '50%', left: `calc(${p} * (100% - ${thumb}px))`, width: thumb, height: thumb,
+        marginTop: -thumb / 2, borderRadius: 999, background: 'linear-gradient(180deg, #fff, #ececf0)', pointerEvents: 'none',
+        boxShadow: '0 2px 8px rgba(0,0,0,.4)', transform: `scale(${pressed ? 1.18 : 1})`, transition: 'transform .18s cubic-bezier(.3,1.6,.5,1)' }} />
       <input
         aria-label={label} type="range" min={min} max={max} step={step} value={value}
         onPointerDown={(e) => { if (e.isPrimary) setPressed(true); }}
@@ -345,7 +295,6 @@ export function GlassSlider({ label, value, min = 0, max = 100, step = 1, onValu
           if (v !== lastStep.current) { lastStep.current = v; haptic.select(); }
           onValueChange(v);
         }}
-        className="glass-range"
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, margin: 0, cursor: 'ew-resize', touchAction: 'pan-y' }}
       />
     </div>

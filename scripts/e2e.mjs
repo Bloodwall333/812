@@ -5,7 +5,11 @@ import { preview } from 'vite';
 
 const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'silent' });
 const url = 'http://localhost:4179/';
-const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+// fake mic so the voice-note flow runs headless
+const browser = await chromium.launch({
+  ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
+  args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+});
 const errors = [];
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`); if (!ok) failed++; };
@@ -31,7 +35,7 @@ try {
   await p.getByRole('button', { name: 'Desfazer' }).first().click();
   await p.waitForTimeout(250);
   check('desfazer funciona', (await p.locator('.hero-pct').innerText()) === '0%');
-  for (const t of ['Treino', 'Looksmax', 'Notas', 'Hoje']) {
+  for (const t of ['Treino', 'Chat', 'Looksmax', 'Notas', 'Hoje']) {
     await p.getByRole('tab', { name: t, exact: true }).click();
     await p.waitForTimeout(350);
   }
@@ -66,10 +70,52 @@ try {
   await p.getByRole('button', { name: 'Ajustes' }).click();
   await p.waitForTimeout(600);
   check('ajustes mostra lembretes', await p.getByRole('switch', { name: 'Lembrete de água' }).isVisible());
-  check('ajustes mostra versão', await p.getByText(/812 · v\d/).first().isVisible());
+  check('ajustes mostra versão', await p.getByText(/Misanthropy · v\d/).first().isVisible());
   await p.context().close();
 
-  // 5. Midnight rollover with a fake clock
+  // 5. Chat: text, photo and voice note are stored and survive a reload
+  p = await page({ permissions: ['microphone'] });
+  await p.goto(url);
+  await p.waitForTimeout(1300);
+  await p.getByRole('tab', { name: 'Chat', exact: true }).click();
+  await p.waitForTimeout(500);
+  await p.getByLabel('Mensagem').fill('primeira mensagem https://example.com');
+  await p.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await p.waitForTimeout(300);
+  check('chat envia texto', await p.locator('.bubble.text').first().isVisible());
+  // a real PNG, made in the page
+  const png = await p.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+    const g = c.getContext('2d'); g.fillStyle = '#2f7bff'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#fff'; g.fillRect(100, 100, 200, 120);
+    const b = await new Promise((r) => c.toBlob(r, 'image/png'));
+    return Array.from(new Uint8Array(await b.arrayBuffer()));
+  });
+  await p.locator('input[type=file][multiple]').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+  await p.waitForTimeout(1200);
+  check('chat salva foto', (await p.locator('.bubble.media img').count()) === 1 && (await p.locator('.msg-retry').count()) === 0);
+  await p.getByRole('button', { name: 'Gravar áudio' }).click();
+  await p.waitForTimeout(1600);
+  await p.getByRole('button', { name: 'Enviar áudio' }).click();
+  await p.waitForTimeout(1200);
+  check('chat grava áudio', (await p.locator('.audio-bubble').count()) === 1, errors.join(' | '));
+  await p.reload();
+  await p.waitForTimeout(1300);
+  await p.getByRole('tab', { name: 'Chat', exact: true }).click();
+  await p.waitForTimeout(900);
+  const kept = [await p.locator('.bubble.text').count(), await p.locator('.bubble.media img').count(), await p.locator('.audio-bubble').count()];
+  check('chat sobrevive ao reload (texto, foto, áudio)', kept.join() === '1,1,1', kept.join());
+  // open the photo, delete it
+  await p.locator('.bubble.media').first().click();
+  await p.waitForTimeout(500);
+  check('visualizador abre a foto', await p.locator('.viewer img').isVisible());
+  await p.getByRole('button', { name: 'Apagar' }).last().click();
+  await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'Apagar', exact: true }).last().click();
+  await p.waitForTimeout(600);
+  check('apagar foto remove do chat', (await p.locator('.bubble.media').count()) === 0);
+  await p.context().close();
+
+  // 6. Midnight rollover with a fake clock
   p = await page();
   await p.clock.install({ time: new Date(2026, 11, 11, 23, 59, 40) });
   await p.goto(url);

@@ -4,7 +4,7 @@ import { ArrowDownToLine, RotateCw, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../assets/logo.webp';
-import { LiquidGlass } from '../glass/LiquidGlass';
+import { Glass } from '../glass/Glass';
 import { useBackHandler, useToast } from '../glass/ui';
 import { haptic, isNative, openUrl } from '../lib/native';
 import {
@@ -54,7 +54,7 @@ export function UpdateCard() {
   }, []);
 
   useEffect(() => {
-    justUpdated().then((v) => { if (v) toast(`812 atualizado para v${v}`); });
+    justUpdated().then((v) => { if (v) toast(`Misanthropy atualizado para v${v}`); });
     const t = setTimeout(() => check(), 1600);
     const manual = () => check(true, true);
     window.addEventListener('update:check', manual);
@@ -113,8 +113,8 @@ export function UpdateCard() {
   const status =
     phase === 'download' ? `Baixando · ${mb(loaded)} de ${mb(rel?.apkSize ?? 0)}`
     : phase === 'verify' ? 'Verificando assinatura e SHA-256'
-    : phase === 'install' ? 'Instalando · o 812 reinicia sozinho'
-    : phase === 'permission' ? 'Permita "instalar apps" para o 812 e volte'
+    : phase === 'install' ? 'Instalando · o app reinicia sozinho'
+    : phase === 'permission' ? 'Permita "instalar apps" para o Misanthropy e volte'
     : phase === 'error' ? err
     : '';
   const fill = phase === 'download' ? Math.max(pct, 0.015) : phase === 'error' || phase === 'permission' ? pct : 1;
@@ -132,8 +132,7 @@ export function UpdateCard() {
             onDragEnd={(_, i) => { if (i.offset.y > 70 || i.velocity.y > 500) later(); }}
             style={{ position: 'fixed', left: 10, right: 10, bottom: 'calc(var(--sab) + 10px)', zIndex: 300, y, opacity: fade, maxWidth: 460, margin: '0 auto' }}
           >
-            <LiquidGlass borderRadius="34px" bevel={0.16} refraction={0.6} frost={26} edgeHighlight={0.7}
-              tint="rgba(26,26,29,.88)" shadowIntensity="lg" glowIntensity="md" style={{ padding: '10px 16px 16px' }}>
+            <Glass float borderRadius="34px" tint="rgba(26,26,29,.8)" style={{ padding: '10px 16px 16px' }}>
               <div style={{ position: 'relative', zIndex: 2 }}>
                 <div style={{ width: 36, height: 5, borderRadius: 3, background: 'rgba(255,255,255,.22)', margin: '0 auto 12px' }} />
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -161,10 +160,9 @@ export function UpdateCard() {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
                   <motion.button whileTap={{ scale: 0.96 }} onClick={later} aria-label={phase === 'download' ? 'Cancelar' : 'Mais tarde'}
                     disabled={phase === 'verify' || phase === 'install'} style={{ height: 48, borderRadius: 999 }}>
-                    <LiquidGlass borderRadius="999px" width="100%" height="100%" bevel={0.35} refraction={1.1} frost={6} edgeHighlight={0.9}
-                      tint="rgba(255,255,255,.16)" shadowIntensity="sm" glowIntensity="md" style={{ display: 'grid', placeItems: 'center' }}>
+                    <Glass strong borderRadius="999px" width="100%" height="100%" tint="rgba(255,255,255,.12)" style={{ display: 'grid', placeItems: 'center' }}>
                       <span style={{ position: 'relative', zIndex: 2, fontWeight: 600, fontSize: 15.5, color: '#fff' }}>{phase === 'download' ? 'Cancelar' : 'Mais tarde'}</span>
-                    </LiquidGlass>
+                    </Glass>
                   </motion.button>
                   <motion.button whileTap={{ scale: 0.96 }} className="btn-beige" disabled={busy}
                     onClick={() => (phase === 'permission' ? install() : update())}>
@@ -199,7 +197,7 @@ export function UpdateCard() {
                   )}
                 </AnimatePresence>
               </div>
-            </LiquidGlass>
+            </Glass>
           </motion.div>
         </>
       )}

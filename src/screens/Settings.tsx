@@ -62,8 +62,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <div className="group">
         <div className="row">
           <IconTile color="#BF5AF2"><Sparkles size={18} color="#fff" /></IconTile>
-          <span className="grow"><div className="title">Refração Liquid Glass</div><div className="sub">Desligue se o aparelho esquentar</div></span>
-          <GlassSwitch label="Refração Liquid Glass" checked={s.glass === 'max'} onCheckedChange={(v) => update((x) => { x.settings.glass = v ? 'max' : 'balanced'; })} />
+          <span className="grow"><div className="title">Desfoque do vidro</div><div className="sub">Barra e painéis translúcidos · desligue para poupar bateria</div></span>
+          <GlassSwitch label="Desfoque do vidro" checked={s.glass === 'max'} onCheckedChange={(v) => update((x) => { x.settings.glass = v ? 'max' : 'balanced'; })} />
         </div>
         <div className="row">
           <IconTile color="#FF9F0A"><Vibrate size={18} color="#fff" /></IconTile>
@@ -104,7 +104,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         if (!f) return;
         try {
           const data = JSON.parse(await f.text());
-          if (typeof data !== 'object' || data === null || data.v !== 1) throw new Error('arquivo não é um backup do 812');
+          if (typeof data !== 'object' || data === null || data.v !== 1) throw new Error('arquivo não é um backup do Misanthropy');
           if (await confirm({ title: 'Substituir dados?', message: 'Os dados atuais serão trocados pelos do backup.', confirm: 'Importar', destructive: true })) {
             replaceState(data);
             haptic.success(); toast('Backup restaurado');
@@ -122,7 +122,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <div className="card" style={{ marginTop: 22, display: 'flex', gap: 12 }}>
         <Info size={20} color="var(--label2)" />
         <div className="footnote">
-          812 · v{__APP_VERSION__}. Liquid Glass baseado em ui-layouts/uilayouts (licença MIT). Ícones Lucide (ISC). Fontes Inter e Source Serif 4 (OFL).
+          Misanthropy · v{__APP_VERSION__}. Ícones Lucide (ISC). Fontes Inter e Source Serif 4 (OFL).
           Tudo fica salvo só no seu aparelho; a pesquisa consulta Reddit, Google, Yahoo, Brave, Mojeek, DuckDuckGo, Europe PMC, PubMed, Wikipedia e YouTube diretamente.
         </div>
       </div>
@@ -144,7 +144,7 @@ function Reminders() {
     if (turningOn && isNative && !(await notificationsAllowed())) {
       const ok = await askNotifications();
       setAllowed(ok);
-      if (!ok) { toast('Permita notificações do 812 nas configurações do Android'); return; }
+      if (!ok) { toast('Permita notificações do Misanthropy nas configurações do Android'); return; }
     }
     update((x) => { Object.assign(x.settings.reminders, p); });
   };
@@ -249,7 +249,7 @@ function VersionRow() {
   return (
     <button className="row" onClick={() => window.dispatchEvent(new Event('update:check'))}>
       <IconTile color="#8E8E93"><RefreshCw size={18} color="#fff" /></IconTile>
-      <span className="grow"><div className="title">Procurar atualização</div><div className="sub">812 v{v || '…'}</div></span>
+      <span className="grow"><div className="title">Procurar atualização</div><div className="sub">Misanthropy v{v || '…'}</div></span>
     </button>
   );
 }

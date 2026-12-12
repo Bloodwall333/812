@@ -94,7 +94,7 @@ export async function exportBackup(json: string) {
   const name = `812-backup-${new Date().toISOString().slice(0, 10)}.json`;
   if (isNative) {
     const res = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
-    try { await Share.share({ title: 'Backup 812', files: [res.uri], dialogTitle: 'Salvar backup' }); } catch { /* user closed */ }
+    try { await Share.share({ title: 'Backup Misanthropy', files: [res.uri], dialogTitle: 'Salvar backup' }); } catch { /* user closed */ }
     try {
       await Filesystem.writeFile({ path: name, data: json, directory: Directory.Documents, encoding: Encoding.UTF8 });
     } catch { /* Documents may be restricted; the share sheet copy is enough */ }

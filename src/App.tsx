@@ -7,9 +7,11 @@ import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffec
 const loadNotes = () => import('./screens/Notes');
 const loadResearch = () => import('./screens/Research');
 const loadSettings = () => import('./screens/Settings');
+const loadChat = () => import('./screens/Chat');
 const Notes = lazy(() => loadNotes().then((m) => ({ default: memo(m.Notes) })));
 const Research = lazy(() => loadResearch().then((m) => ({ default: memo(m.Research) })));
 const Settings = lazy(() => loadSettings().then((m) => ({ default: m.Settings })));
+const Chat = lazy(() => loadChat().then((m) => ({ default: memo(m.Chat) })));
 
 /** One screen crashing never takes the others down; the user can retry in place. */
 class TabBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -33,7 +35,6 @@ import { runFab, runFabSoon } from './components/Screen';
 import { Intro } from './components/Intro';
 import { TabBar, type TabId } from './components/TabBar';
 import { UpdateCard } from './components/UpdateCard';
-import { GlassQualityContext } from './glass/LiquidGlass';
 import { handleBack, OverlayProvider, useToast } from './glass/ui';
 import { isNative } from './lib/native';
 import { flush, useStore } from './lib/store';
@@ -42,6 +43,7 @@ import { Training as TrainingScreen } from './screens/Training';
 import { holdMoving, installPerfGovernor } from './lib/perf';
 import { dailyBackup, installDurableStore } from './lib/persist';
 import { installReminders } from './lib/reminders';
+import { installKeyboard } from './lib/keyboard';
 import { addWater } from './screens/Home';
 import { getState } from './lib/store';
 
@@ -49,8 +51,9 @@ import { getState } from './lib/store';
 const Home = memo(HomeScreen);
 const Training = memo(TrainingScreen);
 installPerfGovernor();
+installKeyboard();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas'];
+const ORDER: TabId[] = ['home', 'treino', 'chat', 'pesquisa', 'notas'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -68,6 +71,7 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
       } else if (what === 'treino') { go('treino'); runFabSoon('treino'); }
       else if (what === 'nota') { go('notas'); runFabSoon('notas'); }
       else if (what === 'pesquisa') go('pesquisa');
+      else if (what === 'chat') go('chat');
     };
     CapApp.getLaunchUrl().then((r) => { if (r?.url) open(r.url); }).catch(() => {});
     const sub = CapApp.addListener('appUrlOpen', (e) => open(e.url));
@@ -107,7 +111,7 @@ export default function App() {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    idle(() => { loadResearch(); loadNotes(); loadSettings(); });
+    idle(() => { loadChat(); loadResearch(); loadNotes(); loadSettings(); });
   }, []);
 
   const go = useCallback((t: TabId) => {
@@ -139,17 +143,13 @@ export default function App() {
     return () => { subs.forEach((p) => p.then((h) => h.remove()).catch(() => {})); };
   }, []);
 
-  // repaint lenses of the screen that just became visible
-  useEffect(() => {
-    const t = setTimeout(() => window.dispatchEvent(new Event('glass:refresh')), 30);
-    return () => clearTimeout(t);
-  }, [tab]);
+  // "Desfoque" setting: floating glass keeps its backdrop blur, or turns opaque
+  useEffect(() => { document.documentElement.dataset.blur = glass === 'max' ? 'on' : 'off'; }, [glass]);
 
   const dir = ORDER.indexOf(tab) >= prevIndex.current ? 1 : -1;
 
   return (
-    <GlassQualityContext.Provider value={glass}>
-      <OverlayProvider>
+    <OverlayProvider>
         <main style={{ position: 'fixed', inset: 0 }}>
           {ORDER.map((id) => {
             if (!visited.has(id)) return null;
@@ -170,6 +170,7 @@ export default function App() {
                   <Suspense fallback={null}>
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
+                    {id === 'chat' && <Chat active={on} />}
                     {id === 'pesquisa' && <Research active={on} />}
                     {id === 'notas' && <Notes active={on} />}
                   </Suspense>
@@ -178,15 +179,15 @@ export default function App() {
             );
           })}
         </main>
-        <div className="edge-top" />
-        <div className="edge-bottom" />
+        {/* the chat draws its own header fade and keeps its composer above everything */}
+        <div className="edge-top" style={{ opacity: tab === 'chat' ? 0 : 1 }} />
+        <div className="edge-bottom" style={{ opacity: tab === 'chat' ? 0 : 1 }} />
         <TabBar tab={tab} onChange={go} onFab={fab} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />
         <SaveErrorWatch />
         <SystemBridge go={go} />
         {intro && <Intro onDone={endIntro} />}
-      </OverlayProvider>
-    </GlassQualityContext.Provider>
+    </OverlayProvider>
   );
 }

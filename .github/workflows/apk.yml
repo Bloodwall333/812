@@ -1,4 +1,4 @@
-name: APK 812
+name: APK Misanthropy
 
 # Every push: typecheck, build and a signed, verified APK (artifact).
 # A GitHub Release (what the in-app updater installs) is published only when:
@@ -162,8 +162,8 @@ jobs:
             echo "::warning::Certificado $CERT ≠ chave oficial. Este APK NÃO instala por cima do 812 do celular e não será publicado."
           fi
           mkdir -p out
-          cp "$APK" "out/812-v$VERSION.apk"
-          (cd out && sha256sum "812-v$VERSION.apk" > "812-v$VERSION.apk.sha256")
+          cp "$APK" "out/Misanthropy-v$VERSION.apk"
+          (cd out && sha256sum "Misanthropy-v$VERSION.apk" > "Misanthropy-v$VERSION.apk.sha256")
           cp signature.txt out/assinatura.txt
           cat out/*.sha256
 
@@ -191,7 +191,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: 812-v${{ steps.ver.outputs.version }}-${{ github.run_number }}
+          name: Misanthropy-v${{ steps.ver.outputs.version }}-${{ github.run_number }}
           path: out/*
           if-no-files-found: error
           retention-days: 14
@@ -201,7 +201,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
-          name: 812 v${{ steps.ver.outputs.version }}
+          name: Misanthropy v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           body_path: release-body.md

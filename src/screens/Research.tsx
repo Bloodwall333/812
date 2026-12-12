@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen, useFab } from '../components/Screen';
-import { LiquidGlass } from '../glass/LiquidGlass';
+import { Glass } from '../glass/Glass';
 import { GlassSwitch, Segmented, Sheet, useConfirm, useToast } from '../glass/ui';
 import { daysBetween, relTime, shortDate, todayKey } from '../lib/date';
 import { haptic, openUrl, shareText } from '../lib/native';
@@ -108,8 +108,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
     <div>
       {/* glass search field */}
       <form onSubmit={(e) => { e.preventDefault(); go(q); }}>
-        <LiquidGlass borderRadius="999px" height="48px" bevel={0.32} refraction={1.1} frost={2} edgeHighlight={0.85}
-          shadowIntensity="sm" glowIntensity="md" tint="rgba(255,255,255,.09)"
+        <Glass borderRadius="999px" height="48px" strong
           style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 0 18px' }}>
           <Search size={19} color="var(--label2)" style={{ position: 'relative', zIndex: 2 }} />
           <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="minoxidil, bimatoprosta, hidrocortisona…"
@@ -126,7 +125,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
               color: showSources ? '#000' : 'var(--label2)', background: showSources ? 'var(--glass-white)' : 'transparent', transition: 'all .2s' }}>
             <SlidersHorizontal size={17} />
           </button>
-        </LiquidGlass>
+        </Glass>
       </form>
 
       {/* provider toggles (hidden by default) */}
@@ -349,7 +348,7 @@ function SavedPane() {
           </div>
         </div>
       ))}
-      <button className="pill wide" onClick={() => shareText('Links salvos · 812', saved.map((s) => `• ${s.title}\n  ${s.url}`).join('\n'))}>Compartilhar lista</button>
+      <button className="pill wide" onClick={() => shareText('Links salvos · Misanthropy', saved.map((s) => `• ${s.title}\n  ${s.url}`).join('\n'))}>Compartilhar lista</button>
     </div>
   );
 }
@@ -518,7 +517,7 @@ function ProtocolSheet({ value, onClose, onResearch }: { value: Protocol | 'new'
                 e.target.value = '';
                 if (!/^\d{2}:\d{2}$/.test(v)) return;
                 setForm((f) => (f.times.includes(v) ? f : { ...f, times: [...f.times, v].sort() }));
-                if (!(await notificationsAllowed()) && !(await askNotifications())) toast('Permita notificações do 812 para receber o lembrete');
+                if (!(await notificationsAllowed()) && !(await askNotifications())) toast('Permita notificações do Misanthropy para receber o lembrete');
               }} />
           </label>
         )}

@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Droplet, Flame, GlassWater, Minus, Plus, Settings2, Trash2, Undo2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronRight, Droplet, GlassWater, Minus, Plus, Settings2, Trash2, Undo2 } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import hero from '../assets/hero.jpg';
 import { Belt } from '../components/Belt';
+import { DotDigits } from '../components/DotDigits';
 import { Screen, useFab } from '../components/Screen';
-import { LiquidGlass } from '../glass/LiquidGlass';
-import { GlassButton, GlassSlider, Ring, Sheet, spring, Stepper, useConfirm, useToast } from '../glass/ui';
-import { daysBetween, longDate, startOfWeek, streak, time, todayKey } from '../lib/date';
+import { GlassButton, GlassSlider, GlassSwitch, Sheet, spring, Stepper, useConfirm, useToast } from '../glass/ui';
+import { addDays, daysBetween, longDate, startOfWeek, streak, time, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
 import { useToday } from '../lib/useToday';
 import { getState, uid, update, useStore, type Counter } from '../lib/store';
@@ -15,26 +15,51 @@ import { SessionSheet } from './Training';
 
 const COUNTER_COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#FF375F', '#64D2FF', '#FFD60A', '#FFFFFF'];
 
-/** Hero lens scale: 1 on ≥ 412 dp phones, down to .76 on 320 dp ones (same look, no overlap). */
-function useViewportScale() {
-  const get = () => Math.min(1, Math.max(0.76, window.innerWidth / 412));
-  const [k, setK] = useState(get);
-  useEffect(() => {
-    const on = () => setK(get());
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
-  return k;
-}
-
 export function addWater(ml: number) {
   const entry = { id: uid(), t: Date.now(), ml };
   update((s) => { s.water.push(entry); });
   return entry.id;
 }
 
+/** "1,25" style liters for the dot display */
+const liters = (ml: number) => {
+  const l = ml / 1000;
+  return (l >= 10 ? l.toFixed(1) : l.toFixed(ml % 100 ? 2 : 1)).replace('.', ',');
+};
+
+/** dotted half-circle arcs with today's entries sitting on them, by time of day (06h → 24h) */
+function DayArcs({ points, color = '#fff' }: { points: number[]; color?: string }) {
+  const W = 300, H = 110;
+  const arcs = [{ cx: 70, r: 64 }, { cx: 150, r: 74 }, { cx: 232, r: 64 }];
+  const onArc = (f: number) => {
+    // walk along the three arcs left → right
+    const seg = Math.min(2, Math.floor(f * 3)), u = f * 3 - seg, a = arcs[seg];
+    const ang = Math.PI - u * Math.PI;
+    return [a.cx + a.r * Math.cos(ang), H - a.r * Math.sin(ang)];
+  };
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax meet" className="arcs" aria-hidden>
+      {arcs.map((a, i) => (
+        <path key={i} d={`M ${a.cx - a.r} ${H} A ${a.r} ${a.r} 0 0 1 ${a.cx + a.r} ${H}`} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="1" strokeDasharray="1.5 4" />
+      ))}
+      {points.map((f, i) => { const [x, y] = onArc(Math.min(0.999, Math.max(0, f))); return <circle key={i} cx={x} cy={y} r="3.4" fill={color} />; })}
+    </svg>
+  );
+}
+
+function Ticks({ days, today, n = 24, accent = '#D7FF3A' }: { days: Set<string>; today: string; n?: number; accent?: string }) {
+  return (
+    <div className="ticks" aria-hidden>
+      {Array.from({ length: n }, (_, i) => {
+        const k = addDays(today, i - n + 1);
+        const isToday = i === n - 1;
+        return <span key={k} className={(days.has(k) ? 'on' : '') + (isToday ? ' now' : '')} style={isToday ? { background: accent } : undefined} />;
+      })}
+    </div>
+  );
+}
+
 export function Home({ active, openSettings, goTo }: { active: boolean; openSettings: () => void; goTo: (t: 'treino' | 'pesquisa') => void }) {
-  const k = useViewportScale();
   const settings = useStore((s) => s.settings);
   const water = useStore((s) => s.water);
   const sessions = useStore((s) => s.sessions);
@@ -43,12 +68,13 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
   const protocols = useStore((s) => s.protocols);
   const toast = useToast();
   const confirm = useConfirm();
-  const photo = useRef<HTMLImageElement>(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [customMl, setCustomMl] = useState(settings.cupSize);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [counterEdit, setCounterEdit] = useState<Counter | 'new' | null>(null);
   const [pulse, setPulse] = useState(0);
+  const [page, setPage] = useState(0);
+  const rail = useRef<HTMLDivElement>(null);
 
   const today = useToday();
   const todayWater = useMemo(() => water.filter((w) => todayKey(new Date(w.t)) === today).sort((a, b) => b.t - a.t), [water, today]);
@@ -62,9 +88,22 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
   const weekCount = useMemo(() => new Set(sessions.filter((s) => s.date >= weekStart).map((s) => s.date)).size, [sessions, weekStart]);
   const trainedToday = days.has(today);
   const activeProtocols = protocols.filter((p) => p.active);
+  const dosesToday = activeProtocols.filter((p) => p.doses.includes(today)).length;
   const remindersOn = settings.reminders.water;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const nextWater = useMemo(() => (remindersOn ? nextOf(planReminders(getState()), 'water') : null), [remindersOn, water, settings, today]);
+
+  const waterByDay = useMemo(() => {
+    const m = new Map<string, number>();
+    water.forEach((w) => { const k = todayKey(new Date(w.t)); m.set(k, (m.get(k) ?? 0) + w.ml); });
+    return m;
+  }, [water]);
+  const avg7 = useMemo(() => {
+    let sum = 0, n = 0;
+    for (let i = 1; i <= 7; i++) { const v = waterByDay.get(addDays(today, -i)) ?? 0; sum += v; if (v) n++; }
+    return n ? Math.round(sum / 7) : 0;
+  }, [waterByDay, today]);
+  const last7 = useMemo(() => Array.from({ length: 7 }, (_, i) => waterByDay.get(addDays(today, i - 6)) ?? 0), [waterByDay, today]);
 
   const drink = (ml: number) => {
     const before = total;
@@ -79,117 +118,112 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
 
   const week = useMemo(() => {
     const ws = startOfWeek(today);
-    const waterByDay = new Map<string, number>();
-    water.forEach((w) => { const k = todayKey(new Date(w.t)); waterByDay.set(k, (waterByDay.get(k) ?? 0) + w.ml); });
     return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(ws + 'T12:00:00'); d.setDate(d.getDate() + i);
-      const k = todayKey(d);
+      const k = addDays(ws, i);
+      const d = new Date(k + 'T12:00:00');
       return { k, day: d.getDate(), dow: d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '').slice(0, 3),
         today: k === today, future: k > today, trained: days.has(k), water: (waterByDay.get(k) ?? 0) >= settings.waterGoal };
     });
-  }, [today, days, water, settings.waterGoal]);
+  }, [today, days, waterByDay, settings.waterGoal]);
 
   const hour = new Date().getHours(); // re-evaluated on every render (state, resume, midnight)
   const greet = hour < 5 ? 'Boa madrugada' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+
+  const arcPoints = todayWater.map((w) => { const d = new Date(w.t); return (d.getHours() + d.getMinutes() / 60 - 6) / 18; });
+  const presets = settings.presets.filter((p) => p !== settings.cupSize).slice(0, 2);
+  const onRail = () => {
+    const el = rail.current;
+    if (!el) return;
+    const w = el.firstElementChild ? (el.firstElementChild as HTMLElement).offsetWidth + 12 : el.clientWidth;
+    const i = Math.round(el.scrollLeft / w);
+    if (i !== page) { setPage(i); haptic.select(); }
+  };
+  const goPage = (i: number) => {
+    const el = rail.current, c = el?.children[i] as HTMLElement | undefined;
+    if (el && c) el.scrollTo({ left: c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' });
+  };
 
   return (
     <Screen
       active={active}
       title={settings.name ? `${greet}, ${settings.name}` : greet}
       subtitle={longDate()}
-      glow="#64D2FF"
+      glow="#3D6BFF"
       right={<GlassButton label="Ajustes" onClick={openSettings}><Settings2 size={20} /></GlassButton>}
     >
-      {/* ───── week strip ───── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, marginBottom: 14 }}>
+      {/* ───── week: date tiles ───── */}
+      <div className="date-tiles">
         {week.map((w) => (
-          <div key={w.k} style={{ display: 'grid', justifyItems: 'center', gap: 4 }}>
-            <span className="caption" style={{ fontSize: 10.5, textTransform: 'uppercase', color: w.today ? '#fff' : 'var(--label3)' }}>{w.dow}</span>
-            <span className="mono" style={{ width: 36, height: 36, borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 600,
-              background: w.trained ? 'var(--glass-white)' : w.today ? 'radial-gradient(120% 100% at 50% 0%, rgba(100,210,255,.32), rgba(100,210,255,.12))' : 'var(--glass)', color: w.trained ? '#000' : w.future ? 'var(--label3)' : '#fff',
-              boxShadow: w.today ? '0 0 0 1.5px #64D2FF' : 'none' }}>{w.day}</span>
-            <span style={{ width: 4, height: 4, borderRadius: 9, background: w.water ? '#64D2FF' : 'transparent' }} />
+          <div key={w.k} className={'date-tile' + (w.today ? ' today' : '') + (w.future ? ' future' : '')}>
+            <span className="dt-num mono">{w.day}</span>
+            <span className="dt-dow">{w.dow}</span>
+            <span className="dt-dots">
+              <i style={{ background: w.trained ? '#30D158' : 'transparent' }} />
+              <i style={{ background: w.water ? '#64D2FF' : 'transparent' }} />
+            </span>
           </div>
         ))}
       </div>
 
-      {/* ───── Water hero over the real photo ───── */}
-      <div style={{ position: 'relative', borderRadius: 34, overflow: 'hidden', height: 300, isolation: 'isolate',
-        boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08), 0 20px 50px rgba(0,0,0,.7)' }}>
-        <img ref={photo} src={hero} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,.1) 0%, rgba(0,0,0,.05) 40%, rgba(0,0,0,.75) 100%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', top: 16, left: 18, right: 18, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Droplet size={16} fill="#64D2FF" color="#64D2FF" />
-          <span style={{ fontWeight: 600, fontSize: 15, textShadow: '0 1px 6px #000' }}>Hidratação</span>
-          <span style={{ flex: 1 }} />
-          {(last || nextWater) && <span className="footnote" style={{ color: '#fff', textShadow: '0 1px 6px #000' }}>
-            {[last && `último ${time(last.t)}`, nextWater && `próximo ${time(nextWater)}`].filter(Boolean).join(' · ')}
-          </span>}
-        </div>
-
-        <div style={{ position: 'absolute', left: 14, bottom: 76, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width={`${Math.round(112 * k)}px`} height={`${Math.round(112 * k)}px`} bevel={0.2} refraction={1}
-            frost={6} edgeHighlight={0.9} shadowIntensity="md" glowIntensity="md" style={{ display: 'grid', placeItems: 'center' }}>
-            <span style={{ position: 'relative', zIndex: 2 }}>
-              <Ring value={pct} size={Math.round(102 * k)} stroke={8} color={pct >= 1 ? '#30D158' : '#64D2FF'}>
-                <div>
-                  <motion.div key={pulse} initial={{ scale: 1.25 }} animate={{ scale: 1 }} transition={spring}
-                    className="mono" style={{ fontSize: Math.round(20 * k), fontWeight: 700, letterSpacing: '-.03em', textShadow: '0 1px 8px #000' }}>
-                    {total >= 1000 ? (total / 1000).toFixed(total % 1000 ? 2 : 1).replace('.', ',') + ' L' : total + ' ml'}
-                  </motion.div>
-                  <div className="caption" style={{ color: 'rgba(255,255,255,.8)' }}>de {(settings.waterGoal / 1000).toString().replace('.', ',')} L</div>
-                </div>
-              </Ring>
-            </span>
-          </LiquidGlass>
-          <div style={{ textShadow: '0 1px 8px #000', minWidth: 0, maxWidth: `calc(100vw - ${32 + Math.round(112 * k) + Math.round(96 * k) + 58}px)` }}>
-            <div style={{ fontWeight: 700, letterSpacing: '-.03em' }} className="mono hero-pct">{Math.round(pct * 100)}%</div>
-            <div className="footnote" style={{ color: 'rgba(255,255,255,.85)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {pct >= 1 ? 'meta concluída' : `faltam ${Math.max(0, settings.waterGoal - total)} ml`}
-            </div>
-            <div className="footnote hero-cups" style={{ color: 'rgba(255,255,255,.65)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{todayWater.length} {todayWater.length === 1 ? 'copo' : 'copos'} hoje</div>
+      {/* ───── metric carousel ───── */}
+      <div ref={rail} className="rail" onScroll={onRail}>
+        <section className="glow-card g-water" aria-label="Água hoje">
+          <div className="gc-head">
+            <span><Droplet size={14} fill="currentColor" /> Água hoje</span>
+            <span className="gc-aside mono">{last ? `último ${time(last.t)}` : nextWater ? `próximo ${time(nextWater)}` : `meta ${liters(settings.waterGoal)} L`}</span>
           </div>
-        </div>
+          <div className="gc-num">
+            <motion.div key={pulse} initial={{ scale: 1.08, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} transition={spring}>
+              <DotDigits value={liters(total)} dot={7} label={`${total} ml`} />
+            </motion.div>
+            <div className="gc-unit">litros · <span className="hero-pct mono">{Math.round(pct * 100)}%</span> da meta</div>
+          </div>
+          <DayArcs points={arcPoints} />
+          <div className="gc-foot">{pct >= 1 ? 'meta concluída' : `faltam ${Math.max(0, settings.waterGoal - total)} ml`} · {todayWater.length} {todayWater.length === 1 ? 'copo' : 'copos'}</div>
+        </section>
 
-        {/* big drink button */}
-        <motion.button whileTap={{ scale: 1.12 }} transition={spring} onClick={() => drink(settings.cupSize)}
-          aria-label={`Bebi ${settings.cupSize} ml`}
-          style={{ position: 'absolute', right: 16, bottom: 84 + Math.round(8 * (1 - k)), width: Math.round(96 * k), height: Math.round(96 * k), borderRadius: 999 }}>
-          <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.24} refraction={1.25}
-            frost={0} edgeHighlight={1} shadowIntensity="lg" glowIntensity="lg" style={{ display: 'grid', placeItems: 'center' }}>
-            <span style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', gap: 2, textShadow: '0 1px 8px #000a' }}>
-              <GlassWater size={Math.round(30 * k)} strokeWidth={2} />
-              <span style={{ fontWeight: 700, fontSize: 15 }}>+{settings.cupSize}</span>
-            </span>
-          </LiquidGlass>
-        </motion.button>
+        <section className="glow-card g-week" aria-label="Semana de treino" onClick={() => goTo('treino')}>
+          <div className="gc-head"><span>Semana</span><span className="gc-aside">treinos</span></div>
+          <div className="gc-num">
+            <DotDigits value={`${weekCount}/${settings.trainingGoalWeek}`} dot={7} label={`${weekCount} de ${settings.trainingGoalWeek} treinos`} />
+            <div className="gc-unit">{weekCount >= settings.trainingGoalWeek ? 'meta da semana batida' : `faltam ${settings.trainingGoalWeek - weekCount} pra meta`}</div>
+          </div>
+          <div className="week-bars">
+            {week.map((w) => <span key={w.k} className={(w.trained ? 'on' : '') + (w.today ? ' now' : '')}><i />{w.dow.slice(0, 1)}</span>)}
+          </div>
+        </section>
 
-        {/* presets row */}
-        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 14, display: 'flex', gap: 8 }}>
-          {settings.presets.filter((p) => p !== settings.cupSize).slice(0, 3).map((ml) => (
-            <motion.button key={ml} whileTap={{ scale: 1.1 }} transition={spring} onClick={() => drink(ml)} aria-label={`Bebi ${ml} ml`}
-              style={{ flex: 1, height: 50, borderRadius: 999 }}>
-              <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.1}
-                frost={4} edgeHighlight={0.8} shadowIntensity="sm" glowIntensity="sm" style={{ display: 'grid', placeItems: 'center' }}>
-                <span style={{ position: 'relative', zIndex: 2, fontWeight: 600, fontSize: 15, textShadow: '0 1px 6px #000a' }}>{ml} ml</span>
-              </LiquidGlass>
-            </motion.button>
-          ))}
-          <motion.button whileTap={{ scale: 1.1 }} transition={spring} onClick={() => { setCustomMl(settings.cupSize); setCustomOpen(true); }}
-            aria-label="Quantidade personalizada" style={{ width: 50, height: 50, borderRadius: 999, flexShrink: 0 }}>
-            <LiquidGlass rim="classic" backdropImage={photo} borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.1}
-              frost={4} edgeHighlight={0.8} shadowIntensity="sm" glowIntensity="sm" style={{ display: 'grid', placeItems: 'center' }}>
-              <Plus size={22} style={{ position: 'relative', zIndex: 2 }} />
-            </LiquidGlass>
-          </motion.button>
-        </div>
+        <section className="glow-card g-total" aria-label="Jornada" onClick={() => goTo('treino')}>
+          <div className="gc-head"><span>Jornada</span><span className="gc-aside">{belt.degrees ? `${belt.degrees}º grau` : 'faixa'}</span></div>
+          <div className="gc-num">
+            <DotDigits value={String(days.size)} dot={7} label={`${days.size} dias de treino`} />
+            <div className="gc-unit">{days.size === 1 ? 'dia de treino' : 'dias de treino'}</div>
+          </div>
+          <div style={{ marginTop: 'auto' }}><Belt color={belt.color} degrees={belt.degrees} height={30} /></div>
+        </section>
+      </div>
+      <div className="page-dots" role="tablist" aria-label="Cartões">
+        {[0, 1, 2].map((i) => <button key={i} role="tab" aria-selected={page === i} aria-label={`Cartão ${i + 1}`} onClick={() => goPage(i)} className={page === i ? 'on' : ''} />)}
       </div>
 
-      {/* ───── Today's water log ───── */}
+      {/* ───── water dock ───── */}
+      <div className="dock">
+        {presets.map((ml) => (
+          <motion.button key={ml} whileTap={{ scale: 0.94 }} className="dock-chip" onClick={() => drink(ml)} aria-label={`Bebi ${ml} ml`}>{ml}</motion.button>
+        ))}
+        <motion.button whileTap={{ scale: 0.96 }} className="cta" onClick={() => drink(settings.cupSize)} aria-label={`Bebi ${settings.cupSize} ml`}>
+          <GlassWater size={18} strokeWidth={2.2} /> +{settings.cupSize} ml
+        </motion.button>
+        <motion.button whileTap={{ scale: 0.92 }} className="dock-chip round" onClick={() => { setCustomMl(settings.cupSize); setCustomOpen(true); }} aria-label="Quantidade personalizada">
+          <Plus size={20} />
+        </motion.button>
+      </div>
+
+      {/* ───── today's water log ───── */}
       <AnimatePresence initial={false}>
         {todayWater.length > 0 && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-            <div className="chips" style={{ marginTop: 12 }}>
+            <div className="chips" style={{ marginTop: 10 }}>
               {todayWater.slice(0, 20).map((w) => (
                 <motion.button layout key={w.id} className="pill" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring}
                   onClick={async () => {
@@ -206,50 +240,43 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
         )}
       </AnimatePresence>
 
-      {/* ───── Training summary ───── */}
-      <div className="section-title">Treino <small onClick={() => goTo('treino')} role="button">Abrir</small></div>
-      <div className="card">
-        <Belt color={belt.color} degrees={belt.degrees} height={40} />
-        <div className="grid2" style={{ marginTop: 12, gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-          <div>
-            <div className="stat" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Flame size={22} color={st > 0 ? '#FF9F0A' : 'var(--label3)'} fill={st > 0 ? '#FF9F0A' : 'none'} />{st}
-            </div>
-            <div className="footnote">sequência</div>
+      {/* ───── bento ───── */}
+      <div className="bento">
+        <section className="tile t-streak" aria-label="Sequência">
+          <div className="tile-head">Sequência</div>
+          <div className="tile-num">
+            <DotDigits value={String(st)} dot={5} />
+            <span>{st === 1 ? 'dia' : 'dias'}</span>
           </div>
-          <div>
-            <div className="stat">{weekCount}<small>/{settings.trainingGoalWeek}</small></div>
-            <div className="footnote">esta semana</div>
+          <img src={hero} alt="" className="tile-photo" />
+          <Ticks days={days} today={today} />
+        </section>
+
+        <section className="tile t-train" aria-label="Treino hoje">
+          <div className="tile-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span>Treino hoje</span>
+            <GlassSwitch label="Treinei hoje" checked={trainedToday}
+              onCheckedChange={(v) => { if (v) setSessionOpen(true); else { goTo('treino'); toast('Para desfazer, apague o treino no histórico'); } }} />
           </div>
-          <div>
-            <div className="stat">{days.size}</div>
-            <div className="footnote">dias totais</div>
+          <div className="tile-sub">{trainedToday ? <><Check size={14} /> registrado</> : 'toque pra registrar'}</div>
+        </section>
+
+        <section className="tile t-avg" aria-label="Média de água">
+          <div className="tile-head">Média 7 dias</div>
+          <div className="tile-num">
+            <DotDigits value={liters(avg7)} dot={4} />
+            <span>L</span>
           </div>
-        </div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-          <button className={'pill big wide ' + (trainedToday ? '' : 'on')} onClick={() => setSessionOpen(true)}>
-            {trainedToday ? <><Check size={18} /> Treinou hoje · registrar outro</> : <><Plus size={18} /> Fui treinar hoje</>}
-          </button>
-        </div>
+          <div className="mini-bars" aria-hidden>
+            {last7.map((v, i) => <i key={i} style={{ transform: `scaleY(${Math.max(0.08, Math.min(1, v / settings.waterGoal))})`, opacity: i === 6 ? 1 : 0.7 }} />)}
+          </div>
+        </section>
       </div>
 
-      {/* ───── Custom counters ───── */}
-      <div className="section-title">Contadores <small role="button" onClick={() => setCounterEdit('new')}>Novo</small></div>
-      {counters.length === 0 ? (
-        <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setCounterEdit('new')}>
-          <div style={{ fontWeight: 600 }}>Crie sua própria contagem</div>
-          <div className="footnote" style={{ marginTop: 2 }}>Você define nome, passo e meta.</div>
-        </button>
-      ) : (
-        <div className="grid2">
-          {counters.map((c) => <CounterCard key={c.id} c={c} onEdit={() => setCounterEdit(c)} />)}
-        </div>
-      )}
-
-      {/* ───── Protocol checklist ───── */}
+      {/* ───── protocol checklist ───── */}
       {activeProtocols.length > 0 && (
         <>
-          <div className="section-title">Rotina de hoje <small role="button" onClick={() => goTo('pesquisa')}>Protocolos</small></div>
+          <div className="section-title">Rotina de hoje <small role="button" onClick={() => goTo('pesquisa')}>{dosesToday}/{activeProtocols.length} <ChevronRight size={14} style={{ verticalAlign: -2 }} /></small></div>
           <div className="group">
             {activeProtocols.map((p) => {
               const done = p.doses.includes(today);
@@ -279,12 +306,26 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
         </>
       )}
 
-      {/* ───── Sheets ───── */}
-      <Sheet open={customOpen} onClose={() => setCustomOpen(false)} title="Quanto você bebeu?">
-        <div style={{ textAlign: 'center', margin: '8px 0 4px' }}>
-          <div className="mono" style={{ fontSize: 56, fontWeight: 700, letterSpacing: '-.04em' }}>{customMl}<span style={{ fontSize: 24, color: 'var(--label2)' }}> ml</span></div>
+      {/* ───── custom counters ───── */}
+      <div className="section-title">Contadores <small role="button" onClick={() => setCounterEdit('new')}>Novo</small></div>
+      {counters.length === 0 ? (
+        <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setCounterEdit('new')}>
+          <div style={{ fontWeight: 600 }}>Crie sua própria contagem</div>
+          <div className="footnote" style={{ marginTop: 2 }}>Você define nome, passo e meta.</div>
+        </button>
+      ) : (
+        <div className="grid2">
+          {counters.map((c) => <CounterCard key={c.id} c={c} onEdit={() => setCounterEdit(c)} />)}
         </div>
-        <GlassSlider label="Quantidade em ml" value={customMl} min={50} max={1500} step={10} onValueChange={setCustomMl} accent="#64D2FF" />
+      )}
+
+      {/* ───── sheets ───── */}
+      <Sheet open={customOpen} onClose={() => setCustomOpen(false)} title="Quanto você bebeu?">
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 8, margin: '14px 0 8px' }}>
+          <DotDigits value={String(customMl)} dot={8} label={`${customMl} ml`} />
+          <span className="footnote">mililitros</span>
+        </div>
+        <GlassSlider label="Quantidade em ml" value={customMl} min={50} max={1500} step={10} onValueChange={setCustomMl} accent="#3D8BFF" />
         <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 14px' }}>
           <Stepper value={customMl} onChange={setCustomMl} min={10} max={3000} step={10} suffix=" ml" />
         </div>
@@ -298,7 +339,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
             update((s) => { s.settings.cupSize = customMl; if (!s.settings.presets.includes(customMl)) s.settings.presets = [...s.settings.presets, customMl].sort((a, b) => a - b).slice(-6); });
             toast(`Copo padrão agora é ${customMl} ml`);
           }}>Definir padrão</button>
-          <button className="pill big on" onClick={() => { drink(customMl); setCustomOpen(false); }}><GlassWater size={18} /> Registrar</button>
+          <button className="cta" onClick={() => { drink(customMl); setCustomOpen(false); }}><GlassWater size={18} /> Registrar</button>
         </div>
       </Sheet>
 

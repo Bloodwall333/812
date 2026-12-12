@@ -1,11 +1,9 @@
 /**
  * Runtime performance governor ("diagnóstico automático").
  *
- * 1. Motion flag: while anything scrolls or a tab transition runs, <html data-moving> is set, and
- *    Liquid Glass swaps its SVG refraction for a plain blur (refraction over moving content is the
- *    most expensive thing a WebView can paint). It comes back 160 ms after motion stops.
- * 2. Frame watchdog: frame times are sampled only while moving. If the 75th percentile stays above
- *    budget, the device is moved to the "lite" tier (persisted): no refraction at all, lighter blur.
+ * Frame times are sampled only while something scrolls or a transition runs. If the 75th percentile
+ * stays above budget, the device moves to the "lite" tier (persisted): <html data-tier="lite">
+ * turns every backdrop blur into an opaque surface, the only GPU-heavy effect left in the app.
  */
 
 const TIER_KEY = '812.perf.tier';
@@ -29,7 +27,6 @@ export function setTier(t: Tier, reason?: string) {
   save(TIER_KEY, t);
   if (t === 'full') strikes = 0;
   if (last) { last = { ...last, tier: t, reason }; save(STATS_KEY, JSON.stringify(last)); }
-  window.dispatchEvent(new Event('glass:refresh'));
 }
 
 let still = 0;
@@ -64,15 +61,12 @@ function evaluate() {
 export function markMoving() {
   if (!moving) {
     moving = true;
-    root.dataset.moving = '';
     prev = 0;
     if (!raf) raf = requestAnimationFrame(sample);
   }
   clearTimeout(still);
   still = window.setTimeout(() => {
     moving = false;
-    delete root.dataset.moving;
-    window.dispatchEvent(new Event('glass:refresh'));
   }, 160);
 }
 

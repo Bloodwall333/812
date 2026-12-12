@@ -1,8 +1,7 @@
-- Lembretes de água inteligentes: só no horário que você escolher, esperam um intervalo depois de cada copo e param sozinhos quando bate a meta. Botão "+250 ml" direto na notificação
-- Lembretes de protocolo: defina os horários em cada protocolo e marque "Apliquei" pela própria notificação
-- Lembrete de treino no fim do dia, só se você ainda não registrou
-- Atalhos no ícone: segure o 812 para "+ Água", "Treino" e "Nota"
-- Seus dados agora ficam num arquivo próprio do app, sem o limite de espaço de antes e protegidos se o Android limpar o cache
-- Backup automático todo dia (últimos 14 dias), com restauração em Ajustes
-- Design: subtítulos vivos em Treino, Looksmax e Notas, heatmap com células quadradas, próximo lembrete na água e botões nos estados vazios
-- Testes automáticos em cada versão: se algo quebrar, a atualização nem é publicada
+- Novo nome e nova cara: o app agora é **Misanthropy**, com o novo símbolo no ícone, na abertura e no app inteiro
+- Chat novo: um canto só seu para texto, fotos, vídeos e mensagens de voz. Câmera, gravação de vídeo, galeria e áudio com forma de onda. Tudo guardado na memória privada do aparelho (não no cache, que o Android apaga sozinho), sem conta e sem nuvem
+- Visualizador em tela cheia para fotos e vídeos, com compartilhar e apagar; segure uma mensagem para copiar, compartilhar ou apagar
+- Tela Hoje refeita: dias da semana em blocos, cartões deslizantes com números em matriz de pontos (água, semana, jornada), barra de água com o botão azul e um mosaico com sequência, treino de hoje e média de água dos últimos 7 dias
+- Vidro novo (glassmorphism) no lugar do Liquid Glass: muito mais leve, rolagem e troca de abas mais fluidas, menos bateria
+- Em Ajustes, "Desfoque do vidro" deixa a barra e os painéis opacos se quiser economizar ainda mais
+- Câmera pelo app corrigida (antes podia fechar ao tirar foto)

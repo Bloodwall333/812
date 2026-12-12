@@ -1,17 +1,20 @@
-# 812
+# Misanthropy
 
-App Android pessoal com visual iOS 26/27 **Liquid Glass**, fundo AMOLED (`#000000`).
+App Android pessoal (antigo "812"), glassmorphism leve em CSS sobre fundo AMOLED (`#000000`).
+O `applicationId` continua `app.oitodoze.app812` e o esquema `app812://` também: trocá-los
+impediria a atualização por cima das instalações existentes.
 
 | Aba | O que faz |
 |---|---|
-| **Hoje** | Água com botão grande sobre a foto (refração real WebGL), atalhos de ml, quantidade personalizada, histórico com horário, desfazer. Resumo do treino, contadores que você define, rotina de protocolos do dia. |
+| **Hoje** | Dias da semana em blocos, cartões deslizantes com números em matriz de pontos (água, semana, jornada), barra de água com atalhos de ml, histórico com desfazer, mosaico (sequência, treino de hoje, média de 7 dias), rotina de protocolos e contadores. |
 | **Treino** | Faixa renderizada (cor + graus), sequência/recorde, dias no mês, horas de tatame, heatmap de 18 semanas, modalidades (jiu-jitsu, no-gi, musculação, calistenia, muay thai…), histórico editável, tarefas. |
 | **Looksmax** | Pesquisa em Reddit (subs de looksmax/queda de cabelo/skincare), fóruns (looksmax.org, lookism.net, hairlosstalk, tressless…), estudos (Europe PMC/PubMed), Wikipedia, YouTube e web. A capa à esquerda é o preview real do link (`og:image`). Protocolos com dose, adesão, check-ins de eficácia e efeitos colaterais. Salvos. |
-| **Notas** | Dois blocos (Geral e Treino), documento em liquid glass, modelos, fixar, mover, compartilhar, autosave. |
+| **Chat** | Conversa só sua: texto, fotos (câmera/galeria), vídeos e mensagens de voz com forma de onda. Mídia em `files/chat` (memória privada do app, não o cache), índice atômico `chat/index.json`; no navegador, IndexedDB. |
+| **Notas** | Dois blocos (Geral e Treino), documento em vidro, modelos, fixar, mover, compartilhar, autosave. |
 
 ## Como obter o APK
 
-Todo push dispara o workflow **APK 812** (aba *Actions*): typecheck, build, APK assinado e verificado
+Todo push dispara o workflow **APK Misanthropy** (aba *Actions*): typecheck, build, APK assinado e verificado
 (`apksigner` v2/v3, `zipalign`, SHA-256), enviado como *artifact*.
 
 Uma **Release** (o que o app baixa e instala sozinho) só é publicada quando:

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'app.oitodoze.app812',
-  appName: '812',
+  appName: 'Misanthropy',
   webDir: 'dist',
   backgroundColor: '#000000',
   android: {

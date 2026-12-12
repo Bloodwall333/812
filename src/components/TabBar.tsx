@@ -1,19 +1,20 @@
 import { animate, motion, useMotionValue, useTransform, useVelocity } from 'motion/react';
-import { House, NotebookPen, Plus, ScanFace, Swords } from 'lucide-react';
+import { House, MessageCircle, NotebookPen, Plus, ScanFace, Swords } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { LiquidGlass } from '../glass/LiquidGlass';
+import { Glass } from '../glass/Glass';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 
-export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas';
+export type TabId = 'home' | 'treino' | 'chat' | 'pesquisa' | 'notas';
 export const TABS: { id: TabId; label: string; Icon: typeof House }[] = [
   { id: 'home', label: 'Hoje', Icon: House },
   { id: 'treino', label: 'Treino', Icon: Swords },
+  { id: 'chat', label: 'Chat', Icon: MessageCircle },
   { id: 'pesquisa', label: 'Looksmax', Icon: ScanFace },
   { id: 'notas', label: 'Notas', Icon: NotebookPen },
 ];
 
-const TAB_COLORS: Record<TabId, string> = { home: '#64D2FF', treino: '#30D158', pesquisa: '#BF5AF2', notas: '#FFFFFF' };
+const TAB_COLORS: Record<TabId, string> = { home: '#64D2FF', treino: '#30D158', chat: '#5AA2FF', pesquisa: '#BF5AF2', notas: '#FFFFFF' };
 
 export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: TabId) => void; onFab: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -32,7 +33,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   const hover = useRef(index);
   const press = useRef<{ x: number; id: number } | null>(null);
   const pad = 4;
-  const grow = 6; // lens is a touch wider than its slot so long labels (Looksmax) breathe
+  const grow = 4; // lens is a touch wider than its slot so long labels (Looksmax) breathe
   const slot = w ? (w - pad * 2) / TABS.length : 0;
 
   useLayoutEffect(() => {
@@ -56,9 +57,8 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   };
 
   return (
-    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '0 12px calc(var(--sab) + 12px)', display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none' }}>
-      <LiquidGlass borderRadius="999px" height="58px" bevel={0.3} refraction={1.2} frost={3} edgeHighlight={0.85}
-        shadowIntensity="md" glowIntensity="lg" tint="rgba(30,30,32,.45)" style={{ flex: 1, pointerEvents: 'auto' }}>
+    <div className="tabbar" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '0 12px calc(var(--sab) + 12px)', display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none' }}>
+      <Glass float borderRadius="999px" height="58px" style={{ flex: 1, pointerEvents: 'auto' }}>
         <div
           ref={bar}
           role="tablist"
@@ -111,25 +111,24 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
                 style={{ position: 'relative', display: 'grid', placeItems: 'center', alignContent: 'center', gap: 2,
                   color: on ? TAB_COLORS[id] : 'rgba(255,255,255,.75)', transition: 'color .25s' }}>
                 <motion.span animate={{ scale: on ? 1.06 : 1, y: on ? -1 : 0 }} transition={spring} style={{ display: 'grid', placeItems: 'center' }}>
-                  <Icon size={21} strokeWidth={on ? 2.2 : 1.8} />
+                  <Icon size={20} strokeWidth={on ? 2.2 : 1.8} />
                 </motion.span>
-                <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: '-.005em', whiteSpace: 'nowrap', lineHeight: 1 }}>{label}</span>
+                <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', lineHeight: 1 }}>{label}</span>
               </button>
             );
           })}
         </div>
-      </LiquidGlass>
+      </Glass>
 
       <motion.button whileTap={{ scale: 1.14 }} transition={spring} aria-label="Ação rápida"
         onClick={() => { haptic.medium(); onFab(); }}
         style={{ width: 58, height: 58, borderRadius: 999, flexShrink: 0, pointerEvents: 'auto' }}>
-        <LiquidGlass borderRadius="999px" width="100%" height="100%" bevel={0.3} refraction={1.3} frost={3} edgeHighlight={0.95}
-          shadowIntensity="md" glowIntensity="lg" tint="rgba(30,30,32,.45)" style={{ display: 'grid', placeItems: 'center' }}>
+        <Glass float borderRadius="999px" width="100%" height="100%" style={{ display: 'grid', placeItems: 'center' }}>
           <motion.span key={sel} initial={{ rotate: -90, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} transition={spring}
             style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', color: TAB_COLORS[sel] }}>
             <Plus size={25} strokeWidth={2.4} />
           </motion.span>
-        </LiquidGlass>
+        </Glass>
       </motion.button>
     </div>
   );
