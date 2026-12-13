@@ -1,13 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Bookmark, ClipboardPaste, ExternalLink, Link2, Loader2, MessageCircle, Play, Plus, RefreshCw, Send, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { Bookmark, Check, ClipboardPaste, ExternalLink, Link2, Loader2, MessageCircle, Play, Plus, RefreshCw, Search, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { useFab } from '../components/Screen';
 import { Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import {
   addComment, checkComment, commentCount, deleteClip, embedUrl, inspectLink, isSaved, loadComments, loadTopic, markSeen, markUsed,
-  PLATFORM_NAME, postClip, redditMedia, removeComment, toggleSaved, TOPICS, useCountsVersion, useSaved, wantCounts,
-  type Clip, type Comment, type TopicId,
+  PLATFORM_NAME, postClip, redditMedia, removeComment, searchClips, TAGS, toggleSaved, TOPICS, useCountsVersion, useSaved, wantCounts,
+  type Clip, type Comment, type SearchProgress, type TopicId,
 } from '../lib/clips';
 import { haptic, isNative, openUrl } from '../lib/native';
 import { getSocial, loadMe, sendPublicText, useSocial } from '../lib/social';
@@ -35,6 +35,9 @@ export function Clips({ active }: { active: boolean }) {
   const [muted, setMuted] = useState(!soundOn);
   const [comments, setComments] = useState<Clip | null>(null);
   const [submit, setSubmit] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [query, setQuery] = useState('');
+  const [prog, setProg] = useState<SearchProgress | null>(null);
   const [visible, setVisible] = useState(!document.hidden);
   const pager = useRef<HTMLDivElement>(null);
   const saved = useSaved();
@@ -68,7 +71,29 @@ export function Clips({ active }: { active: boolean }) {
   useEffect(() => { if (active && !started.current) { started.current = true; markUsed(); load('foryou'); } }, [active, load]);
   useEffect(() => { if (topic === 'salvos') setItems(saved); }, [saved, topic]);
 
-  const pick = (t: TopicId) => { if (t === topic) { pager.current?.scrollTo({ top: 0, behavior: 'smooth' }); return; } haptic.select(); setTopic(t); load(t); };
+  const pick = (t: TopicId) => {
+    haptic.select();
+    if (t === 'busca') { setAsking(true); return; }
+    if (t === topic) { pager.current?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    setTopic(t); setQuery(''); load(t);
+  };
+  const showSaved = () => { setAsking(false); setTopic('salvos'); setQuery(''); gen.current++; setItems(saved); setStatus('ready'); setIndex(0); pager.current?.scrollTo({ top: 0 }); };
+  const search = (q: string) => {
+    const g = ++gen.current;
+    setAsking(false); setQuery(q); setTopic('busca');
+    setProg({ stage: 'db', counts: {}, pending: 0 });
+    const started = Date.now();
+    searchClips(q, (p) => { if (g === gen.current) setProg(p); }).then(async (list) => {
+      // each step stays on screen long enough to read, the whole thing never under ~2 s
+      await new Promise((r) => setTimeout(r, Math.max(450, 2000 - (Date.now() - started))));
+      if (g !== gen.current) return;
+      setProg({ stage: 'done', counts: {}, pending: 0 });
+      setItems(list); setStatus('ready'); setIndex(0); pager.current?.scrollTo({ top: 0 });
+      setTimeout(() => { if (g === gen.current) setProg(null); }, 380);
+      saveRecent(q);
+    }).catch((e: Error) => { if (g === gen.current) { setProg(null); setError(e.message); setStatus('error'); } });
+  };
+  const clearSearch = () => { setTopic('foryou'); setQuery(''); setProg(null); load('foryou'); };
 
   // active slide = the one snapped into view
   const raf = useRef(0);
@@ -105,12 +130,20 @@ export function Clips({ active }: { active: boolean }) {
   return (
     <div className={'clips' + (comments ? ' cm-open' : '')}>
       <div className="clips-top">
-        <div className="clips-topics" role="tablist" aria-label="Temas">
-          {TOPICS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={topic === t.id} className={'clips-topic' + (topic === t.id ? ' on' : '')} onClick={() => pick(t.id)}>
-              {t.label}{t.id === 'salvos' && saved.length ? <span className="clips-topic-n">{saved.length}</span> : null}
-            </button>
-          ))}
+        <div className="clips-topics" role="tablist" aria-label="Feed">
+          {TOPICS.map((t) => {
+            const on = t.id === 'foryou' ? topic === 'foryou' : topic !== 'foryou';
+            return (
+              <button key={t.id} role="tab" aria-selected={on} className={'clips-topic lgb' + (on ? ' on' : '')} onClick={() => pick(t.id)}>
+                {t.id === 'busca' && <Search size={15} />}{t.label}
+              </button>
+            );
+          })}
+          {topic !== 'foryou' && (query || topic === 'salvos') && (
+            <motion.button className="clips-q lgb" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={spring} onClick={clearSearch} aria-label="Limpar busca">
+              <span translate="no">{topic === 'salvos' ? 'Salvos' : query}</span><X size={14} />
+            </motion.button>
+          )}
         </div>
       </div>
 
@@ -128,28 +161,30 @@ export function Clips({ active }: { active: boolean }) {
         {status === 'ready' && !items.length && (
           <section className="clip-slide clip-empty">
             {topic === 'salvos' ? <><Bookmark size={34} /><b>Nada salvo ainda</b><span>Toque duas vezes num vídeo ou no marcador para guardar aqui. Fica só no seu celular.</span></>
-              : <><Link2 size={34} /><b>Nenhum vídeo aqui ainda</b><span>Toque em + e cole um link do YouTube, TikTok, Instagram ou Reddit para começar a Comunidade.</span></>}
+              : <><Link2 size={34} /><b>Nenhum vídeo aqui ainda</b><span>{topic === 'busca' ? 'Nada encontrado nos catálogos. Tente outras palavras.' : 'Toque em + e cole um link do YouTube, TikTok, Instagram, Reddit, Pinterest ou X.'}</span></>}
           </section>
         )}
         {status === 'loading' && !items.length && <section className="clip-slide clip-empty"><Loader2 className="spin" size={28} /><span>Montando seu feed…</span></section>}
         {status === 'error' && !items.length && (
           <section className="clip-slide clip-empty">
             <b>Não deu para carregar</b><span>{error}</span>
-            <button className="clip-retry" onClick={() => load(topic)}><RefreshCw size={16} /> Tentar de novo</button>
+            <button className="clip-retry" onClick={() => (topic === 'busca' ? search(query) : load('foryou'))}><RefreshCw size={16} /> Tentar de novo</button>
           </section>
         )}
         {status === 'ready' && items.length > 0 && topic !== 'salvos' && (
           <section className="clip-slide clip-empty">
-            <b>Você chegou ao fim</b><span>Busque vídeos novos ou troque de tema.</span>
-            <button className="clip-retry" onClick={() => load(topic, true)}><RefreshCw size={16} /> Buscar mais</button>
+            <b>Você chegou ao fim</b><span>{topic === 'busca' ? 'Faça outra pesquisa ou volte para Para você.' : 'Puxando mais vídeos das fontes.'}</span>
+            <button className="clip-retry" onClick={() => (topic === 'busca' ? setAsking(true) : load('foryou', true))}><RefreshCw size={16} /> {topic === 'busca' ? 'Nova pesquisa' : 'Buscar mais'}</button>
           </section>
         )}
       </div>
 
+      <SearchSheet open={asking} onClose={() => setAsking(false)} onSearch={search} onSaved={showSaved} savedN={saved.length} />
+      <AnimatePresence>{prog && <Pipeline key="pipe" q={query} p={prog} />}</AnimatePresence>
       <CommentsSheet clip={comments} onClose={() => setComments(null)} />
       <SubmitSheet open={submit} onClose={() => setSubmit(false)} onPosted={(c) => {
         setSubmit(false);
-        setTopic('comunidade');
+        setTopic('busca'); setQuery('Comunidade');
         loadTopic('comunidade', true).then((l) => { setItems([c, ...l.filter((x) => x.key !== c.key)]); setStatus('ready'); setIndex(0); pager.current?.scrollTo({ top: 0 }); }).catch(() => {});
       }} />
     </div>
@@ -232,6 +267,9 @@ function RailBtn({ label, onClick, children, on }: { label: string; onClick: () 
     </motion.button>
   );
 }
+
+/** embeds that are their own interactive card (no player API): shown framed, touches go to them */
+const FRAMED = new Set(['ig', 'pin', 'x']);
 
 /* ───────── player: platform iframe driven by postMessage, our own chrome on top ───────── */
 interface PlayerApi { toggle: () => void }
@@ -334,17 +372,17 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
     };
     window.addEventListener('message', onMsg);
     // no word from the player API after a while: show the platform's own player instead of a spinner forever
-    const t = c.platform === 'ig' ? 0 : window.setTimeout(() => setPlaying(true), 6000);
+    const t = FRAMED.has(c.platform) ? 0 : window.setTimeout(() => setPlaying(true), 6000);
     return () => { window.removeEventListener('message', onMsg); clearTimeout(t); };
   }, [mounted, c.platform]);
 
   const onLoad = () => {
     if (c.platform === 'yt') frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
-    if (c.platform === 'ig') setPlaying(true);
+    if (FRAMED.has(c.platform)) setPlaying(true);
   };
   useEffect(() => { if (playing || c.platform === 'rd') send(muted ? 'mute' : 'unMute'); }, [muted, playing, send, c.platform]);
 
-  const toggle = () => { if (c.platform === 'ig') return; haptic.light(); if (paused) { send('play'); setPaused(false); } else { send('pause'); setPaused(true); } };
+  const toggle = () => { if (FRAMED.has(c.platform)) return; haptic.light(); if (paused) { send('play'); setPaused(false); } else { send('pause'); setPaused(true); } };
   if (ref && typeof ref === 'object') (ref as React.MutableRefObject<PlayerApi | null>).current = { toggle };
 
   const bar = useRef<HTMLDivElement>(null);
@@ -364,7 +402,7 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
           onTimeUpdate={(e) => { const v = e.currentTarget; if (!seeking.current && v.duration) setProg({ t: v.currentTime, d: v.duration }); }} />
       )}
       {mounted && !failed && c.platform !== 'rd' && (
-        <iframe ref={frame} className={'clip-frame ' + c.platform + (playing ? ' on' : '')} src={src} onLoad={onLoad} title={c.title}
+        <iframe ref={frame} className={'clip-frame ' + c.platform + (FRAMED.has(c.platform) ? ' ig' : '') + (playing ? ' on' : '')} src={src} onLoad={onLoad} title={c.title}
           allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" loading="eager" />
       )}
       {mounted && !playing && !failed && <span className="clip-loading"><Loader2 className="spin" size={26} /></span>}
@@ -472,11 +510,78 @@ function CommentsSheet({ clip, onClose }: { clip: Clip | null; onClose: () => vo
 }
 
 /* ───────── post a link ───────── */
-const TAGS = TOPICS.filter((t) => !['foryou', 'comunidade', 'salvos'].includes(t.id));
+/* ───────── search: ask, then show every step of the sweep ───────── */
+const RECENT_KEY = 'misanthropy.clips.recent';
+const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } };
+const saveRecent = (q: string) => localStorage.setItem(RECENT_KEY, JSON.stringify([q, ...recent().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8)));
+const IDEAS = ['looksmax edit', 'mewing', 'blackpill', 'skincare masculino', 'jawline', 'hunter eyes', 'corte de cabelo', 'mogging'];
+
+function SearchSheet({ open, onClose, onSearch, onSaved, savedN }: { open: boolean; onClose: () => void; onSearch: (q: string) => void; onSaved: () => void; savedN: number }) {
+  const [q, setQ] = useState('');
+  const [list, setList] = useState<string[]>([]);
+  useEffect(() => { if (open) setList(recent()); }, [open]);
+  const go = (v: string) => { const t = v.trim(); if (t.length < 2) return; haptic.light(); onSearch(t); setQ(''); };
+  return (
+    <Sheet open={open} onClose={onClose} title="Pesquisar" solid>
+      <form className="sb-field" onSubmit={(e) => { e.preventDefault(); go(q); }}>
+        <Search size={18} />
+        <input value={q} onChange={(e) => setQ(e.target.value.slice(0, 80))} placeholder="Edits, mewing, skincare…" enterKeyHint="search" aria-label="Pesquisar vídeos" autoFocus={open} />
+        <button type="submit" disabled={q.trim().length < 2}>Buscar</button>
+      </form>
+      <p className="sb-hint">Varre a Comunidade, YouTube, TikTok, Reddit, Instagram, Pinterest e X, em português e inglês.</p>
+      <div className="sb-tags">
+        <button className="clips-topic" onClick={onSaved}><Bookmark size={14} /> Salvos{savedN ? <span className="clips-topic-n">{savedN}</span> : null}</button>
+        {(list.length ? list : IDEAS).map((t) => <button key={t} className="clips-topic" onClick={() => go(t)} translate="no">{t}</button>)}
+      </div>
+    </Sheet>
+  );
+}
+
+const STEPS: { id: SearchProgress['stage']; label: string }[] = [
+  { id: 'db', label: 'Conectando ao banco de dados' },
+  { id: 'sources', label: 'Buscando nas fontes' },
+  { id: 'layout', label: 'Criando layout' },
+  { id: 'session', label: 'Montando sessão de vídeos' },
+];
+const ORDER = ['db', 'sources', 'layout', 'session', 'done'];
+function Pipeline({ q, p }: { q: string; p: SearchProgress }) {
+  const at = ORDER.indexOf(p.stage);
+  const total = Object.values(p.counts).reduce((a, b) => a + (b ?? 0), 0);
+  const srcs = (['comunidade', 'yt', 'tt', 'rd', 'ig', 'pin', 'x'] as const).filter((k) => p.counts[k] !== undefined);
+  const pct = Math.min(100, at * 25 + (p.stage === 'sources' ? Math.round((1 - p.pending / 8) * 25) : 0));
+  return (
+    <motion.div className="pipe" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: 0.28 }} role="status" aria-live="polite">
+      <div className="pipe-in">
+        <p className="pipe-q" translate="no">“{q}”</p>
+        <ol className="pipe-steps">
+          {STEPS.map((s, i) => {
+            const done = at > i, cur = at === i;
+            return (
+              <motion.li key={s.id} className={done ? 'done' : cur ? 'cur' : ''} initial={{ opacity: 0, x: -12 }} animate={{ opacity: at >= i ? 1 : 0.35, x: 0 }} transition={{ ...spring, delay: i * 0.06 }}>
+                <span className="pipe-dot">{done ? <Check size={14} strokeWidth={3} /> : cur ? <Loader2 className="spin" size={14} /> : null}</span>
+                {s.label}
+                {s.id === 'sources' && at >= 1 && <b>{total}</b>}
+              </motion.li>
+            );
+          })}
+        </ol>
+        <div className="pipe-srcs">
+          {srcs.map((k) => (
+            <motion.span key={k} className={'clip-badge ' + (k === 'comunidade' ? 'cm' : k)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
+              {k === 'comunidade' ? 'Comunidade' : PLATFORM_NAME[k]} {p.counts[k]}
+            </motion.span>
+          ))}
+        </div>
+        <div className="pipe-bar"><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
+      </div>
+    </motion.div>
+  );
+}
+
 function SubmitSheet({ open, onClose, onPosted }: { open: boolean; onClose: () => void; onPosted: (c: Clip) => void }) {
   const [url, setUrl] = useState('');
   const [clip, setClip] = useState<Clip | null>(null);
-  const [tag, setTag] = useState<string>('rosto');
+  const [tag, setTag] = useState<string>('edits');
   const [state, setState] = useState<'idle' | 'reading' | 'posting'>('idle');
   const [err, setErr] = useState('');
   const me = useSocial((s) => s.me);

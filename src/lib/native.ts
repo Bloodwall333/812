@@ -53,7 +53,8 @@ export async function http(
     try {
       const r = await fetch(url, {
         method: opts.method ?? 'GET',
-        headers: opts.method === 'POST' ? { 'Content-Type': headers['Content-Type'] ?? 'application/x-www-form-urlencoded' } : undefined,
+        // the browser sets its own User-Agent; auth and content headers go through
+        headers: { ...opts.headers, ...(opts.method === 'POST' ? { 'Content-Type': headers['Content-Type'] ?? 'application/x-www-form-urlencoded' } : null) },
         body: opts.body,
         signal: ctrl.signal,
       });

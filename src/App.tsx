@@ -16,6 +16,10 @@ const Settings = lazy(() => loadSettings().then((m) => ({ default: m.Settings })
 const Chat = lazy(() => loadChat().then((m) => ({ default: memo(m.Chat) })));
 const Profile = lazy(() => loadProfile().then((m) => ({ default: memo(m.Profile) })));
 const Clips = lazy(() => loadClips().then((m) => ({ default: memo(m.Clips) })));
+const loadUx = () => import('./screens/Ux');
+const loadDash = () => import('./screens/Dashboard');
+const Ux = lazy(() => loadUx().then((m) => ({ default: memo(m.Ux) })));
+const Dashboard = lazy(() => loadDash().then((m) => ({ default: memo(m.Dashboard) })));
 
 /** One screen crashing never takes the others down; the user can retry in place. */
 class TabBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -37,7 +41,8 @@ class TabBoundary extends Component<{ children: ReactNode }, { error: Error | nu
 }
 import { runFab, runFabSoon } from './components/Screen';
 import { Intro } from './components/Intro';
-import { TabBar, type TabId } from './components/TabBar';
+import { SPACES, spaceOf, TabBar, type Space, type TabId } from './components/TabBar';
+import { Launcher } from './components/Launcher';
 import { UpdateCard } from './components/UpdateCard';
 import { handleBack, OverlayProvider, useToast } from './glass/ui';
 import { isNative } from './lib/native';
@@ -61,7 +66,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'chat', 'clips', 'pesquisa', 'notas', 'perfil'];
+const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -95,6 +100,8 @@ function SocialBridge({ go }: { go: (t: TabId) => void }) {
   const toast = useToast();
   useEffect(() => {
     const start = () => { import('./lib/socialBoot').then((m) => m.bootSocial(toast, () => go('chat'))).catch(() => {}); };
+    // Conexões UX: new replies while the app is open
+    import('./lib/ux').then((m) => m.startUxWorker((n) => toast(`${n} resposta(s) nova(s) em Conexões UX`, { label: 'Ver', run: () => go('ux') }))).catch(() => {});
     const t = setTimeout(start, 1500);
     const onGo = (e: Event) => go((e as CustomEvent).detail as TabId);
     window.addEventListener('social:me', start);
@@ -126,17 +133,23 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [visited, setVisited] = useState<Set<TabId>>(() => new Set(['home']));
   const tabRef = useRef(tab);
+  const launcherRef = useRef(true);
   tabRef.current = tab;
   const prevIndex = useRef(0);
   const [intro, setIntro] = useState(true);
+  // the stacked "recents" view the app opens on
+  const [launcher, setLauncher] = useState(true);
+  const lastIn = useRef<Record<Space, TabId>>({ casa: 'home', social: 'dash' });
   const endIntro = useCallback(() => {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    idle(() => { loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); setTimeout(() => import('./lib/clips').then((m) => m.prefetchFeed()).catch(() => {}), 6000); });
+    idle(() => { loadDash(); loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); loadUx(); setTimeout(() => import('./lib/clips').then((m) => m.prefetchFeed()).catch(() => {}), 6000); });
   }, []);
 
   const go = useCallback((t: TabId) => {
+    setLauncher(false);
+    lastIn.current[spaceOf(t)] = t;
     if (t === tabRef.current) return;
     prevIndex.current = ORDER.indexOf(tabRef.current);
     holdMoving(300);
@@ -146,6 +159,8 @@ export default function App() {
       setTab(t);
     });
   }, []);
+  const openSpace = useCallback((s: Space) => go(lastIn.current[s] ?? SPACES.find((x) => x.id === s)!.root), [go]);
+  const showLauncher = useCallback(() => setLauncher(true), []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const fab = useCallback(() => runFab(tabRef.current), []);
@@ -156,7 +171,12 @@ export default function App() {
     const subs = [
       CapApp.addListener('backButton', () => {
         if (handleBack()) return;
-        if (tabRef.current !== 'home') { go('home'); return; }
+        if (launcherRef.current) { flush(); CapApp.minimizeApp().catch(() => {}); return; }
+        // inside a space: back to its first screen, then out to the stacked spaces
+        const root = SPACES.find((x) => x.id === spaceOf(tabRef.current))!.root;
+        if (tabRef.current !== root) { go(root); return; }
+        setLauncher(true);
+        return;
         flush();
         CapApp.minimizeApp().catch(() => {});
       }),
@@ -168,6 +188,7 @@ export default function App() {
   // "Desfoque" setting: floating glass keeps its backdrop blur, or turns opaque
   useEffect(() => { document.documentElement.dataset.blur = glass === 'max' ? 'on' : 'off'; }, [glass]);
 
+  launcherRef.current = launcher;
   const dir = ORDER.indexOf(tab) >= prevIndex.current ? 1 : -1;
 
   return (
@@ -186,7 +207,12 @@ export default function App() {
                 initial={false}
                 animate={on ? { opacity: 1, x: 0, scale: 1 } : { opacity: 0, x: -22 * dir, scale: 0.985 }}
                 transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, willChange: 'transform, opacity', contain: 'strict' }}
+                // once faded out, a hidden pane stops being laid out and painted at all (keeps its state):
+                // seven full screens composited at opacity 0 were what made switching and scrolling stutter
+                onAnimationComplete={() => { const el = document.getElementById('pane-' + id); if (el) el.style.contentVisibility = id === tabRef.current ? 'visible' : 'hidden'; }}
+                onAnimationStart={() => { const el = document.getElementById('pane-' + id); if (el) el.style.contentVisibility = 'visible'; }}
+                id={'pane-' + id}
+                style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, willChange: on ? 'transform, opacity' : 'auto', contain: 'strict' }}
               >
                 <TabBoundary>
                   <Suspense fallback={null}>
@@ -196,7 +222,9 @@ export default function App() {
                     {id === 'perfil' && <Profile active={on} />}
                     {id === 'pesquisa' && <Research active={on} />}
                     {id === 'notas' && <Notes active={on} />}
-                    {id === 'clips' && <Clips active={on} />}
+                    {id === 'clips' && <Clips active={on && !launcher} />}
+                    {id === 'dash' && <Dashboard active={on} goTo={go} />}
+                    {id === 'ux' && <Ux active={on} />}
                   </Suspense>
                 </TabBoundary>
               </motion.section>
@@ -206,7 +234,8 @@ export default function App() {
         {/* the chat draws its own header fade and keeps its composer above everything */}
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
-        <TabBar tab={tab} onChange={go} onFab={fab} />
+        {launcher && !intro && <Launcher onOpen={openSpace} />}
+        <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />
         <SaveErrorWatch />

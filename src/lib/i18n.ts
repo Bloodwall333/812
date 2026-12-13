@@ -15,8 +15,8 @@ export const langPref = (): LangPref => {
   const v = localStorage.getItem(KEY);
   return v === 'pt' || v === 'en' ? v : 'auto';
 };
-const detect = (): Lang => (/^pt\b/i.test(navigator.language || 'pt') ? 'pt' : 'en');
-export const lang: Lang = (() => { try { const p = langPref(); return p === 'auto' ? detect() : p; } catch { return 'pt'; } })();
+// Portuguese unless English was chosen in Ajustes: a phone set to English must not flip the app
+export const lang: Lang = (() => { try { return langPref() === 'en' ? 'en' : 'pt'; } catch { return 'pt'; } })();
 /** locale for dates and numbers */
 export const LOC = lang === 'en' ? 'en-US' : 'pt-BR';
 /** Switching language reloads the app: every screen, date and number comes back in the new language. */
@@ -157,6 +157,7 @@ const EN: Record<string, string> = {
   'Os dados atuais serão trocados por essa cópia.': 'Your current data will be replaced by this copy.', 'Não consegui ler essa cópia': "Couldn't read this copy", 'Fluidez ·': 'Smoothness ·',
   'medindo enquanto você rola a tela': 'measuring while you scroll', 'Idioma': 'Language', 'Automático': 'Automatic', 'Automático (idioma do celular)': 'Automatic (phone language)', 'Português': 'Português', 'English': 'English',
   // clips
+  'Casa': 'Home', 'Social': 'Social', 'Painel': 'Dashboard', 'Conexões UX': 'UX Connections', 'Toque em um espaço': 'Tap a space', 'Buscar': 'Search', 'Conectando ao banco de dados': 'Connecting to the database', 'Buscando nas fontes': 'Searching sources', 'Criando layout': 'Building layout', 'Montando sessão de vídeos': 'Setting up video session', 'Nova pesquisa': 'New search', 'Conversas': 'Conversations', 'Descobrir': 'Discover', 'Contas': 'Accounts', 'Nenhuma publicação ainda': 'No posts yet', 'Varre a Comunidade, YouTube, TikTok, Reddit, Instagram, Pinterest e X, em português e inglês.': 'Sweeps the Community, YouTube, TikTok, Reddit, Instagram, Pinterest and X, in Portuguese and English.', 'Nada encontrado nos catálogos. Tente outras palavras.': 'Nothing found in the catalogues. Try other words.', 'Faça outra pesquisa ou volte para Para você.': 'Search again or go back to For you.', 'Puxando mais vídeos das fontes.': 'Pulling more videos from the sources.', 'Registrar água': 'Log water', 'Nova nota': 'New note', 'Nova publicação': 'New post',
   'Para você': 'For you', 'Comunidade': 'Community', 'Rosto': 'Face', 'Mewing': 'Mewing', 'Pele': 'Skin', 'Cabelo': 'Hair', 'Corpo': 'Body', 'Blackpill': 'Blackpill', 'Estilo': 'Style',
   'Link não reconhecido. Use um link do YouTube, TikTok, Instagram ou Reddit.': 'Link not recognized. Use a YouTube, TikTok, Instagram or Reddit link.', 'Esse post do Reddit não tem vídeo': 'That Reddit post has no video',
   'Reel do Instagram': 'Instagram Reel', 'Vídeo do TikTok': 'TikTok video', 'Vídeo do Reddit': 'Reddit video', 'Vídeo do YouTube': 'YouTube video', 'Esse vídeo já está na Comunidade': 'That video is already in the Community',

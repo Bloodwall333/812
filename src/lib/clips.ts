@@ -11,7 +11,7 @@ import { ensureSession, fetchProfiles, sb } from './social';
  * Supabase only holds posted links and comments, read in small pages.
  */
 
-export type Platform = 'yt' | 'tt' | 'ig' | 'rd';
+export type Platform = 'yt' | 'tt' | 'ig' | 'rd' | 'pin' | 'x';
 export interface Clip {
   key: string; // "yt:ID"
   platform: Platform;
@@ -33,39 +33,33 @@ export interface Clip {
 }
 export interface Comment { id: string; clip_key: string; user_id: string; body: string; created_at: string; pending?: boolean }
 
+/** The feed has two doors only: the mixed feed and search. Community and saved live inside them. */
 export const TOPICS = [
   { id: 'foryou', label: 'Para você' },
-  { id: 'comunidade', label: 'Comunidade' },
-  { id: 'rosto', label: 'Rosto' },
-  { id: 'mewing', label: 'Mewing' },
-  { id: 'pele', label: 'Pele' },
-  { id: 'cabelo', label: 'Cabelo' },
-  { id: 'corpo', label: 'Corpo' },
-  { id: 'blackpill', label: 'Blackpill' },
-  { id: 'estilo', label: 'Estilo' },
-  { id: 'salvos', label: 'Salvos' },
+  { id: 'busca', label: 'Pesquisar' },
 ] as const;
-export type TopicId = typeof TOPICS[number]['id'];
+export type TopicId = 'foryou' | 'busca' | 'comunidade' | 'salvos';
+/** themes a member can file a posted link under */
+export const TAGS = [
+  { id: 'rosto', label: 'Rosto' }, { id: 'mewing', label: 'Mewing' }, { id: 'pele', label: 'Pele' }, { id: 'cabelo', label: 'Cabelo' },
+  { id: 'corpo', label: 'Corpo' }, { id: 'edits', label: 'Edits' }, { id: 'estilo', label: 'Estilo' },
+];
 
-const QUERIES: Record<string, string[]> = {
-  rosto: ['looksmaxxing face #shorts', 'lose face fat #shorts', 'looksmax antes e depois'],
-  mewing: ['mewing jawline #shorts', 'mewing tutorial correct tongue posture', 'mandíbula definida mewing'],
-  pele: ['skincare routine men #shorts', 'acne tretinoin results #shorts', 'skincare masculino rotina'],
-  cabelo: ['hair loss finasteride minoxidil #shorts', 'men hairstyle looksmax #shorts', 'queda de cabelo minoxidil'],
-  corpo: ['aesthetic physique fat loss #shorts', 'v taper shoulders workout #shorts', 'secar barriga treino'],
-  blackpill: ['blackpill looksmaxxing #shorts', 'looksmaxxing explained #shorts', 'psl looksmax tier'],
-  estilo: ['men style tips looksmax #shorts', 'men fragrance tips #shorts', 'estilo masculino dicas'],
-};
+/*
+ * Half Brazilian, half international, rotated on every refresh so the feed never repeats itself.
+ * Edits (the looksmax/blackpill edits that circulate on TikTok) have their own share.
+ */
+const YT_PT = ['looksmax brasil #shorts', 'edit looksmax br #shorts', 'mewing antes e depois #shorts', 'looksmaxxing dicas #shorts',
+  'skincare masculino rotina #shorts', 'como ficar mais bonito homem #shorts', 'blackpill edit br #shorts', 'mandíbula definida #shorts'];
+const YT_EN = ['looksmaxxing #shorts', 'looksmax edit #shorts', 'mewing jawline #shorts', 'blackpill edit #shorts',
+  'mogging edit #shorts', 'skincare routine men #shorts', 'lose face fat #shorts', 'hunter eyes edit #shorts'];
+const SOC_PT = ['looksmax edit brasil', 'looksmaxxing brasil', 'mewing dicas'];
+const SOC_EN = ['looksmax edit', 'looksmaxxing', 'blackpill edit', 'mog edit'];
+const RD_SUBS = ['looksmaxing', 'Looksmaxxing', 'Mewing', 'malegrooming', 'tressless', 'SkincareAddiction'];
 const SHORT = 'EgIYAQ%253D%253D'; // YouTube filter: Shorts
 const RECENT = 'EgQIBBgB'; // this month + Shorts
-const SUBS: Record<string, string[]> = {
-  rosto: ['looksmaxing', 'Looksmaxxing'], mewing: ['Mewing', 'orthotropics'], pele: ['SkincareAddiction', 'malegrooming'],
-  cabelo: ['tressless', 'malehairadvice'], corpo: ['GymMotivation', 'Fitness'], blackpill: ['looksmaxing'], estilo: ['malefashionadvice', 'malegrooming'],
-};
-const SOCIAL: Record<string, string> = {
-  rosto: 'looksmaxxing face', mewing: 'mewing jawline', pele: 'skincare men routine', cabelo: 'hair loss minoxidil',
-  corpo: 'fat loss physique', blackpill: 'looksmaxxing blackpill', estilo: 'men style tips',
-};
+let spin = Number(localStorage.getItem('misanthropy.clips.spin') || 0);
+const pickN = <T,>(l: T[], n: number, off: number) => Array.from({ length: n }, (_, i) => l[(off + i) % l.length]);
 
 /* ───────── device cache ───────── */
 const CACHE = 'misanthropy.clips.v3';
@@ -119,6 +113,14 @@ export function parseLink(raw: string): { platform: Platform; vid: string; url: 
     const id = u.pathname.match(/\/(?:reel|reels|p|tv)\/([\w-]{5,40})/)?.[1];
     return id ? { platform: 'ig', vid: id, url: `https://www.instagram.com/reel/${id}/` } : null;
   }
+  if (/(^|\.)pinterest\.[a-z.]+$/.test(h) || h === 'pin.it') {
+    const id = u.pathname.match(/\/pin\/(\d{6,25})/)?.[1];
+    return id ? { platform: 'pin', vid: id, url: `https://www.pinterest.com/pin/${id}/` } : null;
+  }
+  if (h === 'x.com' || h.endsWith('twitter.com')) {
+    const id = u.pathname.match(/\/status(?:es)?\/(\d{8,25})/)?.[1];
+    return id ? { platform: 'x', vid: id, url: `https://x.com/i/status/${id}` } : null;
+  }
   return null;
 }
 
@@ -126,10 +128,10 @@ export function parseLink(raw: string): { platform: Platform; vid: string; url: 
 export async function inspectLink(raw: string): Promise<Clip> {
   const text = raw.trim().match(/https?:\/\/\S+/)?.[0] ?? raw.trim();
   let p = parseLink(text);
-  if (!p && /tiktok\.com|instagram\.com|reddit\.com/.test(text)) {
+  if (!p && /tiktok\.com|instagram\.com|reddit\.com|pin\.it|pinterest/.test(text)) {
     try { const r = await http(text, { timeout: 9000 }); p = parseLink(r.url); } catch { /* keep null */ }
   }
-  if (!p) throw new Error('Link não reconhecido. Use um link do YouTube, TikTok, Instagram ou Reddit.');
+  if (!p) throw new Error('Link não reconhecido. Use um link do YouTube, TikTok, Instagram, Reddit, Pinterest ou X.');
   const clip: Clip = { key: `${p.platform}:${p.vid}`, platform: p.platform, vid: p.vid, url: p.url, title: '' };
   try {
     if (p.platform === 'yt') {
@@ -143,13 +145,21 @@ export async function inspectLink(raw: string): Promise<Clip> {
       const d = r.data as { title?: string; author_name?: string; author_unique_id?: string; thumbnail_url?: string };
       clip.title = d.title ?? ''; clip.author = d.author_unique_id ? '@' + d.author_unique_id : d.author_name; clip.thumb = d.thumbnail_url;
       if (d.author_unique_id) clip.url = `https://www.tiktok.com/@${d.author_unique_id}/video/${p.vid}`;
+    } else if (p.platform === 'pin') {
+      const r = await http(`https://www.pinterest.com/oembed.json?url=${encodeURIComponent(p.url)}`, { json: true, timeout: 8000 });
+      const d = r.data as { title?: string; author_name?: string; thumbnail_url?: string };
+      clip.title = d.title ?? ''; clip.author = d.author_name; clip.thumb = d.thumbnail_url; clip.ar = 9 / 16;
+    } else if (p.platform === 'x') {
+      const r = await http(`https://publish.twitter.com/oembed?omit_script=1&url=${encodeURIComponent(p.url)}`, { json: true, timeout: 8000 });
+      const d = r.data as { html?: string; author_name?: string };
+      clip.title = (d.html ?? '').replace(/<[^>]+>/g, ' ').replace(/&\w+;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140); clip.author = d.author_name;
     } else if (p.platform === 'rd') {
       const m = await redditMedia(p.vid);
       if (!m) throw new Error('Esse post do Reddit não tem vídeo');
       Object.assign(clip, m);
     }
   } catch (e) { if (p.platform === 'rd') throw e; /* the link still works without metadata */ }
-  if (!clip.title) clip.title = p.platform === 'ig' ? 'Reel do Instagram' : p.platform === 'tt' ? 'Vídeo do TikTok' : p.platform === 'rd' ? 'Vídeo do Reddit' : 'Vídeo do YouTube';
+  if (!clip.title) clip.title = p.platform === 'ig' ? 'Reel do Instagram' : p.platform === 'tt' ? 'Vídeo do TikTok' : p.platform === 'rd' ? 'Vídeo do Reddit' : p.platform === 'pin' ? 'Pin do Pinterest' : p.platform === 'x' ? 'Post do X' : 'Vídeo do YouTube';
   return clip;
 }
 
@@ -261,6 +271,26 @@ async function instagram(q: string, topic: string): Promise<Clip[]> {
   return out;
 }
 
+async function pinterest(q: string, topic: string): Promise<Clip[]> {
+  const hits = await webSearch(`${q} site:pinterest.com/pin`, (h) => /pinterest\.[a-z.]+\/pin\/\d{6,}/.test(h.url), [q], true);
+  const ids = [...new Set(hits.map((h) => h.url.match(/\/pin\/(\d{6,25})/)?.[1]).filter(Boolean))].slice(0, 6) as string[];
+  const got = await Promise.allSettled(ids.map(async (id) => {
+    const url = `https://www.pinterest.com/pin/${id}/`;
+    const r = await http(`https://www.pinterest.com/oembed.json?url=${encodeURIComponent(url)}`, { json: true, timeout: 7000 });
+    const d = r.data as { title?: string; author_name?: string; thumbnail_url?: string };
+    return { key: 'pin:' + id, platform: 'pin', vid: id, url, title: d?.title || hits.find((h) => h.url.includes(id))?.title || 'Pin do Pinterest',
+      author: d?.author_name, thumb: d?.thumbnail_url, tag: topic, ar: 9 / 16 } as Clip;
+  }));
+  return got.flatMap((g) => (g.status === 'fulfilled' ? [g.value] : []));
+}
+async function twitter(q: string, topic: string): Promise<Clip[]> {
+  const hits = await webSearch(`${q} site:x.com OR site:twitter.com`, (h) => /(x|twitter)\.com\/\w+\/status\/\d{8,}/.test(h.url), [q], true);
+  return hits.slice(0, 5).map((h): Clip => {
+    const id = h.url.match(/\/status\/(\d{8,25})/)![1];
+    return { key: 'x:' + id, platform: 'x', vid: id, url: `https://x.com/i/status/${id}`, title: h.title.replace(/\s*(on|no) (X|Twitter).*$/i, '').slice(0, 160) || 'Post do X', author: h.url.match(/\.com\/(\w+)\//)?.[1] ? '@' + h.url.match(/\.com\/(\w+)\//)![1] : undefined, tag: topic };
+  });
+}
+
 /** Unseen first (in source order), seen at the end. */
 const freshFirst = (xs: Clip[]) => [...xs.filter((c) => !seen.has(c.key)), ...xs.filter((c) => seen.has(c.key))];
 /** Round-robin across sources, so platforms and topics alternate. */
@@ -273,28 +303,21 @@ function interleave(lists: Clip[][]): Clip[] {
 }
 
 type Src = () => Promise<Clip[]>;
-const TOPIC_IDS = ['rosto', 'mewing', 'pele', 'cabelo', 'corpo', 'blackpill', 'estilo'];
 function sourcesFor(topic: TopicId): Src[] {
   if (topic === 'comunidade') return [community];
-  if (topic === 'foryou') {
-    // light: one recent Shorts page per topic + Reddit + TikTok; the full topic tabs go deeper
-    const pick = TOPIC_IDS.slice(0, 6);
-    return [
-      community,
-      ...pick.slice(0, 3).map((t) => () => youtube(QUERIES[t][0], t, true)),
-      () => reddit([...new Set(Object.values(SUBS).flat())].slice(0, 8), 'foryou'),
-      ...pick.slice(3).map((t) => () => youtube(QUERIES[t][0], t, true)),
-      () => tiktok('looksmaxxing', 'foryou'),
-      () => instagram('looksmaxxing', 'foryou'),
-    ];
-  }
-  const qs = QUERIES[topic] ?? [];
+  const o = spin;
+  const [p1, p2, p3] = pickN(YT_PT, 3, o * 3);
+  const [e1, e2, e3] = pickN(YT_EN, 3, o * 3);
+  const [sp, se] = [SOC_PT[o % SOC_PT.length], SOC_EN[o % SOC_EN.length]];
+  // PT and EN alternate source by source, so both languages show up in the same proportion
   return [
-    () => youtube(qs[0], topic, true),
-    () => reddit(SUBS[topic] ?? ['looksmaxing'], topic),
-    () => tiktok(SOCIAL[topic] ?? topic, topic),
-    ...qs.slice(1).map((q) => () => youtube(q, topic, false)),
-    () => instagram(SOCIAL[topic] ?? topic, topic),
+    () => youtube(p1, 'foryou', true), () => youtube(e1, 'foryou', true),
+    () => tiktok(sp, 'foryou'), () => tiktok(se, 'foryou'),
+    community, () => reddit(RD_SUBS, 'foryou'),
+    () => youtube(p2, 'foryou', false), () => youtube(e2, 'foryou', false),
+    () => instagram(sp, 'foryou'), () => instagram(se, 'foryou'),
+    () => pinterest(se, 'foryou'), () => twitter(se, 'foryou'),
+    () => youtube(p3, 'foryou', true), () => youtube(e3, 'foryou', true),
   ];
 }
 
@@ -314,6 +337,7 @@ export function loadTopic(topic: TopicId, force = false, more?: (items: Clip[]) 
   const running = inflight.get(topic);
   if (running) return running;
 
+  if (force) { spin++; localStorage.setItem('misanthropy.clips.spin', String(spin)); }
   const base = !force && hit ? freshFirst(hit.items) : [];
   let shown = base;
   const srcs = sourcesFor(topic);
@@ -434,7 +458,7 @@ export async function removeComment(c: Comment) {
 }
 
 /* ───────── player urls ───────── */
-export const PLATFORM_NAME: Record<Platform, string> = { yt: 'YouTube', tt: 'TikTok', ig: 'Instagram', rd: 'Reddit' };
+export const PLATFORM_NAME: Record<Platform, string> = { yt: 'YouTube', tt: 'TikTok', ig: 'Instagram', rd: 'Reddit', pin: 'Pinterest', x: 'X' };
 export function embedUrl(c: Clip, muted: boolean) {
   if (c.platform === 'yt') {
     const q = new URLSearchParams({ autoplay: '1', mute: muted ? '1' : '0', playsinline: '1', controls: '0', loop: '1', playlist: c.vid,
@@ -446,5 +470,52 @@ export function embedUrl(c: Clip, muted: boolean) {
       fullscreen_button: '0', timestamp: '0', music_info: '0', description: '0', rel: '0', native_context_menu: '0', closed_caption: '0', muted: muted ? '1' : '0' });
     return `https://www.tiktok.com/player/v1/${c.vid}?${q}`;
   }
+  if (c.platform === 'pin') return `https://assets.pinterest.com/ext/embed.html?id=${c.vid}`;
+  if (c.platform === 'x') return `https://platform.twitter.com/embed/Tweet.html?id=${c.vid}&theme=dark&dnt=true&hideThread=true&lang=pt`;
   return `https://www.instagram.com/reel/${c.vid}/embed/`;
+}
+
+/* ───────── search: every catalogue at once ───────── */
+export type Stage = 'db' | 'sources' | 'layout' | 'session' | 'done';
+export interface SearchProgress { stage: Stage; counts: Partial<Record<Platform | 'comunidade', number>>; pending: number }
+/** Community database first, then every platform in both languages; reports each step as it happens. */
+export async function searchClips(q: string, onProgress: (p: SearchProgress) => void): Promise<Clip[]> {
+  const counts: SearchProgress['counts'] = {};
+  const term = q.trim();
+  onProgress({ stage: 'db', counts, pending: 0 });
+  const like = `%${term.replace(/[%_]/g, '')}%`;
+  const db = await (async () => {
+    try {
+      await ensureSession();
+      const { data } = await sb.from('mz_clips').select('id,user_id,key,url,title,author,thumb,tag').ilike('title', like).limit(30);
+      return ((data ?? []) as Row[]).map(fromRow);
+    } catch { return []; }
+  })();
+  // whatever the device already has that matches
+  const words = term.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+  const local = Object.values(cache).flatMap((c) => c.items).filter((c) => words.some((w) => c.title.toLowerCase().includes(w)));
+  counts.comunidade = db.length;
+  const en = /[ãõçáéíóúâê]|\b(como|para|rosto|cabelo|pele|dicas|antes|depois)\b/i.test(term) ? `${term} looksmax` : term;
+  const srcs: [Platform, Src][] = [
+    ['yt', () => youtube(`${term} #shorts`, 'busca', false)], ['yt', () => youtube(`${en} edit #shorts`, 'busca', false)],
+    ['tt', () => tiktok(term, 'busca')], ['rd', () => redditSearch(term)], ['ig', () => instagram(term, 'busca')],
+    ['pin', () => pinterest(term, 'busca')], ['x', () => twitter(term, 'busca')], ['yt', () => youtube(`${en} #shorts`, 'busca', true)],
+  ];
+  let pending = srcs.length;
+  onProgress({ stage: 'sources', counts: { ...counts }, pending });
+  const lists = await Promise.all(srcs.map(([pf, f]) => f().catch(() => [] as Clip[]).then((l) => {
+    counts[pf] = (counts[pf] ?? 0) + l.length; pending--;
+    onProgress({ stage: 'sources', counts: { ...counts }, pending });
+    return l;
+  })));
+  onProgress({ stage: 'layout', counts, pending: 0 });
+  const out = interleave([db, ...lists, local]);
+  onProgress({ stage: 'session', counts, pending: 0 });
+  return out;
+}
+async function redditSearch(q: string): Promise<Clip[]> {
+  const r = await http(`https://www.reddit.com/search.json?q=${encodeURIComponent(q)}&sort=relevance&t=year&limit=60&raw_json=1`,
+    { json: true, timeout: 9000, headers: { Accept: 'application/json', 'User-Agent': UA } });
+  if (r.status !== 200) throw new Error('Reddit ' + r.status);
+  return ((r.data as { data?: { children?: { data: RdPost }[] } })?.data?.children ?? []).map((c) => rdClip(c.data, 'busca')).filter((c): c is Clip => !!c);
 }

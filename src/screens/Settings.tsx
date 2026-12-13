@@ -74,12 +74,13 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         </div>
         <div className="row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
           <IconTile color="#0A84FF"><Languages size={18} color="#fff" /></IconTile>
-          <span className="grow"><div className="title">Idioma</div><div className="sub">{langPref() === 'auto' ? 'Automático (idioma do celular)' : langPref() === 'en' ? 'English' : 'Português'}</div></span>
+          <span className="grow"><div className="title">Idioma</div><div className="sub">{langPref() === 'en' ? 'English' : 'Português'}</div></span>
           <div style={{ display: 'flex', gap: 6, width: '100%' }} role="radiogroup" aria-label="Idioma">
-            {([['auto', 'Automático'], ['pt', 'Português'], ['en', 'English']] as [LangPref, string][]).map(([v, l]) => (
-              <button key={v} role="radio" aria-checked={langPref() === v} className={'pill' + (langPref() === v ? ' on' : '')} style={{ flex: 1, justifyContent: 'center' }}
-                onClick={() => { if (langPref() !== v) { haptic.light(); setLang(v); } }}>{l}</button>
-            ))}
+            {([['pt', 'Português'], ['en', 'English']] as [LangPref, string][]).map(([v, l]) => {
+              const on = (langPref() === 'en' ? 'en' : 'pt') === v;
+              return <button key={v} role="radio" aria-checked={on} className={'pill' + (on ? ' on' : '')} style={{ flex: 1, justifyContent: 'center' }}
+                onClick={() => { if (!on) { haptic.light(); setLang(v); } }}>{l}</button>;
+            })}
           </div>
         </div>
         <PerfRow />

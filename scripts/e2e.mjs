@@ -23,26 +23,40 @@ async function page(opts = {}) {
   await p.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
   return p;
 }
+// the app opens on the launcher: pick a space card
+async function enter(p, space = 'Casa') {
+  // cards are stacked like recents: tap the strip of the back card that shows
+  await p.getByRole('button', { name: 'Abrir ' + space }).click(space === 'Casa' ? { position: { x: 24, y: 200 } } : {});
+  await p.waitForTimeout(700);
+}
+const SPACE = { Hoje: 'Casa', Treino: 'Casa', Looksmax: 'Casa', Notas: 'Casa', Painel: 'Social', Clipes: 'Social', Chat: 'Social', 'Conexões UX': 'Social', Perfil: 'Social' };
+// the dock has two spaces; categories live in the bloom menu of the active one
+async function nav(p, name, fab) {
+  const btn = p.getByRole('tab', { name: SPACE[name], exact: true });
+  if ((await btn.getAttribute('aria-selected')) !== 'true') { await btn.click(); await p.waitForTimeout(400); }
+  await btn.click();
+  await p.waitForTimeout(350);
+  await p.locator('nav.bloom').getByRole('button', { name: fab ?? name, exact: true }).click();
+  await p.waitForTimeout(350);
+}
 
 try {
   // 1. Tabs, water + undo, settings
   let p = await page();
   await p.goto(url);
   await p.waitForTimeout(1300);
+  await enter(p);
   await p.getByRole('button', { name: /^Bebi 250 ml/ }).click();
   await p.waitForTimeout(250);
   check('água registra', (await p.locator('.hero-pct').innerText()) === '8%');
   await p.getByRole('button', { name: 'Desfazer' }).first().click();
   await p.waitForTimeout(250);
   check('desfazer funciona', (await p.locator('.hero-pct').innerText()) === '0%');
-  for (const t of ['Treino', 'Chat', 'Clipes', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) {
-    await p.getByRole('tab', { name: t, exact: true }).click();
-    await p.waitForTimeout(350);
-  }
+  for (const t of ['Treino', 'Chat', 'Clipes', 'Conexões UX', 'Painel', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) await nav(p, t);
   check('troca de abas sem erro', errors.length === 0, errors.join(' | '));
 
   // 2. Search survives switching sections
-  await p.getByRole('tab', { name: 'Looksmax', exact: true }).click();
+  await nav(p, 'Looksmax');
   await p.waitForTimeout(300);
   await p.getByLabel('Pesquisar').fill('minoxidil');
   await p.getByLabel('Pesquisar').press('Enter');
@@ -52,21 +66,21 @@ try {
   check('busca sobrevive à troca de seção', (await p.getByLabel('Pesquisar').inputValue()) === 'minoxidil');
 
   // 3. Notes: create, type, persists after reload
-  await p.getByRole('tab', { name: 'Notas', exact: true }).click();
-  await p.waitForTimeout(300);
-  await p.getByRole('button', { name: 'Ação rápida' }).click();
+  await nav(p, 'Notas');
+  await nav(p, 'Notas', 'Nova nota');
   await p.waitForTimeout(600);
   await p.getByPlaceholder('Título').fill('Teste e2e');
   await p.getByRole('button', { name: 'OK' }).click();
   await p.waitForTimeout(500);
   await p.reload();
   await p.waitForTimeout(1300);
-  await p.getByRole('tab', { name: 'Notas', exact: true }).click();
+  await enter(p);
+  await nav(p, 'Notas');
   await p.waitForTimeout(400);
   check('nota salva e sobrevive ao reload', await p.getByText('Teste e2e').first().isVisible());
 
   // 4. Settings: version and reminders section
-  await p.getByRole('tab', { name: 'Hoje', exact: true }).click();
+  await nav(p, 'Hoje');
   await p.getByRole('button', { name: 'Ajustes' }).click();
   await p.waitForTimeout(600);
   check('ajustes mostra lembretes', await p.getByRole('switch', { name: 'Lembrete de água' }).isVisible());
@@ -77,7 +91,8 @@ try {
   p = await page({ permissions: ['microphone'] });
   await p.goto(url);
   await p.waitForTimeout(1300);
-  await p.getByRole('tab', { name: 'Chat', exact: true }).click();
+  await enter(p);
+  await nav(p, 'Chat');
   await p.waitForTimeout(500);
   await p.locator('.head-capsule').click(); await p.getByRole('menuitemradio', { name: /Só eu/ }).click(); await p.waitForTimeout(400);
   await p.waitForTimeout(400);
@@ -102,7 +117,8 @@ try {
   check('chat grava áudio', (await p.locator('.audio-bubble').count()) === 1, errors.join(' | '));
   await p.reload();
   await p.waitForTimeout(1300);
-  await p.getByRole('tab', { name: 'Chat', exact: true }).click();
+  await enter(p);
+  await nav(p, 'Chat');
   await p.waitForTimeout(900);
   const kept = [await p.locator('.bubble.text').count(), await p.locator('.bubble.media img').count(), await p.locator('.audio-bubble').count()];
   check('chat sobrevive ao reload (texto, foto, áudio)', kept.join() === '1,1,1', kept.join());
@@ -121,12 +137,13 @@ try {
   p = await page();
   await p.goto(url);
   await p.waitForTimeout(1300);
+  await enter(p);
   await p.locator('.screen').first().evaluate(async (e) => { for (let y = 0; y <= 400; y += 40) { e.scrollTop = y; await new Promise((r) => setTimeout(r, 16)); } });
   await p.waitForTimeout(600);
   check('dock vira círculo ao rolar', await p.getByRole('button', { name: 'Abrir navegação' }).isVisible());
   await p.getByRole('button', { name: 'Abrir navegação' }).click();
   await p.waitForTimeout(600);
-  check('toque no círculo reabre o dock', await p.getByRole('tab', { name: 'Treino', exact: true }).isVisible());
+  check('toque no círculo reabre o dock', await p.getByRole('tab', { name: 'Social', exact: true }).isVisible());
   await p.context().close();
 
   // 7. Midnight rollover with a fake clock
@@ -134,6 +151,8 @@ try {
   await p.clock.install({ time: new Date(2026, 11, 11, 23, 59, 40) });
   await p.goto(url);
   await p.clock.runFor(2000);
+  await p.getByRole('button', { name: 'Abrir Casa' }).click({ position: { x: 24, y: 200 } });
+  await p.clock.runFor(1000);
   await p.getByRole('button', { name: /^Bebi 250 ml/ }).click();
   await p.clock.runFor(500);
   const before = await p.locator('.hero-pct').innerText();
