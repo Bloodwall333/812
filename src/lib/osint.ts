@@ -1054,9 +1054,9 @@ const rapiddns: Src = {
   },
 };
 const waySubs: Src = {
-  id: 'way-subs', name: 'Wayback · hosts arquivados', kind: 'archive', types: ['domain'], timeout: 20000,
+  id: 'way-subs', name: 'Wayback · hosts arquivados', kind: 'archive', types: ['domain'], timeout: 14000, retry: false,
   async run(c) {
-    const d = await getJ(`https://web.archive.org/cdx/search/cdx?url=*.${c.v}&output=json&fl=original&collapse=urlkey&limit=800`);
+    const d = await getJ(`https://web.archive.org/cdx/search/cdx?url=*.${c.v}&output=json&fl=original&collapse=urlkey&limit=300`);
     const hosts: string[] = [];
     for (const r of Array.isArray(d) ? d.slice(1) : []) { try { hosts.push(new URL(r[0]).hostname); } catch { /* skip */ } }
     return subsOut(c, hosts, 'Host');
@@ -1093,7 +1093,7 @@ export const SOURCES: Src[] = [
   spfSrc, dmarcSrc, transportSrc, dkim, mx, disposable,
   asOverview, asNeighbours, asPrefixes, asRank, peeringdb, cymruAs,
   circl, cymruMhr, filescan, cveCircl, epss,
-  anubis, rapiddns, waySubs, threatminer, ipapiis, freeip,
+  rapiddns, waySubs, ipapiis, freeip,
 ];
 export function sourcesFor(type: EntityType, value: string) {
   return SOURCES.filter((s) => s.types.includes(type) && (!s.when || s.when(value)));
