@@ -12,6 +12,7 @@ import { useToday } from '../lib/useToday';
 import { getState, uid, update, useStore, type Counter } from '../lib/store';
 import { nextOf, planReminders } from '../lib/reminderPlan';
 import { SessionSheet } from './Training';
+import { LOC } from '../lib/i18n';
 
 const COUNTER_COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#FF375F', '#64D2FF', '#FFD60A', '#FFFFFF'];
 
@@ -24,7 +25,7 @@ export function addWater(ml: number) {
 /** "1,25" style liters for the dot display */
 const liters = (ml: number) => {
   const l = ml / 1000;
-  return (l >= 10 ? l.toFixed(1) : l.toFixed(ml % 100 ? 2 : 1)).replace('.', ',');
+  return (l >= 10 ? l.toFixed(1) : l.toFixed(ml % 100 ? 2 : 1)).replace('.', LOC === 'pt-BR' ? ',' : '.');
 };
 
 /** dotted half-circle arcs with today's entries sitting on them, by time of day (06h → 24h) */
@@ -121,7 +122,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
     return Array.from({ length: 7 }, (_, i) => {
       const k = addDays(ws, i);
       const d = new Date(k + 'T12:00:00');
-      return { k, day: d.getDate(), dow: d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '').slice(0, 3),
+      return { k, day: d.getDate(), dow: d.toLocaleDateString(LOC, { weekday: 'short' }).replace('.', '').slice(0, 3),
         today: k === today, future: k > today, trained: days.has(k), water: (waterByDay.get(k) ?? 0) >= settings.waterGoal };
     });
   }, [today, days, waterByDay, settings.waterGoal]);
@@ -373,7 +374,7 @@ function CounterCard({ c, onEdit }: { c: Counter; onEdit: () => void }) {
           <span className="footnote" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
         </div>
         <motion.div key={c.value} initial={{ y: -6, opacity: 0.4 }} animate={{ y: 0, opacity: 1 }} transition={spring} className="stat" style={{ marginTop: 4 }}>
-          {c.value.toLocaleString('pt-BR')}{c.goal > 0 && <small>/{c.goal.toLocaleString('pt-BR')}</small>}
+          {c.value.toLocaleString(LOC)}{c.goal > 0 && <small>/{c.goal.toLocaleString(LOC)}</small>}
         </motion.div>
       </button>
       {c.goal > 0 && (

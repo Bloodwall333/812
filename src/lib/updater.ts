@@ -1,6 +1,7 @@
 import { App as CapApp } from '@capacitor/app';
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { http, isNative } from './native';
+import { LOC } from './i18n';
 
 /** GitHub Releases is the update channel: tag v1.0.N ⇔ versionCode N. */
 export const REPO = 'Bloodwall333/812';
@@ -9,7 +10,8 @@ const SNOOZE_KEY = '812.update.snooze';
 const SEEN_KEY = '812.update.seen';
 const CHECK_KEY = '812.update.checked';
 const SNOOZE_MS = 8 * 3600e3;
-const MIN_GAP_MS = 20 * 60e3;
+const MIN_GAP_MS = 3 * 60e3;
+const CACHE_KEY = '812.update.cache';
 
 declare const __APP_BUILD__: number;
 
@@ -106,18 +108,31 @@ export async function fetchLatest(): Promise<Release | null> {
   };
 }
 
-/** Returns a release only when it is newer than this install and not snoozed. */
-export async function checkForUpdate(force = false): Promise<Release | null> {
-  const now = Date.now();
-  if (!force && now - Number(localStorage.getItem(CHECK_KEY) || 0) < MIN_GAP_MS) return null;
-  localStorage.setItem(CHECK_KEY, String(now));
-  const [cur, rel] = await Promise.all([currentVersion(), fetchLatest()]);
+function offerable(rel: Release | null, cur: { build: number }, force: boolean): Release | null {
   if (!rel || !(rel.build > cur.build) || cur.build === 0) return null;
   try {
     const s = JSON.parse(localStorage.getItem(SNOOZE_KEY) || 'null') as { build: number; until: number } | null;
-    if (!force && s && s.build === rel.build && s.until > now) return null;
+    if (!force && s && s.build === rel.build && s.until > Date.now()) return null;
   } catch { /* corrupt snooze → ignore */ }
   return rel;
+}
+
+/** Last release seen on GitHub, kept so the card can show at once on the next launch, before any network. */
+export async function cachedUpdate(): Promise<Release | null> {
+  try {
+    const rel = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null') as Release | null;
+    return offerable(rel, await currentVersion(), false);
+  } catch { return null; }
+}
+
+/** Returns a release only when it is newer than this install and not snoozed. */
+export async function checkForUpdate(force = false): Promise<Release | null> {
+  const now = Date.now();
+  if (!force && now - Number(localStorage.getItem(CHECK_KEY) || 0) < MIN_GAP_MS) return cachedUpdate();
+  const [cur, rel] = await Promise.all([currentVersion(), fetchLatest()]);
+  localStorage.setItem(CHECK_KEY, String(now));
+  if (rel) localStorage.setItem(CACHE_KEY, JSON.stringify(rel));
+  return offerable(rel, cur, force);
 }
 
 export function snooze(build: number) {
@@ -149,4 +164,4 @@ export async function expectedSha(rel: Release): Promise<string | null> {
   } catch { return null; }
 }
 
-export const mb = (n: number) => (n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' MB';
+export const mb = (n: number) => (n / 1048576).toLocaleString(LOC, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' MB';

@@ -4,6 +4,7 @@ import { todayKey } from './date';
 import { isNative } from './native';
 import { planReminders } from './reminderPlan';
 import { getState, subscribe, uid, update } from './store';
+import { tr } from './i18n';
 
 /** Schedules the plan from reminderPlan.ts with the system and reacts to notification taps/actions. */
 const RANGE = (id: number) => id >= 1000 && id < 3100;
@@ -32,7 +33,7 @@ async function sync() {
   if (!plan.length) return;
   await LocalNotifications.schedule({
     notifications: plan.slice(0, 60).map((p) => ({
-      id: p.id, title: p.title, body: p.body, channelId: 'lembretes',
+      id: p.id, title: tr(p.title), body: tr(p.body), channelId: 'lembretes',
       schedule: { at: new Date(p.at), allowWhileIdle: true },
       actionTypeId: p.actionTypeId, smallIcon: 'ic_stat_misanthropy', iconColor: '#F2F2F7',
       extra: { kind: p.kind, ref: p.ref, date: p.date },
@@ -53,11 +54,11 @@ export async function installReminders(nav: NotifyNav) {
   if (!isNative || installed) return;
   installed = true;
   try {
-    await LocalNotifications.createChannel({ id: 'social', name: 'Menções', description: 'Quando alguém marca você no chat', importance: 4, vibration: true });
-    await LocalNotifications.createChannel({ id: 'lembretes', name: 'Lembretes', description: 'Água, protocolos e treino', importance: 4, vibration: true });
+    await LocalNotifications.createChannel({ id: 'social', name: tr('Menções'), description: tr('Quando alguém marca você no chat'), importance: 4, vibration: true });
+    await LocalNotifications.createChannel({ id: 'lembretes', name: tr('Lembretes'), description: tr('Água, protocolos e treino'), importance: 4, vibration: true });
     await LocalNotifications.registerActionTypes({ types: [
       { id: 'water', actions: [{ id: 'drink', title: `+${getState().settings.cupSize} ml` }] },
-      { id: 'protocol', actions: [{ id: 'done', title: 'Apliquei' }] },
+      { id: 'protocol', actions: [{ id: 'done', title: tr('Apliquei') }] },
     ] });
   } catch { /* older systems */ }
   LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }) => {

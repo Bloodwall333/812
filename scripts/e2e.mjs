@@ -15,7 +15,7 @@ let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`); if (!ok) failed++; };
 
 async function page(opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, ...opts });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'pt-BR', ...opts });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::|CORS|fetch/i.test(m.text())) errors.push(m.text()); });

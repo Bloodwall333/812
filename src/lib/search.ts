@@ -12,6 +12,8 @@ export interface Result {
   image?: string;
   meta?: string;
   date?: number;
+  /** a YouTube Short (9:16) */
+  vertical?: boolean;
 }
 
 export const PROVIDERS: { id: ProviderId; label: string; color: string; hint: string }[] = [
@@ -326,7 +328,7 @@ const serpCache = new Map<string, { t: number; hits: Hit[] }>();
  * All engines in parallel. Results agreed on by several engines rank first; each list is
  * filtered by `keep` (host rules) and by relevance to the query.
  */
-async function webSearch(q: string, keep: (x: Hit) => boolean = () => true, rel: string[] = [q], loose = false): Promise<Hit[]> {
+export async function webSearch(q: string, keep: (x: Hit) => boolean = () => true, rel: string[] = [q], loose = false): Promise<Hit[]> {
   const cached = serpCache.get(q);
   let all: Hit[][];
   if (cached && Date.now() - cached.t < 600000) all = [cached.hits];
@@ -596,8 +598,18 @@ export async function ytSearch(q: string, rel: string[], sp = ''): Promise<Resul
   const found: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
   const walk = (o: unknown, depth: number) => {
     if (!o || typeof o !== 'object' || depth > 14 || found.length >= 25) return;
-    const v = (o as Record<string, unknown>).videoRenderer ?? (o as Record<string, unknown>).reelItemRenderer;
-    if (v) { found.push(v); return; }
+    const rec = o as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const v = rec.videoRenderer ?? rec.reelItemRenderer;
+    if (v) { found.push(rec.reelItemRenderer ? { ...v, vertical: true } : v); return; }
+    // Shorts now come as view models: id in the reel endpoint, title and stats in the accessibility text
+    const s = rec.shortsLockupViewModel;
+    if (s) {
+      const id = s.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId ?? String(s.entityId ?? '').replace(/^shorts-shelf-item-/, '');
+      const m = /^(.*?),\s*([^,]*\d[^,]*(?:visualiza|views?)[^,]*),\s*(.*?)\s*-\s*(?:ver o Shorts|play Short).*$/i.exec(s.accessibilityText ?? '');
+      if (/^[\w-]{11}$/.test(id)) found.push({ videoId: id, vertical: true, title: { simpleText: m?.[1] ?? s.overlayMetadata?.primaryText?.content ?? String(s.accessibilityText ?? '').split(',')[0] },
+        viewCountText: { simpleText: m?.[2] ?? s.overlayMetadata?.secondaryText?.content ?? '' }, publishedTimeText: { simpleText: m?.[3] ?? '' } });
+      return;
+    }
     for (const k in o as Record<string, unknown>) walk((o as Record<string, unknown>)[k], depth + 1);
   };
   walk(data, 0);
@@ -606,7 +618,7 @@ export async function ytSearch(q: string, rel: string[], sp = ''): Promise<Resul
     const url = `https://www.youtube.com/watch?v=${v.videoId}`;
     return { id: rid('videos', url), provider: 'videos', url, title: txt(v.title) || txt(v.headline), site: txt(v.ownerText) || txt(v.shortBylineText) || 'youtube.com',
       snippet: txt(v.detailedMetadataSnippets?.[0]?.snippetText) || txt(v.descriptionSnippet),
-      image: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+      image: `https://i.ytimg.com/vi/${v.videoId}/${v.vertical ? 'oar2' : 'hqdefault'}.jpg`, vertical: !!v.vertical,
       meta: [txt(v.lengthText), txt(v.viewCountText), txt(v.publishedTimeText)].filter(Boolean).join(' · ') };
   }).filter((x) => x.title && (!rel.length || relAny(rel, x, true)));
 }

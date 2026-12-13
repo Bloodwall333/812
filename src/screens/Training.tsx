@@ -10,6 +10,7 @@ import { haptic } from '../lib/native';
 import { useToday } from '../lib/useToday';
 import { BELTS, MODALITIES, uid, update, useStore, type Session } from '../lib/store';
 import { pl } from '../lib/text';
+import { LOC } from '../lib/i18n';
 
 const MOD_COLORS: Record<string, string> = {
   'Jiu-jitsu': '#0A84FF', 'No-gi': '#64D2FF', 'Musculação': '#FF9F0A', 'Calistenia': '#30D158', 'Muay Thai': '#FF453A',
@@ -65,7 +66,7 @@ export function Training({ active }: { active: boolean }) {
       const mods = new Map<string, number>();
       ss.forEach((x) => mods.set(x.type, (mods.get(x.type) ?? 0) + x.minutes));
       const top = [...mods].sort((a, b) => b[1] - a[1]).map(([k]) => modColor(k));
-      const label = d.toLocaleDateString('pt-BR', { month: 'long' });
+      const label = d.toLocaleDateString(LOC, { month: 'long' });
       out.push({ key, label: label.charAt(0).toUpperCase() + label.slice(1), days: new Set(ss.map((x) => x.date)).size,
         hours: Math.round(ss.reduce((a, x) => a + x.minutes, 0) / 6) / 10, c1: top[0], c2: top[1] ?? top[0] });
     }
@@ -106,7 +107,7 @@ export function Training({ active }: { active: boolean }) {
       <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 6, marginTop: 10 }}>
         <div><div className="stat">{stats.streak}</div><div className="caption">sequência · rec. {stats.best}</div></div>
         <div><div className="stat">{stats.week}<small>/{goal}</small></div><div className="caption">esta semana</div></div>
-        <div><div className="stat">{stats.matHours.toLocaleString('pt-BR')}<small>h</small></div><div className="caption">no tatame</div></div>
+        <div><div className="stat">{stats.matHours.toLocaleString(LOC)}<small>h</small></div><div className="caption">no tatame</div></div>
       </div>
 
       {/* months — big glass type over a color field */}
@@ -119,7 +120,7 @@ export function Training({ active }: { active: boolean }) {
                 outline: dayFilter === m.key ? '2px solid rgba(255,255,255,.7)' : 'none', outlineOffset: -2,
                 background: `radial-gradient(110% 120% at 10% 0%, ${m.c1}d0 0%, transparent 62%), radial-gradient(90% 110% at 100% 100%, ${m.c2}b0 0%, transparent 60%), #0c0c0e` }}>
               <span className="tag" style={{ position: 'absolute', top: 12, left: 12 }}>{m.days} {m.days === 1 ? 'dia' : 'dias'}</span>
-              <span className="tag" style={{ position: 'absolute', top: 12, right: 12 }}>{m.hours.toLocaleString('pt-BR')} h</span>
+              <span className="tag" style={{ position: 'absolute', top: 12, right: 12 }}>{m.hours.toLocaleString(LOC)} h</span>
               <span className="glass-word" style={{ position: 'absolute', left: 12, bottom: -4, fontSize: 62 }}>{m.label}</span>
             </motion.button>
           ))}

@@ -133,7 +133,7 @@ export default function App() {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    idle(() => { loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); });
+    idle(() => { loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); setTimeout(() => import('./lib/clips').then((m) => m.prefetchFeed()).catch(() => {}), 6000); });
   }, []);
 
   const go = useCallback((t: TabId) => {

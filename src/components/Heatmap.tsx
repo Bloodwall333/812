@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { addDays, startOfWeek, todayKey } from '../lib/date';
 import { pl } from '../lib/text';
+import { LOC } from '../lib/i18n';
 
 /** GitHub-style 18-week activity grid, Monday first. */
 export function Heatmap({ counts, color = '#30D158', weeks = 18, onPick }: {
@@ -14,7 +15,7 @@ export function Heatmap({ counts, color = '#30D158', weeks = 18, onPick }: {
   const months = cols.map((c, i) => {
     const m = Number(c[0].slice(5, 7));
     const prev = i > 0 ? Number(cols[i - 1][0].slice(5, 7)) : -1;
-    return m !== prev ? new Date(2000, m - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') : '';
+    return m !== prev ? new Date(2000, m - 1, 1).toLocaleDateString(LOC, { month: 'short' }).replace('.', '') : '';
   });
   return (
     <div>

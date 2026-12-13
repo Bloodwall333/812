@@ -25,6 +25,7 @@ import {
   sendPublicText, userColor, useSocial, type Profile, type PubMsg,
 } from '../lib/social';
 import { ProfileSheet } from './Profile';
+import { LOC } from '../lib/i18n';
 
 const PAGE = 60;
 const GROUP_MS = 4 * 60_000;
@@ -40,7 +41,7 @@ function dayLabel(k: string) {
   if (k === todayKey(y)) return 'Ontem';
   const d = new Date(k + 'T12:00:00');
   const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) }).replace(/\./g, '');
+  return d.toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) }).replace(/\./g, '');
 }
 
 /* ───────── media url hook: stored file, or the in-memory preview while it is still saving ───────── */
@@ -223,10 +224,10 @@ export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpe
         {...lp}
         onClick={() => { if (lp.consumed()) return; if (isMedia && !m.status) onOpen(m); }}
       >
-        {name && <div className="bubble-name" onClick={(e) => e.stopPropagation()}>{name}</div>}
+        {name && <div className="bubble-name" translate="no" onClick={(e) => e.stopPropagation()}>{name}</div>}
         {isMedia && <MediaBox m={m} />}
         {m.kind === 'audio' && <AudioBubble m={m} />}
-        {m.text && <div className="bubble-text">{linkify(m.text, onMention)}{!isMedia && m.kind === 'text' && <span className="meta-spacer" />}</div>}
+        {m.text && <div className="bubble-text" translate="no">{linkify(m.text, onMention)}{!isMedia && m.kind === 'text' && <span className="meta-spacer" />}</div>}
         {isMedia && !m.text ? <span className="meta on-media">{time(m.t)}{m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <AlertCircle size={12} /> : <Check size={12} strokeWidth={2.6} />}</span> : meta}
         {m.status === 'saving' && progress !== undefined && isMedia && (
           <div className="save-veil">

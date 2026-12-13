@@ -2,6 +2,7 @@ import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { isNative } from './native';
 import { pushActive, startPush } from './push';
+import { tr } from './i18n';
 
 /**
  * Background side of the public chat: keeps the realtime connection while the app is alive and
@@ -24,7 +25,7 @@ export async function bootSocial(toast: Toast, openChat: () => void) {
     const who = p?.nickname ?? 'Alguém';
     const raw = m.kind === 'text' ? (m.body ?? '').replace(/^(\s*@[a-z0-9_.]+)+\s*/i, '').slice(0, 140) : '';
     const what = m.kind === 'text' ? (raw ? `marcou você: ${raw}` : 'marcou você') : m.kind === 'image' ? 'marcou você numa foto' : m.kind === 'video' ? 'marcou você num vídeo' : 'marcou você num áudio';
-    return { title: who, body: what };
+    return { title: who === 'Alguém' ? tr(who) : who, body: tr(what) };
   };
   const notify = async (m: import('./social').PubMsg) => {
     await s.fetchProfiles([m.user_id]).catch(() => {});

@@ -1,5 +1,5 @@
 import { getReports } from '../lib/errors';
-import { ArchiveRestore, BellRing, Bug, Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
+import { ArchiveRestore, BellRing, Languages, Bug, Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToast } from '../glass/ui';
 import { exportBackup, haptic, isNative } from '../lib/native';
@@ -11,6 +11,7 @@ import { perfStats, perfTier, setTier } from '../lib/perf';
 import { currentVersion } from '../lib/updater';
 import { getState, replaceState, update, useSaveError, useStore } from '../lib/store';
 import { pl } from '../lib/text';
+import { LOC, langPref, setLang, type LangPref } from '../lib/i18n';
 
 declare const __APP_VERSION__: string;
 
@@ -34,7 +35,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <IconTile color="#0A84FF"><Droplet size={18} color="#fff" /></IconTile>
           <span style={{ flex: 1, fontWeight: 500 }}>Meta diária</span>
-          <span className="mono" style={{ fontWeight: 700 }}>{(s.waterGoal / 1000).toFixed(2).replace('.', ',')} L</span>
+          <span className="mono" style={{ fontWeight: 700 }}>{(s.waterGoal / 1000).toFixed(2).replace('.', LOC === 'pt-BR' ? ',' : '.')} L</span>
         </div>
         <GlassSlider label="Meta diária de água" value={s.waterGoal} min={1000} max={6000} step={250} accent="#64D2FF"
           onValueChange={(v) => update((x) => { x.settings.waterGoal = v; })} />
@@ -70,6 +71,16 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <IconTile color="#FF9F0A"><Vibrate size={18} color="#fff" /></IconTile>
           <span className="grow title">Vibração (háptico)</span>
           <GlassSwitch label="Vibração" checked={s.haptics} onCheckedChange={(v) => update((x) => { x.settings.haptics = v; })} />
+        </div>
+        <div className="row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
+          <IconTile color="#0A84FF"><Languages size={18} color="#fff" /></IconTile>
+          <span className="grow"><div className="title">Idioma</div><div className="sub">{langPref() === 'auto' ? 'Automático (idioma do celular)' : langPref() === 'en' ? 'English' : 'Português'}</div></span>
+          <div style={{ display: 'flex', gap: 6, width: '100%' }} role="radiogroup" aria-label="Idioma">
+            {([['auto', 'Automático'], ['pt', 'Português'], ['en', 'English']] as [LangPref, string][]).map(([v, l]) => (
+              <button key={v} role="radio" aria-checked={langPref() === v} className={'pill' + (langPref() === v ? ' on' : '')} style={{ flex: 1, justifyContent: 'center' }}
+                onClick={() => { if (langPref() !== v) { haptic.light(); setLang(v); } }}>{l}</button>
+            ))}
+          </div>
         </div>
         <PerfRow />
         <VersionRow />

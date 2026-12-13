@@ -5,8 +5,10 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { flush } from './lib/store';
 import { installErrorCapture, report } from './lib/errors';
+import { startTranslator } from './lib/i18n';
 
 installErrorCapture();
+startTranslator();
 import './styles.css';
 
 /** Last line of defence: a render crash shows a recovery screen instead of a black void. Data stays intact. */

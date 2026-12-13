@@ -185,6 +185,7 @@ function merge(list: PubMsg[]) {
 }
 
 let connectP: Promise<void> | null = null;
+let dropTimer: number | undefined;
 export function connectChat(onMention?: (m: PubMsg) => void) {
   if (onMention) mentionHandler = onMention;
   connectP ??= doConnect().catch((e) => { connectP = null; throw e; });
@@ -211,8 +212,17 @@ async function doConnect() {
     .on('presence', { event: 'sync' }, () => { const ids = Object.keys(ch.presenceState()); set({ online: ids.length, onlineIds: ids }); })
     .subscribe((s) => {
       set({ live: s === 'SUBSCRIBED' ? 'live' : s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED' ? 'offline' : 'connecting' });
-      if (s === 'SUBSCRIBED') ch.track({ at: Date.now() }).catch(() => {});
-      else if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') && navigator.onLine) report('realtime', `canal do chat: ${s}`, { status: s });
+      if (s === 'SUBSCRIBED') {
+        ch.track({ at: Date.now() }).catch(() => {});
+        // back after a drop: fetch whatever arrived while the socket was down
+        if (dropTimer !== undefined) { clearTimeout(dropTimer); dropTimer = undefined; catchUp().catch(() => {}); }
+      } else if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') && dropTimer === undefined) {
+        // the client rejoins by itself; only a drop that lasts is worth a report
+        dropTimer = window.setTimeout(() => {
+          if (st.live !== 'live' && navigator.onLine && !document.hidden) report('realtime', `canal do chat: ${s}`, { status: s });
+          dropTimer = undefined;
+        }, 20000);
+      }
     });
   const { data, error } = await sb.from('mz_messages').select('*').order('created_at', { ascending: false }).limit(PAGE);
   if (error) { set({ live: 'offline' }); throw new Error(errMsg(error)); }

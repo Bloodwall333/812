@@ -1,4 +1,5 @@
 const pad = (n: number) => String(n).padStart(2, '0');
+import { LOC } from './i18n';
 
 export function todayKey(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -22,17 +23,17 @@ export function startOfWeek(k: string) {
   return todayKey(d);
 }
 export const time = (t: number) =>
-  new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
 
 export function longDate(d = new Date()) {
-  const s = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const s = d.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 export function shortDate(k: string) {
   const today = todayKey();
   if (k === today) return 'Hoje';
   if (k === addDays(today, -1)) return 'Ontem';
-  return keyToDate(k).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
+  return keyToDate(k).toLocaleDateString(LOC, { day: '2-digit', month: 'short' }).replace('.', '');
 }
 export function relTime(t: number) {
   const s = Math.round((Date.now() - t) / 1000);

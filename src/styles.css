@@ -689,11 +689,24 @@ html[data-blur=off] .lg, [data-tier=lite] .lg { background: #1c1c20; -webkit-bac
 .clips-pager::-webkit-scrollbar { display: none; }
 .clip-slide { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; contain: strict; overflow: hidden; }
 .clip { position: absolute; inset: 0; }
+.clip-stage { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 0; transition: transform .42s cubic-bezier(.3,.9,.3,1), border-radius .42s; will-change: transform; }
 .clip-bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(30px) brightness(.42) saturate(1.2); transform: translateZ(0); }
-.clip-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.clip-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.clip.wide .clip-poster { object-fit: contain; }
 .clip-poster.ph { display: grid; place-items: center; color: rgba(255,255,255,.35); font-weight: 600; background: #0c0c0e; }
 .clip-frame { position: absolute; left: 0; width: 100%; top: -64px; height: calc(100% + 128px); border: 0; background: transparent; opacity: 0; transition: opacity .28s ease; pointer-events: none; }
 .clip-frame.on { opacity: 1; }
+/* wide video: a box of its own shape in the middle, nothing letterboxed inside the player */
+.clip.wide .clip-frame:not(.ig) { top: 50%; height: calc(100vw / var(--ar)); transform: translateY(-50%); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.clip-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; opacity: 0; transition: opacity .28s ease; pointer-events: none; }
+.clip-video.fill { object-fit: cover; }
+.clip-video.on { opacity: 1; }
+/* comments open: the video keeps playing, shrunk into the space above the sheet */
+.clips.cm-open .clip-slide.cur .clip-stage { transform: translateY(calc(var(--sat) + 10px)) scale(.29); border-radius: 60px; }
+.clip-shade, .clip-info, .clip-rail, .clip-progress { transition: opacity .25s; }
+.clips.cm-open .clip-slide.cur :is(.clip-shade, .clip-info, .clip-rail, .clip-progress) { opacity: 0; pointer-events: none; }
+.clips.cm-open .clips-top { opacity: 0; pointer-events: none; }
+.clips-top { transition: opacity .25s; }
 .clip-frame.ig { top: calc(var(--sat) + 64px); height: calc(100% - var(--sat) - 230px); left: 10px; width: calc(100% - 76px); border-radius: 18px; pointer-events: auto; background: #000; }
 .clip-tap { position: absolute; inset: 0; z-index: 1; }
 .clip:has(.clip-frame.ig) .clip-tap { pointer-events: none; }
@@ -707,6 +720,10 @@ html[data-blur=off] .lg, [data-tier=lite] .lg { background: #1c1c20; -webkit-bac
 .clip-src { display: flex; align-items: center; gap: 7px; min-width: 0; margin-bottom: 7px; font-size: 13.5px; color: rgba(255,255,255,.78); }
 .clip-author { font-weight: 650; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .clip-by { white-space: nowrap; }
+.clip-badge.yt { background: rgba(255,48,64,.9); box-shadow: none; }
+.clip-badge.tt { background: #000; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35), -1.5px 0 0 #25F4EE, 1.5px 0 0 #FE2C55; }
+.clip-badge.ig { background: linear-gradient(45deg, #f9a825, #e1306c 55%, #833ab4); box-shadow: none; }
+.clip-badge.rd { background: #FF4500; box-shadow: none; }
 .clip-badge { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .01em; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.18); }
 .clip-title { margin: 0; font-size: 15.5px; line-height: 1.32; font-weight: 500; color: #fff; text-shadow: 0 1px 12px rgba(0,0,0,.6);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

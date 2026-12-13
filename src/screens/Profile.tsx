@@ -13,8 +13,9 @@ import {
 import { Thumb } from '../components/Thumb';
 import { Avatar } from '../components/Avatar';
 import { fmtDur } from '../lib/date';
+import { LOC } from '../lib/i18n';
 
-const since = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }).replace('.', '') : '');
+const since = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(LOC, { month: 'short', year: 'numeric' }).replace('.', '') : '');
 
 /* ───────── editor: create or edit ───────── */
 function ProfileForm({ initial, onDone, submitLabel }: { initial: P | null; onDone: (p: P) => void; submitLabel: string }) {
@@ -157,7 +158,7 @@ function PostViewer({ post, author, own, onClose, onDeleted }: { post: Post | nu
               try { await deletePost(post); onDeleted(post.id); onClose(); } catch (e) { toast((e as Error).message); }
             }}><Trash2 size={18} /></button> : <span style={{ width: 44 }} />}
           </div>
-          {post.body && post.kind !== 'text' && <div className="viewer-bar bottom"><p className="pv-caption">{post.body}</p></div>}
+          {post.body && post.kind !== 'text' && <div className="viewer-bar bottom"><p className="pv-caption" translate="no">{post.body}</p></div>}
         </motion.div>
       )}
     </AnimatePresence>,

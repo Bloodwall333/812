@@ -5,8 +5,8 @@ import { Avatar } from '../components/Avatar';
 import { useFab } from '../components/Screen';
 import { Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import {
-  addComment, checkComment, commentCount, deleteClip, embedUrl, inspectLink, isSaved, loadComments, loadTopic, markSeen,
-  PLATFORM_NAME, postClip, removeComment, toggleSaved, TOPICS, useCountsVersion, useSaved, wantCounts,
+  addComment, checkComment, commentCount, deleteClip, embedUrl, inspectLink, isSaved, loadComments, loadTopic, markSeen, markUsed,
+  PLATFORM_NAME, postClip, redditMedia, removeComment, toggleSaved, TOPICS, useCountsVersion, useSaved, wantCounts,
   type Clip, type Comment, type TopicId,
 } from '../lib/clips';
 import { haptic, isNative, openUrl } from '../lib/native';
@@ -51,16 +51,21 @@ export function Clips({ active }: { active: boolean }) {
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
 
+  // each load gets a number: a late answer for a topic you already left is dropped
+  const gen = useRef(0);
   const load = useCallback((t: TopicId, force = false) => {
+    const g = ++gen.current;
+    if (!force) { setItems([]); setIndex(0); pager.current?.scrollTo({ top: 0 }); }
     setStatus((s) => (force ? s : 'loading'));
-    loadTopic(t, force).then((list) => {
+    const more = (list: Clip[]) => { if (g === gen.current) setItems(list); };
+    loadTopic(t, force, more).then((list) => {
+      if (g !== gen.current) return;
       setItems(list); setStatus('ready'); setError('');
-      if (!force) { setIndex(0); pager.current?.scrollTo({ top: 0 }); }
-    }).catch((e: Error) => { setError(e.message); setStatus('error'); });
+    }).catch((e: Error) => { if (g === gen.current) { setError(e.message); setStatus('error'); } });
   }, []);
   // the feed loads only once the tab is opened (nothing on app start)
   const started = useRef(false);
-  useEffect(() => { if (active && !started.current) { started.current = true; load('foryou'); } }, [active, load]);
+  useEffect(() => { if (active && !started.current) { started.current = true; markUsed(); load('foryou'); } }, [active, load]);
   useEffect(() => { if (topic === 'salvos') setItems(saved); }, [saved, topic]);
 
   const pick = (t: TopicId) => { if (t === topic) { pager.current?.scrollTo({ top: 0, behavior: 'smooth' }); return; } haptic.select(); setTopic(t); load(t); };
@@ -98,7 +103,7 @@ export function Clips({ active }: { active: boolean }) {
   };
 
   return (
-    <div className="clips">
+    <div className={'clips' + (comments ? ' cm-open' : '')}>
       <div className="clips-top">
         <div className="clips-topics" role="tablist" aria-label="Temas">
           {TOPICS.map((t) => (
@@ -111,9 +116,10 @@ export function Clips({ active }: { active: boolean }) {
 
       <div ref={pager} className="clips-pager" onScroll={onScroll}>
         {items.map((c, i) => (
-          <section key={c.key} className="clip-slide" aria-label={c.title}>
+          <section key={c.key} className={'clip-slide' + (i === index ? ' cur' : '')} aria-label={c.title}>
             {Math.abs(i - index) <= 2 && (
-              <Slide c={c} on={i === index} play={active && visible && i === index && !comments && !submit} muted={muted}
+              // opening comments or the post sheet never touches `play`: the player stays mounted and keeps its place
+              <Slide c={c} on={i === index} play={active && visible && i === index} muted={muted}
                 onSound={toggleSound} onComments={() => setComments(c)} onChat={() => shareToChat(c)}
                 onDelete={c.by && c.by === uid ? () => removeOwn(c) : undefined} />
             )}
@@ -122,7 +128,7 @@ export function Clips({ active }: { active: boolean }) {
         {status === 'ready' && !items.length && (
           <section className="clip-slide clip-empty">
             {topic === 'salvos' ? <><Bookmark size={34} /><b>Nada salvo ainda</b><span>Toque duas vezes num vídeo ou no marcador para guardar aqui. Fica só no seu celular.</span></>
-              : <><Link2 size={34} /><b>Nenhum vídeo aqui ainda</b><span>Toque em + e cole um link do YouTube, TikTok ou Instagram para começar a Comunidade.</span></>}
+              : <><Link2 size={34} /><b>Nenhum vídeo aqui ainda</b><span>Toque em + e cole um link do YouTube, TikTok, Instagram ou Reddit para começar a Comunidade.</span></>}
           </section>
         )}
         {status === 'loading' && !items.length && <section className="clip-slide clip-empty"><Loader2 className="spin" size={28} /><span>Montando seu feed…</span></section>}
@@ -158,6 +164,9 @@ const Slide = memo(function Slide({ c, on, play, muted, onSound, onComments, onC
   const [burst, setBurst] = useState(0);
   const n = commentCount(c.key);
   const save = () => { const s = toggleSaved(c); setSavedNow(s); haptic.light(); if (s) setBurst((b) => b + 1); };
+  // shape of the video: Shorts/TikTok/Reels fill the screen, wide videos sit centred over the blurred poster
+  const ar = c.ar ?? 9 / 16;
+  const wide = ar > 0.9;
   const lastTap = useRef(0);
   const player = useRef<PlayerApi>(null);
   const tapTimer = useRef(0);
@@ -176,11 +185,13 @@ const Slide = memo(function Slide({ c, on, play, muted, onSound, onComments, onC
   };
 
   return (
-    <div className="clip">
-      {c.thumb && <img className="clip-bg" src={c.thumb} alt="" aria-hidden decoding="async" onError={thumbFallback} />}
-      {c.thumb ? <img className="clip-poster" src={c.thumb} alt="" decoding="async" draggable={false} onError={thumbFallback} /> : <div className="clip-poster ph">{PLATFORM_NAME[c.platform]}</div>}
-      {on && <Player ref={player} c={c} play={play} muted={muted} />}
-      <div className="clip-tap" onClick={onTap} />
+    <div className={'clip' + (wide ? ' wide' : '')} style={{ '--ar': ar } as React.CSSProperties}>
+      <div className="clip-stage">
+        {c.thumb && <img className="clip-bg" src={c.thumb} alt="" aria-hidden decoding="async" onError={thumbFallback} />}
+        {c.thumb ? <img className="clip-poster" src={c.thumb} alt="" decoding="async" draggable={false} onError={thumbFallback} /> : <div className="clip-poster ph">{PLATFORM_NAME[c.platform]}</div>}
+        {on && <Player ref={player} c={c} play={play} muted={muted} />}
+        <div className="clip-tap" onClick={onTap} />
+      </div>
       <AnimatePresence>
         {burst > 0 && (
           <motion.span key={burst} className="clip-burst" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: [0.4, 1.15, 1], opacity: [0, 1, 0] }}
@@ -194,10 +205,10 @@ const Slide = memo(function Slide({ c, on, play, muted, onSound, onComments, onC
       <div className="clip-info">
         <div className="clip-src">
           <span className={'clip-badge ' + c.platform}>{PLATFORM_NAME[c.platform]}</span>
-          {c.author && <span className="clip-author">{c.author}</span>}
+          {c.author && <span className="clip-author" translate="no">{c.author}</span>}
           {c.by && <span className="clip-by">· da comunidade</span>}
         </div>
-        <p className="clip-title">{c.title}</p>
+        <p className="clip-title" translate="no">{c.title}</p>
         {c.meta && <span className="clip-meta">{c.meta}</span>}
       </div>
 
@@ -243,7 +254,17 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
     return () => clearTimeout(t);
   }, [play]);
 
+  const video = useRef<HTMLVideoElement>(null);
   const send = useCallback((cmd: 'play' | 'pause' | 'mute' | 'unMute' | 'seek', arg?: number) => {
+    if (c.platform === 'rd') {
+      const v = video.current;
+      if (!v) return;
+      if (cmd === 'play') v.play().catch(() => {});
+      else if (cmd === 'pause') v.pause();
+      else if (cmd === 'seek') v.currentTime = arg ?? 0;
+      else v.muted = cmd === 'mute';
+      return;
+    }
     const w = frame.current?.contentWindow;
     if (!w) return;
     if (c.platform === 'yt') {
@@ -254,8 +275,42 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
     }
   }, [c.platform]);
 
+  // Reddit: our own <video>. HLS carries the sound; the MP4 fallback is silent but plays anywhere.
+  useEffect(() => {
+    if (!mounted || c.platform !== 'rd') return;
+    let dead = false;
+    let hls: { destroy: () => void } | null = null;
+    (async () => {
+      const m = c.hls || c.mp4 ? c : await redditMedia(c.vid);
+      const v = video.current;
+      if (dead || !v) return;
+      if (!m?.hls && !m?.mp4) { setFailed(1); return; }
+      const start = () => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+      if (m.hls && v.canPlayType('application/vnd.apple.mpegurl')) v.src = m.hls;
+      else if (m.hls) {
+        try {
+          const { default: Hls } = await import('hls.js/light');
+          if (dead) return;
+          if (Hls.isSupported()) {
+            const h = new Hls({ maxBufferLength: 12, capLevelToPlayerSize: true });
+            hls = h;
+            h.on(Hls.Events.ERROR, (_: unknown, d: { fatal?: boolean }) => { if (d.fatal) { h.destroy(); hls = null; if (m.mp4) { v.src = m.mp4; start(); } else setFailed(1); } });
+            h.loadSource(m.hls); h.attachMedia(v);
+          } else if (m.mp4) v.src = m.mp4;
+        } catch { if (m.mp4) v.src = m.mp4; }
+      } else if (m.mp4) v.src = m.mp4;
+      start();
+    })();
+    return () => { dead = true; hls?.destroy(); };
+  }, [mounted, c]);
+  const onVideoError = () => {
+    const v = video.current;
+    if (v && c.mp4 && !v.src.startsWith(c.mp4)) { v.src = c.mp4; v.play().catch(() => {}); } else setFailed(1);
+  };
+
   useEffect(() => {
     if (!mounted) return;
+    if (c.platform === 'rd') return;
     const onMsg = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow) return;
       let d = e.data;
@@ -287,7 +342,7 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
     if (c.platform === 'yt') frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
     if (c.platform === 'ig') setPlaying(true);
   };
-  useEffect(() => { if (playing) send(muted ? 'mute' : 'unMute'); }, [muted, playing, send]);
+  useEffect(() => { if (playing || c.platform === 'rd') send(muted ? 'mute' : 'unMute'); }, [muted, playing, send, c.platform]);
 
   const toggle = () => { if (c.platform === 'ig') return; haptic.light(); if (paused) { send('play'); setPaused(false); } else { send('pause'); setPaused(true); } };
   if (ref && typeof ref === 'object') (ref as React.MutableRefObject<PlayerApi | null>).current = { toggle };
@@ -303,7 +358,12 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
 
   return (
     <>
-      {mounted && !failed && (
+      {mounted && !failed && c.platform === 'rd' && (
+        <video ref={video} className={'clip-video' + (playing ? ' on' : '') + ((c.ar ?? 1) < 0.7 ? ' fill' : '')} playsInline loop muted={muted} preload="auto"
+          poster={c.thumb} onPlaying={() => { setPlaying(true); setPaused(false); }} onPause={() => setPaused(true)} onError={onVideoError}
+          onTimeUpdate={(e) => { const v = e.currentTarget; if (!seeking.current && v.duration) setProg({ t: v.currentTime, d: v.duration }); }} />
+      )}
+      {mounted && !failed && c.platform !== 'rd' && (
         <iframe ref={frame} className={'clip-frame ' + c.platform + (playing ? ' on' : '')} src={src} onLoad={onLoad} title={c.title}
           allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" loading="eager" />
       )}
@@ -373,11 +433,11 @@ function CommentsSheet({ clip, onClose }: { clip: Clip | null; onClose: () => vo
   const n = list?.length ?? (key ? commentCount(key) : 0) ?? 0;
 
   return (
-    <Sheet open={!!clip} onClose={onClose} title={n ? `${n} comentário${n === 1 ? '' : 's'}` : 'Comentários'} height="72%">
+    <Sheet open={!!clip} onClose={onClose} title={n ? `${n} comentário${n === 1 ? '' : 's'}` : 'Comentários'} height="68%" solid dim={0}>
       {clip && (
         <div className="cm-clip">
           {clip.thumb && <img src={clip.thumb} alt="" onError={thumbFallback} />}
-          <div><b>{clip.title}</b><span>{clip.author ?? PLATFORM_NAME[clip.platform]}</span></div>
+          <div translate="no"><b>{clip.title}</b><span>{clip.author ?? PLATFORM_NAME[clip.platform]}</span></div>
         </div>
       )}
       <div className="cm-list">
@@ -390,7 +450,7 @@ function CommentsSheet({ clip, onClose }: { clip: Clip | null; onClose: () => vo
             <motion.div key={c.id} className="cm-row" layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring}
               onContextMenu={(e) => { e.preventDefault(); del(c); }}>
               <Avatar p={p} size={34} />
-              <div className="cm-body">
+              <div className="cm-body" translate="no">
                 <div className="cm-head"><b>{p?.nickname ?? 'membro'}</b><span>{p ? '@' + p.username + ' · ' : ''}{ago(c.created_at)}</span></div>
                 <p>{c.body}</p>
               </div>
@@ -439,8 +499,8 @@ function SubmitSheet({ open, onClose, onPosted }: { open: boolean; onClose: () =
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Compartilhar vídeo">
-      <p className="sb-hint">Cole o link de um vídeo do YouTube, TikTok ou Instagram. Ele entra na aba Comunidade para todo mundo assistir e comentar.</p>
+    <Sheet open={open} onClose={onClose} title="Compartilhar vídeo" solid>
+      <p className="sb-hint">Cole o link de um vídeo do YouTube, TikTok, Instagram ou Reddit. Ele entra na aba Comunidade para todo mundo assistir e comentar.</p>
       <div className="sb-field">
         <Link2 size={18} />
         <input value={url} onChange={(e) => read(e.target.value)} placeholder="https://…" inputMode="url" autoCapitalize="off" autoCorrect="off" aria-label="Link do vídeo" />

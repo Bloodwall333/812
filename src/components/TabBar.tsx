@@ -30,7 +30,9 @@ function useFace() {
   return face;
 }
 
-const TAB_COLORS: Record<TabId, string> = { home: '#64D2FF', treino: '#30D158', chat: '#5AA2FF', clips: '#FFFFFF', pesquisa: '#BF5AF2', notas: '#FFFFFF', perfil: '#F2F2F7' };
+/* Monochrome: the selected tab is pure white with a soft glow, the rest sit back in grey. */
+const ON = '#FFFFFF';
+const OFF = 'rgba(235,235,245,.56)';
 
 export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: TabId) => void; onFab: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -102,7 +104,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
           </motion.span>
         )}
       </AnimatePresence>
-      <Glass float borderRadius="999px" width="100%" height="58px">
+      <Glass float borderRadius="999px" width="100%" height="58px" tint={sel === 'clips' ? 'rgba(12,12,14,.72)' : undefined} className="dock-glass">
         <motion.div initial={false} animate={{ opacity: collapsed ? 0 : 1, scale: collapsed ? 0.92 : 1, filter: collapsed ? 'blur(4px)' : 'blur(0px)' }}
           transition={{ duration: 0.22 }} style={{ width: full || '100%', height: '100%', pointerEvents: collapsed ? 'none' : 'auto', transformOrigin: `${((index + 0.5) / TABS.length) * 100}% 50%` }}>
         <div
@@ -145,9 +147,10 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
               animate={{ scale: dragging ? 1.06 : 1 }} transition={spring}
               style={{ position: 'absolute', top: pad, bottom: pad, left: -grow / 2, width: slot + grow, x }}>
               <motion.div style={{ width: '100%', height: '100%', scaleX, scaleY, borderRadius: 999,
-                background: 'radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.22), rgba(255,255,255,.08) 60%, rgba(255,255,255,.12))',
-                opacity: dragging ? 1 : 0.85,
-                boxShadow: 'inset 0 1px 1px rgba(255,255,255,.22), inset 0 -1px 2px rgba(0,0,0,.25), 0 4px 14px rgba(0,0,0,.35)',
+                // a lens of glass: bright rim on top, darker foot, faint outline
+                background: 'linear-gradient(180deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,.075) 55%, rgba(255,255,255,.11) 100%)',
+                opacity: dragging ? 1 : 0.9,
+                boxShadow: 'inset 0 0 0 .5px rgba(255,255,255,.2), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 1px rgba(0,0,0,.28), 0 6px 18px rgba(0,0,0,.38)',
                 transition: 'opacity .2s' }} />
             </motion.div>
           )}
@@ -157,9 +160,10 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
               <button key={id} role="tab" aria-selected={on} aria-label={label}
                 onClick={(e) => { if (e.detail === 0) choose(id); }}
                 style={{ position: 'relative', display: 'grid', placeItems: 'center', alignContent: 'center', gap: 2,
-                  color: on ? TAB_COLORS[id] : 'rgba(255,255,255,.75)', transition: 'color .25s' }}>
-                <motion.span animate={{ scale: on ? 1.08 : 1, y: on ? -1 : 0 }} transition={spring} style={{ display: 'grid', placeItems: 'center' }}>
-                  {id === 'perfil' && face ? <img src={face} alt="" className={'tab-face' + (on ? ' on' : '')} /> : <Icon size={narrow ? 22 : 20} strokeWidth={on ? 2.2 : 1.8} />}
+                  color: on ? ON : OFF, transition: 'color .25s' }}>
+                <motion.span animate={{ scale: on ? 1.06 : 1, y: on ? -0.5 : 0 }} transition={spring}
+                  style={{ display: 'grid', placeItems: 'center', filter: on ? 'drop-shadow(0 0 7px rgba(255,255,255,.38))' : 'none', transition: 'filter .25s' }}>
+                  {id === 'perfil' && face ? <img src={face} alt="" className={'tab-face' + (on ? ' on' : '')} /> : <Icon size={narrow ? 22 : 20} strokeWidth={on ? 2.1 : 1.7} absoluteStrokeWidth />}
                 </motion.span>
                 {!narrow && <span style={{ fontSize: 9.5, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', lineHeight: 1 }}>{label}</span>}
               </button>
@@ -171,7 +175,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
           {collapsed && (
             <motion.button key="mini" className="dock-mini" aria-label="Abrir navegação" onClick={() => { haptic.light(); setDock(false); }}
               initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={spring}
-              style={{ color: TAB_COLORS[sel] }}>
+              style={{ color: ON }}>
               {sel === 'perfil' && face ? <img src={face} alt="" className="tab-face" /> : <Active size={23} strokeWidth={2.2} />}
             </motion.button>
           )}
@@ -183,9 +187,9 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
       <motion.button whileTap={{ scale: 1.14 }} transition={spring} aria-label="Ação rápida"
         onClick={() => { haptic.medium(); onFab(); }}
         style={{ width: 58, height: 58, borderRadius: 999, flexShrink: 0, pointerEvents: 'auto' }}>
-        <Glass float borderRadius="999px" width="100%" height="100%" style={{ display: 'grid', placeItems: 'center' }}>
+        <Glass float borderRadius="999px" width="100%" height="100%" tint={sel === 'clips' ? 'rgba(12,12,14,.72)' : undefined} style={{ display: 'grid', placeItems: 'center' }}>
           <motion.span key={sel} initial={{ rotate: -90, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} transition={spring}
-            style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', color: TAB_COLORS[sel] }}>
+            style={{ position: 'relative', zIndex: 2, display: 'grid', placeItems: 'center', color: ON }}>
             <Plus size={25} strokeWidth={2.4} />
           </motion.span>
         </Glass>

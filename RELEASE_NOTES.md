@@ -1,17 +1,8 @@
-- **Nova aba Clipes**: feed vertical de vídeos de looksmax no estilo TikTok, com temas (Para você, Comunidade, Rosto, Mewing, Pele, Cabelo, Corpo, Blackpill, Estilo e Salvos)
-- **Player próprio, sem a interface feia do Android**: o vídeo abre direto ao deslizar, toque para pausar, toque duas vezes para salvar, barra de progresso arrastável e som global
-- **Comentários por vídeo** entre os membros, com regras da comunidade (ofensas e incentivo a se machucar são bloqueados antes de enviar)
-- **Comunidade**: toque em + e cole um link do YouTube, TikTok ou Instagram para publicar; quem publicou pode remover
-- **Mande qualquer vídeo para o Chat público** com um toque, e abra no app oficial quando quiser
-- **Leve no servidor**: os vídeos vêm direto do YouTube pelo celular e ficam guardados no aparelho por 6 horas; os contadores de comentários chegam em uma chamada só por tela
-- **Dock**: lugar para a nova aba, nome da aba aparece acima da lente ao arrastar o dedo, a lente não desliza mais da esquerda ao abrir o app e a cor do Perfil deixou de ser rosa
-- **Mensagens dos outros em cinza**: balões neutros, sem rosa; nomes em tons suaves e legíveis, menções em azul
-- **Fotos e vídeos no estilo Telegram**: a imagem ocupa toda a largura do balão, o nome não quebra mais em duas linhas e imagens largas não são cortadas
-- **Pesquisa Looksmax muito mais profunda**: termos em português são traduzidos para o inglês da comunidade ("secar rosto" → "lose face fat", "queda de cabelo" → "hair loss", mais de 120 termos de pele, cabelo, rosto, olhos, barba, corpo e substâncias) e cada fonte pesquisa nas duas línguas ao mesmo tempo
-- **Mais fontes**: 31 subreddits de looksmax, PullPush (arquivo do Reddit, funciona mesmo quando o Reddit bloqueia), busca direta no YouTube, Bing como sexto buscador, 12 fóruns (looksmax.org, lookism, hairlosstalk, baldtruthtalk, meso-rx…), OpenAlex nos estudos e a nova aba **Guias** (Examine, Healthline, Mayo Clinic, DermNet, Tua Saúde, Drauzio…)
-- **Nunca mais vazio**: se uma fonte não acha nada exato, ela tenta de novo aceitando correspondências parciais; estudos no tema aparecem primeiro
-- **Corrigido**: vídeos do YouTube eram tratados como o mesmo link e só sobrava um resultado
-- **Chat redesenhado no formato do Telegram**: nome de quem fala dentro do balão, horário encaixado na última linha (não quebra mais), cantos agrupados por sequência e menção destacada com uma faixa discreta em vez do contorno brilhante
-- **Topo do chat em vidro líquido**: cápsula central com o nome da conversa e quantos estão online; toque nela para trocar entre Chat público e Só eu. À esquerda o símbolo (volta para as últimas mensagens), à direita sua foto
-- **Perfil no estilo Telegram**: botões em blocos (Marcar, Copiar @, Editar, Postar), cartão com bio, username e números, e status online
-- **Looksmax**: ao abrir uma área ou pesquisa agora existe o botão de voltar (e o gesto de voltar do Android também funciona); as áreas ganharam um visual mais sóbrio
+- **English and Portuguese**: the whole app now follows the phone language; switch it in Ajustes → Idioma / Settings → Language
+- **Clipes com vídeos de verdade em pé**: o YouTube mudou o formato dos Shorts e o app pegava vídeos deitados com faixas pretas; agora só entram Shorts verticais, e vídeos largos da Comunidade ficam centralizados sobre o fundo desfocado
+- **Mais fontes nos Clipes**: Reddit (r/looksmaxing, r/Mewing, r/tressless, r/SkincareAddiction…), TikTok e Instagram, além do YouTube; os mais recentes primeiro e as plataformas intercaladas, cada uma com seu selo
+- **Abre muito mais rápido**: o feed aparece assim que a primeira fonte responde (cerca de 1 s) e o resto entra no fim sem mexer no que você está vendo; o cache antigo aparece na hora e se atualiza por trás
+- **Comentários sem parar o vídeo**: o vídeo continua tocando, encolhido no topo como no TikTok; fechou, ele segue de onde estava (acabou a tela branca e o vídeo voltando do início)
+- **Dock redesenhado**: ícones monocromáticos com brilho suave no selecionado, lente de vidro com borda de luz e vidro mais escuro sobre os vídeos
+- **Atualização**: o cartão aparece logo ao abrir o app e a instalação tenta de novo sozinha se o Android recusar a primeira vez (acabou o "deu erro" no primeiro toque)
+- **Links do Reddit** agora podem ser publicados na Comunidade

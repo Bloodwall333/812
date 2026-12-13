@@ -61,9 +61,13 @@ export function GlassButton({
 
 /* ───────── Sheet ───────── */
 export function Sheet({
-  open, onClose, children, title, height = 'auto', right,
+  open, onClose, children, title, height = 'auto', right, solid, dim = 0.55,
 }: {
   open: boolean; onClose: () => void; children: ReactNode; title?: string; height?: string; right?: ReactNode;
+  /** opaque, no backdrop blur: for sheets over video (a blur over a playing iframe paints white in Android's WebView) */
+  solid?: boolean;
+  /** scrim strength */
+  dim?: number;
 }) {
   useBackHandler(open, onClose);
   const controls = useDragControls();
@@ -80,10 +84,10 @@ export function Sheet({
           <motion.div
             onClick={onClose}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.55)', opacity: scrim }}
+            style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${dim})`, opacity: scrim }}
           />
           <motion.div
-            role="dialog" aria-modal="true" aria-label={title} className="blur-bg"
+            role="dialog" aria-modal="true" aria-label={title} className={solid ? undefined : 'blur-bg'}
             initial={reduced ? { opacity: 0 } : { y: '100%' }}
             animate={reduced ? { opacity: 1 } : { y: 0 }}
             exit={reduced ? { opacity: 0 } : { y: '100%' }}
@@ -96,8 +100,8 @@ export function Sheet({
               height: height === 'full' ? 'calc(100% - var(--sat) - 18px)' : height,
               maxHeight: 'calc(100% - var(--sat) - 18px)',
               borderRadius: 34, overflow: 'hidden', display: 'flex', flexDirection: 'column',
-              background: 'linear-gradient(180deg, rgba(38,38,42,.86), rgba(18,18,20,.92))',
-              backdropFilter: 'blur(26px) saturate(1.6)', WebkitBackdropFilter: 'blur(26px) saturate(1.6)',
+              background: solid ? 'linear-gradient(180deg, #1f1f23, #141416)' : 'linear-gradient(180deg, rgba(38,38,42,.86), rgba(18,18,20,.92))',
+              ...(solid ? {} : { backdropFilter: 'blur(26px) saturate(1.6)', WebkitBackdropFilter: 'blur(26px) saturate(1.6)' }),
               boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12), 0 -12px 40px rgba(0,0,0,.6)', willChange: 'transform',
             }}
           >

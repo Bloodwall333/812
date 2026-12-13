@@ -16,7 +16,9 @@ public class InstallStatusReceiver extends BroadcastReceiver {
             Intent confirm = Build.VERSION.SDK_INT >= 33
                 ? intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
                 : intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (confirm != null) {
+            // From the visible activity first: a start from this receiver's context can be blocked by
+            // Android's background-activity rules, which made the first tap end in an error.
+            if (confirm != null && !UpdaterPlugin.showConfirm(confirm)) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try { ctx.startActivity(confirm); } catch (Exception ignored) { }
             }

@@ -7,8 +7,9 @@ import logo from '../assets/logo.webp';
 import { Glass } from '../glass/Glass';
 import { useBackHandler, useToast } from '../glass/ui';
 import { haptic, isNative, openUrl } from '../lib/native';
+import { report } from '../lib/errors';
 import {
-  canSelfUpdate, checkForUpdate, currentVersion, expectedSha, justUpdated, markPending, mb, snooze, Updater, type Release,
+  cachedUpdate, canSelfUpdate, checkForUpdate, currentVersion, expectedSha, justUpdated, markPending, mb, snooze, Updater, type Release,
 } from '../lib/updater';
 
 type Phase = 'offer' | 'download' | 'verify' | 'install' | 'permission' | 'error';
@@ -31,31 +32,45 @@ export function UpdateCard() {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
+  const show = useCallback(async (r: Release) => {
+    if (relRef.current) return;
+    setFrom((await currentVersion()).version);
+    setPhase('offer'); setPct(0); setErr('');
+    setRel(r);
+    haptic.success();
+  }, []);
+
   const check = useCallback(async (force = false, announce = false) => {
     if (relRef.current) return;
     try {
       const r = await checkForUpdate(force);
       if (!r) { if (announce) toast('Você já está na versão mais recente'); return; }
-      setFrom((await currentVersion()).version);
-      setPhase('offer'); setPct(0); setErr('');
-      setRel(r);
-      haptic.success();
+      show(r);
     } catch { if (announce) toast('Sem conexão com o GitHub agora'); }
-  }, [toast]);
+  }, [toast, show]);
 
-  const install = useCallback(async () => {
+  // one silent retry: the first session commit sometimes fails before the system dialog can open
+  const tries = useRef(0);
+  const started = useRef(0);
+  const install = useCallback(async (retry = false) => {
+    if (!retry) tries.current = 0;
+    started.current = Date.now();
     setPhase('install');
     try {
       const r = await Updater.install();
       if (r.status === 'permission') setPhase('permission');
     } catch (e) {
-      setErr((e as Error).message || 'Não foi possível instalar'); setPhase('error');
+      const m = (e as Error).message || 'Não foi possível instalar';
+      if (tries.current++ < 1) { setTimeout(() => install(true), 900); return; }
+      report('crash', e, { where: 'updater.install' }, 'minor');
+      setErr(m); setPhase('error');
     }
   }, []);
 
   useEffect(() => {
     justUpdated().then((v) => { if (v) toast(`Misanthropy atualizado para v${v}`); });
-    const t = setTimeout(() => check(), 1600);
+    cachedUpdate().then((r) => { if (r) show(r); });
+    const t = setTimeout(() => check(), 500);
     const manual = () => check(true, true);
     window.addEventListener('update:check', manual);
     const subs: Promise<{ remove: () => void }>[] = [];
@@ -67,13 +82,17 @@ export function UpdateCard() {
       }));
       subs.push(Updater.addListener('status', (s) => {
         if (s.status === 'failure' || s.status === 'aborted') {
+          // quick failure (not the user pressing Cancel) → try once more by itself
+          const quick = Date.now() - started.current < 4000;
+          if ((s.status === 'failure' || quick) && tries.current++ < 1) { setTimeout(() => install(true), 900); return; }
+          report('crash', new Error(s.message || s.status), { where: 'updater.status', status: s.status }, 'minor');
           setErr(s.status === 'aborted' ? 'Instalação cancelada' : s.message || 'O Android recusou a instalação');
           setPhase('error'); haptic.warn();
         }
       }));
     }
     return () => { clearTimeout(t); window.removeEventListener('update:check', manual); subs.forEach((p) => p.then((s) => s.remove()).catch(() => {})); };
-  }, [check, install, toast]);
+  }, [check, install, toast, show]);
 
   const later = () => {
     if (!rel) return;
@@ -84,6 +103,7 @@ export function UpdateCard() {
   };
   useBackHandler(!!rel, later);
 
+  const downloaded = useRef(false);
   const update = async () => {
     if (!rel) return;
     haptic.medium();
@@ -99,12 +119,13 @@ export function UpdateCard() {
       setPhase('verify');
       if (sha && res.sha256 && sha !== res.sha256) { await Updater.clear(); throw new Error('SHA-256 não confere, download descartado'); }
       markPending(rel);
+      downloaded.current = true;
       haptic.success();
       await new Promise((r) => setTimeout(r, 400));
       await install();
     } catch (e) {
       const m = (e as Error).message || 'Falha no download';
-      if (m !== 'cancelado') { setErr(m); setPhase('error'); haptic.warn(); }
+      if (m !== 'cancelado') { report('network', e, { where: 'updater.download' }, 'minor'); setErr(m); setPhase('error'); haptic.warn(); }
     } finally {
       h.remove();
     }
@@ -165,7 +186,7 @@ export function UpdateCard() {
                     </Glass>
                   </motion.button>
                   <motion.button whileTap={{ scale: 0.96 }} className="btn-beige" disabled={busy}
-                    onClick={() => (phase === 'permission' ? install() : update())}>
+                    onClick={() => (phase === 'permission' ? install() : phase === 'error' && downloaded.current ? install() : update())}>
                     {phase === 'error' ? <><RotateCw size={17} /> Tentar de novo</>
                       : phase === 'permission' ? <>Instalar</>
                       : busy ? <><span className="spin" style={{ width: 16, height: 16, borderRadius: 99, border: '2px solid rgba(40,28,10,.25)', borderTopColor: '#2a1d08' }} /> Atualizando</>

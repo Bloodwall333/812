@@ -1,5 +1,6 @@
 import type { State } from './store';
 import { addDays, keyToDate, todayKey } from './date';
+import { LOC } from './i18n';
 
 /**
  * Pure planning of local reminders (no Capacitor here, so it is unit-tested).
@@ -19,7 +20,7 @@ export interface Planned {
 const DAYS_AHEAD = 3;
 const toMin = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const atMin = (date: string, min: number) => { const d = keyToDate(date); d.setMinutes(min); return d.getTime(); };
-const ml = (n: number) => n.toLocaleString('pt-BR');
+const ml = (n: number) => n.toLocaleString(LOC);
 
 export function planReminders(s: State, now = Date.now()): Planned[] {
   const out: Planned[] = [];

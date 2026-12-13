@@ -1,16 +1,17 @@
 import { useSyncExternalStore } from 'react';
 import { http } from './native';
-import { ytSearch } from './search';
+import { webSearch, ytSearch } from './search';
 import { ensureSession, fetchProfiles, sb } from './social';
 
 /**
  * Clips: a vertical feed of looksmax videos.
- * Sources: YouTube short-form search per topic (straight from the phone, zero backend cost) and
- * links the community posts (YouTube, TikTok, Instagram). Everything is cached on the device;
+ * Sources, all straight from the phone (zero backend cost): YouTube Shorts (recent first), Reddit
+ * videos from the looksmax subs, TikTok and Instagram found through the search engines, and links
+ * the community posts. Lists stream in as each source answers. Everything is cached on the device;
  * Supabase only holds posted links and comments, read in small pages.
  */
 
-export type Platform = 'yt' | 'tt' | 'ig';
+export type Platform = 'yt' | 'tt' | 'ig' | 'rd';
 export interface Clip {
   key: string; // "yt:ID"
   platform: Platform;
@@ -24,6 +25,11 @@ export interface Clip {
   /** posted by a member (id of the row and of the poster) */
   rowId?: string;
   by?: string;
+  /** width / height of the video; unknown → 9:16 */
+  ar?: number;
+  /** Reddit: HLS stream (with sound) and plain MP4 fallback */
+  hls?: string;
+  mp4?: string;
 }
 export interface Comment { id: string; clip_key: string; user_id: string; body: string; created_at: string; pending?: boolean }
 
@@ -50,10 +56,19 @@ const QUERIES: Record<string, string[]> = {
   blackpill: ['blackpill looksmaxxing #shorts', 'looksmaxxing explained #shorts', 'psl looksmax tier'],
   estilo: ['men style tips looksmax #shorts', 'men fragrance tips #shorts', 'estilo masculino dicas'],
 };
-const SHORT = 'EgIYAQ%253D%253D'; // YouTube filter: under 4 minutes
+const SHORT = 'EgIYAQ%253D%253D'; // YouTube filter: Shorts
+const RECENT = 'EgQIBBgB'; // this month + Shorts
+const SUBS: Record<string, string[]> = {
+  rosto: ['looksmaxing', 'Looksmaxxing'], mewing: ['Mewing', 'orthotropics'], pele: ['SkincareAddiction', 'malegrooming'],
+  cabelo: ['tressless', 'malehairadvice'], corpo: ['GymMotivation', 'Fitness'], blackpill: ['looksmaxing'], estilo: ['malefashionadvice', 'malegrooming'],
+};
+const SOCIAL: Record<string, string> = {
+  rosto: 'looksmaxxing face', mewing: 'mewing jawline', pele: 'skincare men routine', cabelo: 'hair loss minoxidil',
+  corpo: 'fat loss physique', blackpill: 'looksmaxxing blackpill', estilo: 'men style tips',
+};
 
 /* ───────── device cache ───────── */
-const CACHE = 'misanthropy.clips.v2';
+const CACHE = 'misanthropy.clips.v3';
 const SAVED = 'misanthropy.clips.saved';
 const SEEN = 'misanthropy.clips.seen';
 const TTL = 6 * 3600e3;
@@ -96,6 +111,10 @@ export function parseLink(raw: string): { platform: Platform; vid: string; url: 
     const id = u.pathname.match(/\/video\/(\d{8,25})/)?.[1];
     return id ? { platform: 'tt', vid: id, url: `https://www.tiktok.com/@${u.pathname.match(/@([\w.]+)/)?.[1] ?? '_'}/video/${id}` } : null;
   }
+  if (h.endsWith('reddit.com') || h === 'redd.it') {
+    const id = h === 'redd.it' ? u.pathname.slice(1).match(/^\w{4,12}/)?.[0] : u.pathname.match(/\/comments\/(\w{4,12})/)?.[1];
+    return id ? { platform: 'rd', vid: id, url: `https://www.reddit.com/comments/${id}/` } : null;
+  }
   if (h.endsWith('instagram.com')) {
     const id = u.pathname.match(/\/(?:reel|reels|p|tv)\/([\w-]{5,40})/)?.[1];
     return id ? { platform: 'ig', vid: id, url: `https://www.instagram.com/reel/${id}/` } : null;
@@ -107,25 +126,30 @@ export function parseLink(raw: string): { platform: Platform; vid: string; url: 
 export async function inspectLink(raw: string): Promise<Clip> {
   const text = raw.trim().match(/https?:\/\/\S+/)?.[0] ?? raw.trim();
   let p = parseLink(text);
-  if (!p && /tiktok\.com|instagram\.com/.test(text)) {
+  if (!p && /tiktok\.com|instagram\.com|reddit\.com/.test(text)) {
     try { const r = await http(text, { timeout: 9000 }); p = parseLink(r.url); } catch { /* keep null */ }
   }
-  if (!p) throw new Error('Link não reconhecido. Use um link do YouTube, TikTok ou Instagram.');
+  if (!p) throw new Error('Link não reconhecido. Use um link do YouTube, TikTok, Instagram ou Reddit.');
   const clip: Clip = { key: `${p.platform}:${p.vid}`, platform: p.platform, vid: p.vid, url: p.url, title: '' };
   try {
     if (p.platform === 'yt') {
       const r = await http(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + p.vid)}`, { json: true, timeout: 8000 });
-      const d = r.data as { title?: string; author_name?: string };
+      const d = r.data as { title?: string; author_name?: string; width?: number; height?: number };
       clip.title = d.title ?? ''; clip.author = d.author_name;
-      clip.thumb = `https://i.ytimg.com/vi/${p.vid}/hq720.jpg`;
+      clip.ar = d.width && d.height ? d.width / d.height : /\/shorts\//.test(text) ? 9 / 16 : 16 / 9;
+      clip.thumb = `https://i.ytimg.com/vi/${p.vid}/${clip.ar < 1 ? 'oar2' : 'hq720'}.jpg`;
     } else if (p.platform === 'tt') {
       const r = await http(`https://www.tiktok.com/oembed?url=${encodeURIComponent(p.url)}`, { json: true, timeout: 8000 });
       const d = r.data as { title?: string; author_name?: string; author_unique_id?: string; thumbnail_url?: string };
       clip.title = d.title ?? ''; clip.author = d.author_unique_id ? '@' + d.author_unique_id : d.author_name; clip.thumb = d.thumbnail_url;
       if (d.author_unique_id) clip.url = `https://www.tiktok.com/@${d.author_unique_id}/video/${p.vid}`;
+    } else if (p.platform === 'rd') {
+      const m = await redditMedia(p.vid);
+      if (!m) throw new Error('Esse post do Reddit não tem vídeo');
+      Object.assign(clip, m);
     }
-  } catch { /* the link still works without metadata */ }
-  if (!clip.title) clip.title = p.platform === 'ig' ? 'Reel do Instagram' : p.platform === 'tt' ? 'Vídeo do TikTok' : 'Vídeo do YouTube';
+  } catch (e) { if (p.platform === 'rd') throw e; /* the link still works without metadata */ }
+  if (!clip.title) clip.title = p.platform === 'ig' ? 'Reel do Instagram' : p.platform === 'tt' ? 'Vídeo do TikTok' : p.platform === 'rd' ? 'Vídeo do Reddit' : 'Vídeo do YouTube';
   return clip;
 }
 
@@ -150,7 +174,9 @@ type Row = { id: string; user_id: string; key: string; url: string; title: strin
 function fromRow(r: Row): Clip {
   const [platform, vid] = r.key.split(':') as [Platform, string];
   return { key: r.key, platform, vid, url: r.url, title: r.title || 'Vídeo', author: r.author ?? undefined,
-    thumb: r.thumb ?? (platform === 'yt' ? `https://i.ytimg.com/vi/${vid}/hq720.jpg` : undefined), tag: r.tag ?? undefined, rowId: r.id, by: r.user_id };
+    thumb: r.thumb ?? (platform === 'yt' ? `https://i.ytimg.com/vi/${vid}/hq720.jpg` : undefined), tag: r.tag ?? undefined, rowId: r.id, by: r.user_id,
+    // a saved YouTube poster tells the shape: oar2 is only used for Shorts
+    ar: platform === 'yt' ? (r.thumb?.includes('/oar2.') || r.url.includes('/shorts/') && !r.thumb ? 9 / 16 : 16 / 9) : platform === 'rd' ? undefined : 9 / 16 };
 }
 
 /* ───────── discovery ───────── */
@@ -161,55 +187,173 @@ async function community(): Promise<Clip[]> {
   return (data as Row[]).map(fromRow);
 }
 
-async function youtube(topic: string): Promise<Clip[]> {
-  const qs = QUERIES[topic] ?? [];
-  const lists = await Promise.allSettled(qs.map((q) => ytSearch(q, [], SHORT)));
-  const out: Clip[] = [];
-  const keys = new Set<string>();
-  for (let i = 0; i < 30; i++) for (const l of lists) {
-    const r = l.status === 'fulfilled' ? l.value[i] : undefined;
-    const vid = r?.url.match(/v=([\w-]{11})/)?.[1];
-    if (!r || !vid || keys.has(vid)) continue;
-    keys.add(vid);
-    out.push({ key: 'yt:' + vid, platform: 'yt', vid, url: `https://www.youtube.com/shorts/${vid}`, title: r.title, author: r.site, thumb: `https://i.ytimg.com/vi/${vid}/hq720.jpg`, meta: r.meta, tag: topic });
+const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+const ytClip = (r: { url: string; title: string; site: string; meta?: string; vertical?: boolean }, topic: string): Clip | null => {
+  const vid = r.url.match(/v=([\w-]{11})/)?.[1];
+  if (!vid) return null;
+  return { key: 'yt:' + vid, platform: 'yt', vid, url: r.vertical ? `https://www.youtube.com/shorts/${vid}` : `https://www.youtube.com/watch?v=${vid}`,
+    title: r.title, author: r.site && r.site !== 'youtube.com' ? r.site : undefined, meta: r.meta, tag: topic,
+    thumb: `https://i.ytimg.com/vi/${vid}/${r.vertical ? 'oar2' : 'hq720'}.jpg`, ar: r.vertical ? 9 / 16 : 16 / 9 };
+};
+/** YouTube Shorts only: horizontal videos look bad in a vertical feed. */
+async function youtube(q: string, topic: string, recent: boolean): Promise<Clip[]> {
+  const list = await ytSearch(q, [], recent ? RECENT : SHORT);
+  return list.filter((r) => r.vertical).map((r) => ytClip(r, topic)).filter((c): c is Clip => !!c);
+}
+
+type RdPost = { id: string; title?: string; author?: string; subreddit?: string; over_18?: boolean; is_video?: boolean; permalink?: string; score?: number;
+  created_utc?: number; secure_media?: { reddit_video?: RdVideo }; media?: { reddit_video?: RdVideo }; preview?: { images?: { source?: { url?: string } }[] } };
+type RdVideo = { hls_url?: string; fallback_url?: string; width?: number; height?: number; duration?: number };
+const rdVideo = (p: RdPost) => p.secure_media?.reddit_video ?? p.media?.reddit_video;
+function rdClip(p: RdPost, topic?: string): Clip | null {
+  const v = rdVideo(p);
+  if (!p.is_video || !v || p.over_18 || !(v.hls_url || v.fallback_url)) return null;
+  const ago = p.created_utc ? Math.round((Date.now() / 1000 - p.created_utc) / 86400) : 0;
+  return { key: 'rd:' + p.id, platform: 'rd', vid: p.id, url: `https://www.reddit.com${p.permalink ?? '/comments/' + p.id}`, title: p.title ?? 'Vídeo do Reddit',
+    author: 'r/' + p.subreddit, thumb: p.preview?.images?.[0]?.source?.url, tag: topic, hls: v.hls_url, mp4: v.fallback_url,
+    ar: v.width && v.height ? v.width / v.height : undefined,
+    meta: [p.score ? `${p.score} votos` : '', ago < 1 ? 'hoje' : `há ${ago} d`].filter(Boolean).join(' · ') };
+}
+async function reddit(subs: string[], topic: string): Promise<Clip[]> {
+  const r = await http(`https://www.reddit.com/r/${subs.join('+')}/top.json?t=month&limit=60&raw_json=1`,
+    { json: true, timeout: 9000, headers: { Accept: 'application/json', 'User-Agent': UA } });
+  if (r.status !== 200) throw new Error('Reddit ' + r.status);
+  const posts = ((r.data as { data?: { children?: { data: RdPost }[] } })?.data?.children ?? []).map((c) => c.data);
+  return posts.map((p) => rdClip(p, topic)).filter((c): c is Clip => !!c);
+}
+/** Media of one Reddit post (for links posted by members, whose rows do not carry the stream). */
+const rdMedia = new Map<string, Promise<Partial<Clip> | null>>();
+export function redditMedia(id: string): Promise<Partial<Clip> | null> {
+  let p = rdMedia.get(id);
+  if (!p) {
+    p = http(`https://www.reddit.com/comments/${id}.json?raw_json=1`, { json: true, timeout: 9000, headers: { Accept: 'application/json', 'User-Agent': UA } })
+      .then((r) => {
+        const post = (r.data as { data: { children: { data: RdPost }[] } }[])?.[0]?.data?.children?.[0]?.data;
+        const c = post && rdClip(post);
+        return c ? { title: c.title, author: c.author, thumb: c.thumb, hls: c.hls, mp4: c.mp4, ar: c.ar, url: c.url } : null;
+      }).catch(() => { rdMedia.delete(id); return null; });
+    rdMedia.set(id, p);
   }
-  if (!out.length && lists.every((l) => l.status === 'rejected')) throw new Error('Sem conexão com o YouTube');
+  return p;
+}
+
+/** TikTok videos found by the search engines, checked and described by TikTok's own oEmbed. */
+async function tiktok(q: string, topic: string): Promise<Clip[]> {
+  const hits = await webSearch(`${q} site:tiktok.com`, (h) => /tiktok\.com\/@[\w.]+\/video\/\d+/.test(h.url), [q], true);
+  const ids = [...new Set(hits.map((h) => h.url.match(/\/video\/(\d{8,25})/)?.[1]).filter(Boolean))].slice(0, 10) as string[];
+  const got = await Promise.allSettled(ids.map(async (id) => {
+    const url = hits.find((h) => h.url.includes(id))!.url.split('?')[0];
+    const r = await http(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`, { json: true, timeout: 7000 });
+    const d = r.data as { title?: string; author_unique_id?: string; author_name?: string; thumbnail_url?: string };
+    if (!d?.thumbnail_url) throw new Error('gone');
+    return { key: 'tt:' + id, platform: 'tt', vid: id, url, title: d.title || 'Vídeo do TikTok', author: d.author_unique_id ? '@' + d.author_unique_id : d.author_name,
+      thumb: d.thumbnail_url, tag: topic, ar: 9 / 16 } as Clip;
+  }));
+  return got.flatMap((g) => (g.status === 'fulfilled' ? [g.value] : []));
+}
+async function instagram(q: string, topic: string): Promise<Clip[]> {
+  const hits = await webSearch(`${q} site:instagram.com/reel`, (h) => /instagram\.com\/(reel|reels|p)\/[\w-]{5,}/.test(h.url), [q], true);
+  const out: Clip[] = [];
+  for (const h of hits.slice(0, 4)) {
+    const id = h.url.match(/\/(?:reel|reels|p)\/([\w-]{5,40})/)?.[1];
+    if (id) out.push({ key: 'ig:' + id, platform: 'ig', vid: id, url: `https://www.instagram.com/reel/${id}/`, title: h.title.replace(/\s*[|•-]\s*Instagram.*$/i, '') || 'Reel do Instagram', tag: topic, ar: 9 / 16 });
+  }
   return out;
 }
 
-/** Unseen first (in source order), seen at the end; stable within a session. */
+/** Unseen first (in source order), seen at the end. */
 const freshFirst = (xs: Clip[]) => [...xs.filter((c) => !seen.has(c.key)), ...xs.filter((c) => seen.has(c.key))];
+/** Round-robin across sources, so platforms and topics alternate. */
+function interleave(lists: Clip[][]): Clip[] {
+  const out: Clip[] = [];
+  const keys = new Set<string>();
+  const n = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < n; i++) for (const l of lists) { const c = l[i]; if (c && !keys.has(c.key)) { keys.add(c.key); out.push(c); } }
+  return out;
+}
 
+type Src = () => Promise<Clip[]>;
+const TOPIC_IDS = ['rosto', 'mewing', 'pele', 'cabelo', 'corpo', 'blackpill', 'estilo'];
+function sourcesFor(topic: TopicId): Src[] {
+  if (topic === 'comunidade') return [community];
+  if (topic === 'foryou') {
+    // light: one recent Shorts page per topic + Reddit + TikTok; the full topic tabs go deeper
+    const pick = TOPIC_IDS.slice(0, 6);
+    return [
+      community,
+      ...pick.slice(0, 3).map((t) => () => youtube(QUERIES[t][0], t, true)),
+      () => reddit([...new Set(Object.values(SUBS).flat())].slice(0, 8), 'foryou'),
+      ...pick.slice(3).map((t) => () => youtube(QUERIES[t][0], t, true)),
+      () => tiktok('looksmaxxing', 'foryou'),
+      () => instagram('looksmaxxing', 'foryou'),
+    ];
+  }
+  const qs = QUERIES[topic] ?? [];
+  return [
+    () => youtube(qs[0], topic, true),
+    () => reddit(SUBS[topic] ?? ['looksmaxing'], topic),
+    () => tiktok(SOCIAL[topic] ?? topic, topic),
+    ...qs.slice(1).map((q) => () => youtube(q, topic, false)),
+    () => instagram(SOCIAL[topic] ?? topic, topic),
+  ];
+}
+
+/**
+ * Feed of one topic. Resolves as soon as there is something to show (the device cache, or the
+ * first sources to answer) and keeps calling `more` with the grown list while the rest arrive:
+ * new items are only ever appended, so nothing jumps under the viewer's finger.
+ * A stale cache is shown at once and refreshed behind it.
+ */
 const inflight = new Map<string, Promise<Clip[]>>();
-export function loadTopic(topic: TopicId, force = false): Promise<Clip[]> {
+export function loadTopic(topic: TopicId, force = false, more?: (items: Clip[]) => void): Promise<Clip[]> {
   if (topic === 'salvos') return Promise.resolve(saved);
   const hit = cache[topic];
   const ttl = topic === 'comunidade' ? 10 * 60e3 : TTL;
-  if (!force && hit && Date.now() - hit.t < ttl) return Promise.resolve(freshFirst(hit.items));
+  const fresh = hit && Date.now() - hit.t < ttl;
+  if (!force && fresh) return Promise.resolve(freshFirst(hit.items));
   const running = inflight.get(topic);
   if (running) return running;
-  const p = (async () => {
-    let items: Clip[];
-    if (topic === 'comunidade') items = await community();
-    else if (topic === 'foryou') {
-      const parts = await Promise.allSettled([community(), ...['rosto', 'mewing', 'pele', 'cabelo', 'corpo', 'blackpill'].map((t) => loadTopic(t as TopicId))]);
-      const lists = parts.map((x) => (x.status === 'fulfilled' ? x.value : []));
-      items = [];
-      const keys = new Set<string>();
-      for (let i = 0; i < 40; i++) for (const l of lists) { const c = l[i]; if (c && !keys.has(c.key)) { keys.add(c.key); items.push(c); } }
-      if (!items.length) throw new Error('Sem conexão agora. Puxe para tentar de novo.');
-    } else items = await youtube(topic);
-    cache[topic] = { t: Date.now(), items: items.slice(0, 120) };
-    saveCache();
-    return freshFirst(items);
-  })().catch((e) => {
-    // offline: anything cached beats an empty screen
-    if (hit) return freshFirst(hit.items);
-    throw e;
-  }).finally(() => inflight.delete(topic));
-  inflight.set(topic, p);
-  return p;
+
+  const base = !force && hit ? freshFirst(hit.items) : [];
+  let shown = base;
+  const srcs = sourcesFor(topic);
+  const lists: Clip[][] = srcs.map(() => []);
+  let first: (v: Clip[]) => void = () => {};
+  let fail: (e: Error) => void = () => {};
+  const ready = new Promise<Clip[]>((res, rej) => { first = res; fail = rej; });
+  if (base.length) first(base);
+  let done = 0, failed = 0, told = !!base.length;
+  const emit = () => {
+    const have = new Set(shown.map((c) => c.key));
+    const add = interleave(lists).filter((c) => !have.has(c.key));
+    if (add.length) shown = [...shown, ...freshFirst(add)];
+    if (!told && (shown.length >= 4 || done === srcs.length) && shown.length) { told = true; first(shown); }
+    else if (told && add.length) more?.(shown);
+  };
+  srcs.forEach((src, i) => src().then((l) => { lists[i] = l; }, () => { failed++; }).finally(() => {
+    done++;
+    emit();
+    if (done < srcs.length) return;
+    inflight.delete(topic);
+    if (shown.length) {
+      // the cache keeps the newest order; old unseen leftovers stay at the end
+      cache[topic] = { t: Date.now(), items: shown.slice(0, 150) };
+      saveCache();
+    }
+    if (!told) fail(new Error(failed === srcs.length ? 'Sem conexão agora. Tente de novo.' : 'Nada novo por aqui agora.'));
+  }));
+  inflight.set(topic, ready);
+  return ready;
 }
+
+/** Warm the main feed in the background (only for people who use the tab, only when stale). */
+export function prefetchFeed() {
+  if (!localStorage.getItem('misanthropy.clips.used')) return;
+  const hit = cache.foryou;
+  if (hit && Date.now() - hit.t < TTL) return;
+  loadTopic('foryou').catch(() => {});
+}
+export const markUsed = () => localStorage.setItem('misanthropy.clips.used', '1');
 
 /* ───────── comments ───────── */
 const counts = new Map<string, { n: number; t: number }>();
@@ -290,7 +434,7 @@ export async function removeComment(c: Comment) {
 }
 
 /* ───────── player urls ───────── */
-export const PLATFORM_NAME: Record<Platform, string> = { yt: 'YouTube', tt: 'TikTok', ig: 'Instagram' };
+export const PLATFORM_NAME: Record<Platform, string> = { yt: 'YouTube', tt: 'TikTok', ig: 'Instagram', rd: 'Reddit' };
 export function embedUrl(c: Clip, muted: boolean) {
   if (c.platform === 'yt') {
     const q = new URLSearchParams({ autoplay: '1', mute: muted ? '1' : '0', playsinline: '1', controls: '0', loop: '1', playlist: c.vid,

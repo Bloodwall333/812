@@ -172,6 +172,21 @@ public class UpdaterPlugin extends Plugin {
     @Override
     public void load() { instance = this; }
 
+    /** Opens the system install confirmation from the app's own activity. */
+    static boolean showConfirm(Intent confirm) {
+        UpdaterPlugin p = instance;
+        if (p == null || p.getActivity() == null) return false;
+        final android.app.Activity a = p.getActivity();
+        a.runOnUiThread(() -> {
+            try { a.startActivity(confirm); }
+            catch (Exception e) {
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { a.getApplicationContext().startActivity(confirm); } catch (Exception ignored) { }
+            }
+        });
+        return true;
+    }
+
     /** Called by InstallStatusReceiver with the system installer's verdict. */
     static void emitStatus(String status, String message) {
         UpdaterPlugin p = instance;

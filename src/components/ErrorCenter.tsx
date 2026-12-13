@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Sheet, spring, useToast } from '../glass/ui';
 import { clearReports, getReports, onReport, reportJson, type ErrKind, type ErrReport } from '../lib/errors';
 import { haptic, isNative } from '../lib/native';
+import { LOC } from '../lib/i18n';
 
 const LOOK: Record<ErrKind, { icon: ReactNode; color: string }> = {
   crash: { icon: <Bug size={18} />, color: '#FF453A' },
@@ -17,7 +18,7 @@ const LOOK: Record<ErrKind, { icon: ReactNode; color: string }> = {
   realtime: { icon: <RadioTower size={18} />, color: '#64D2FF' },
 };
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** Tiny JSON highlighter: keys, strings, numbers, literals. Escapes nothing because React does. */
 function Json({ text }: { text: string }) {
