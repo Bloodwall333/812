@@ -1,11 +1,11 @@
 import { AnimatePresence, motion, Reorder, useReducedMotion, type PanInfo } from 'motion/react';
-import { ExternalLink, KeyRound, Loader2, MessageSquareReply, RefreshCw, Send, Unplug } from 'lucide-react';
+import { ExternalLink, ImagePlus, KeyRound, Loader2, MessageSquareReply, RefreshCw, Send, Unplug, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrandIcon } from '../components/BrandIcon';
 import { createTrail } from '../glass/ditherTrail';
 import { Screen, useFab } from '../components/Screen';
 import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
-import { haptic, openUrl } from '../lib/native';
+import { haptic, openUrl, toMedia } from '../lib/native';
 import { relTime } from '../lib/date';
 import {
   canReply, connectBsky, connectLemmy, connectMisskey, connectMatrix, connectTelegram, connectDiscord, connectMasto, disconnect, discover, getUx, refreshProfiles, markRead, NET_NAME, publish, reply, replyTopic, sync, unreadCount, useUx,
@@ -95,17 +95,19 @@ function ThreadSheet({ thread, onClose }: { thread: Thread | null; onClose: () =
   const acc = useUx((s) => s.acc);
   const [to, setTo] = useState<{ net: Net; ref: string; cid?: string; who: string } | null>(null);
   const [text, setText] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const pick = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  useEffect(() => { setTo(null); setText(''); }, [thread?.id]);
+  useEffect(() => { setTo(null); setText(''); setFile(null); }, [thread?.id]);
   if (!thread) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
   const list = replies.filter((r) => r.thread === thread.id);
   const roots = thread.targets.filter((t) => acc[t.net]);
   const target = to ?? (roots[0] ? { net: roots[0].net, ref: roots[0].ref, cid: roots[0].cid, who: 'sua publicação' } : null);
   const send = async () => {
-    if (!target || !text.trim() || busy) return;
+    if (!target || (!text.trim() && !file) || busy) return;
     setBusy(true);
-    try { await reply({ ...target, thread: thread.id }, text.trim()); setText(''); setTo(null); haptic.success(); toast('Resposta publicada'); }
+    try { await reply({ ...target, thread: thread.id }, text.trim(), file ? [await toMedia(file)] : []); setText(''); setFile(null); setTo(null); haptic.success(); toast('Resposta publicada'); }
     catch (e) { toast((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -137,12 +139,14 @@ function ThreadSheet({ thread, onClose }: { thread: Thread | null; onClose: () =
       </div>
       {target && (
         <div className="cm-compose">
+          <button className="cm-attach" aria-label="Anexar foto ou vídeo" onClick={() => pick.current?.click()} style={file ? { color: '#fff' } : undefined}><ImagePlus size={20} /></button>
+          <input ref={pick} type="file" accept="image/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f && f.size > 80e6) toast('Só arquivos até 80 MB'); else setFile(f ?? null); e.target.value = ''; }} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="ux-to">{NET_NAME[target.net]} · respondendo a {target.who}{to && <button onClick={() => setTo(null)}>×</button>}</div>
+            <div className="ux-to">{NET_NAME[target.net]} · respondendo a {target.who}{to && <button onClick={() => setTo(null)}>×</button>}{file && <> · {file.type.startsWith('video/') ? 'vídeo' : 'foto'} anexado<button onClick={() => setFile(null)}>×</button></>}</div>
             <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva sua resposta…" enterKeyHint="send"
               onKeyDown={(e) => { if (e.key === 'Enter') send(); }} aria-label="Resposta" />
           </div>
-          <motion.button whileTap={{ scale: 0.88 }} className="cm-send" aria-label="Enviar" disabled={!text.trim() || busy} onClick={send}>
+          <motion.button whileTap={{ scale: 0.88 }} className="cm-send" aria-label="Enviar" disabled={(!text.trim() && !file) || busy} onClick={send}>
             {busy ? <Loader2 className="spin" size={18} /> : <Send size={18} />}
           </motion.button>
         </div>
@@ -155,36 +159,52 @@ function ThreadSheet({ thread, onClose }: { thread: Thread | null; onClose: () =
 function ComposeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const acc = useUx((s) => s.acc);
   const connected = NETS.filter((n) => acc[n]);
-  const [title, setTitle] = useState('');
   const [text, setText] = useState('');
+  const [media, setMedia] = useState<{ file: File; url: string }[]>([]);
+  const pick = useRef<HTMLInputElement>(null);
+  const addFiles = (fl: FileList | null) => {
+    const add = [...(fl ?? [])].filter((f) => /^(image|video)\//.test(f.type) && f.size <= 80e6).map((file) => ({ file, url: URL.createObjectURL(file) }));
+    if ((fl?.length ?? 0) > add.length) toast('Só fotos e vídeos até 80 MB');
+    setMedia((m) => [...m, ...add].slice(0, 4));
+  };
+  const clearMedia = () => setMedia((m) => { m.forEach((x) => URL.revokeObjectURL(x.url)); return []; });
   const [nets, setNets] = useState<Net[]>([]);
-  const [subs, setSubs] = useState<string[]>(['UXDesign']);
+  const [subs, setSubs] = useState<string[]>([SUBS[0]]);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   useEffect(() => { if (open) setNets(connected); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = <T,>(l: T[], v: T) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
-  const needTitle = nets.includes('lemmy') && !title.trim();
+  const empty = !text.trim() && !media.length;
   const go = async () => {
-    if (!text.trim() || !nets.length || needTitle || busy) return;
+    if (empty || !nets.length || busy) return;
     setBusy(true);
     try {
-      await publish({ title: title.trim(), text: text.trim(), nets, subs });
+      await publish({ title: '', text: text.trim(), nets, subs, media: await Promise.all(media.map((m) => toMedia(m.file))) });
       haptic.success(); toast('Publicado. As respostas chegam em Conversas.');
-      setTitle(''); setText(''); onClose();
+      setText(''); clearMedia(); onClose();
     } catch (e) {
       const partial = (e as { partial?: Thread }).partial;
       toast((e as Error).message);
-      if (partial) { setTitle(''); setText(''); onClose(); }
+      if (partial) { setText(''); clearMedia(); onClose(); }
     } finally { setBusy(false); }
   };
   return (
     <Sheet open={open} onClose={onClose} title="Nova publicação" height="full" solid>
-      <label className="lbl">Título {nets.includes('lemmy') ? '(obrigatório no Lemmy)' : '(opcional)'}</label>
-      <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Feedback no meu portfólio de UX" maxLength={300} />
       <label className="lbl">Mensagem</label>
       <textarea className="field" value={text} onChange={(e) => setText(e.target.value)} rows={7}
         placeholder="Conte quem você é, o que quer trocar e como responder. Hashtags como #UX #UXDesign #UXBrasil ajudam no Bluesky e no Mastodon." />
       <div className="ux-chars">{[...text].length} · Bluesky corta em 300, Mastodon em 500</div>
+      <div className="ux-media">
+        {media.map((m, i) => (
+          <div key={m.url} className="ux-media-item">
+            {m.file.type.startsWith('video/') ? <video src={m.url} muted playsInline preload="metadata" /> : <img src={m.url} alt="" />}
+            <button aria-label="Remover" onClick={() => { URL.revokeObjectURL(m.url); setMedia(media.filter((_, j) => j !== i)); }}><X size={14} /></button>
+          </div>
+        ))}
+        {media.length < 4 && <button className="ux-media-add" onClick={() => pick.current?.click()}><ImagePlus size={22} /><span>Foto ou vídeo</span></button>}
+        <input ref={pick} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+      </div>
+      {media.some((m) => m.file.type.startsWith('video/')) && nets.includes('bsky') && <p className="ux-note" style={{ textAlign: 'left' }}>O Bluesky só recebe fotos por aqui; vídeo vai para as outras redes.</p>}
       <label className="lbl">Publicar em</label>
       <div className="chips">
         {NETS.map((n) => (
@@ -200,7 +220,7 @@ function ComposeSheet({ open, onClose }: { open: boolean; onClose: () => void })
           <p className="ux-note" style={{ textAlign: 'left' }}>Cada comunidade tem regras próprias. Se recusar, o erro aparece aqui.</p>
         </>
       )}
-      <button className="pill big on wide" style={{ marginTop: 18 }} disabled={!text.trim() || !nets.length || needTitle || busy} onClick={go}>
+      <button className="pill big on wide" style={{ marginTop: 18 }} disabled={empty || !nets.length || busy} onClick={go}>
         {busy ? <Loader2 className="spin" size={17} /> : <Send size={17} />} Publicar em {nets.length || 0} {nets.length === 1 ? 'rede' : 'redes'}
       </button>
       {!connected.length && <p className="ux-note">Conecte pelo menos uma conta na aba Contas.</p>}

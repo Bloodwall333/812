@@ -145,6 +145,8 @@ export function Clips({ active }: { active: boolean }) {
               <span translate="no">{topic === 'salvos' ? 'Salvos' : query}</span><X size={14} />
             </motion.button>
           )}
+          {/* the floating create button would cover the action rail here, so adding lives in the top bar */}
+          <button className="clips-topic lgb clips-add" aria-label="Compartilhar vídeo" onClick={() => setSubmit(true)}><Plus size={17} /></button>
         </div>
       </div>
 
@@ -223,7 +225,7 @@ const Slide = memo(function Slide({ c, on, play, muted, onSound, onComments, onC
   return (
     <div className={'clip' + (wide ? ' wide' : '')} style={{ '--ar': ar } as React.CSSProperties}>
       <div className="clip-stage">
-        {c.thumb && <img className="clip-bg" src={c.thumb} alt="" aria-hidden decoding="async" onError={thumbFallback} />}
+        {c.thumb && wide && <img className="clip-bg" src={c.thumb} alt="" aria-hidden decoding="async" onError={thumbFallback} />}
         {c.thumb ? <img className="clip-poster" src={c.thumb} alt="" decoding="async" draggable={false} onError={thumbFallback} /> : <div className="clip-poster ph">{PLATFORM_NAME[c.platform]}</div>}
         {on && <Player ref={player} c={c} play={play} muted={muted} />}
         <div className="clip-tap" onClick={onTap} />

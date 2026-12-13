@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * iOS 26 tab bar behaviour: scrolling content down folds the dock into a single glass circle
- * (the current tab); tapping it, switching tabs or getting back to the top unfolds it.
+ * X's tab bar behaviour: scrolling content down slides the dock away; scrolling back up,
+ * switching tabs or getting back to the top brings it back.
  */
 let collapsed = false;
 const subs = new Set<() => void>();
@@ -33,5 +33,6 @@ export function installDock() {
     const d = (y - prev) * (inverted ? -1 : 1);
     down = d > 0 ? down + d : Math.min(0, down + d);
     if (down > 44 && !(inverted && atBottom)) setDock(true);
+    else if (down < -10) setDock(false); // like X: any scroll back up brings the bar back
   }, { capture: true, passive: true });
 }

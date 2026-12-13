@@ -1,13 +1,19 @@
-# Misanthropy 1.0.24
+# Misanthropy 1.0.25
 
-## Dock novo, no estilo do X
-- Barra de largura total com todas as abas à vista: Hoje, Treino, Looksmax (protocolos e pesquisa), Notas. No Social: Painel, Clipes, Chat, Conexões UX, Perfil.
-- A pílula clara desliza até a aba ativa. O último botão troca entre Casa e Social; segurando ele, você volta para o início.
-- O botão de criar (água, treino, protocolo, nota, publicação) agora flutua acima do dock, como o de postar do X.
-- O fundo da barra agora é só desfoque e um tom escuro, sem a distorção torta de antes.
+## Foto e vídeo nas Conexões UX
+- Publicações agora aceitam até 4 fotos ou vídeos (até 80 MB cada), com prévia antes de enviar.
+- Nas conversas, as respostas também podem levar foto ou vídeo pelo botão de anexo.
+- Não precisa mais de título: só a mensagem. No Lemmy, a primeira linha vira o título sozinha.
+- Funciona em Mastodon, Misskey, Lemmy, Matrix, Telegram e Discord. O Bluesky recebe só fotos.
+- Corrigido: a comunidade padrão do Lemmy vinha com um nome errado.
 
-## Conexões UX: novos provedores grátis
-- **Misskey / Sharkey**: login oficial do servidor.
-- **Matrix**: usuário e senha, com as salas públicas onde você quer postar.
-- **Telegram**: bot grátis do @BotFather, que posta nos seus grupos e canais e lê as respostas.
-- **Discord**: bot grátis, que posta nos canais escolhidos e lê as respostas.
+## Dock idêntico ao do X
+- Barra escura translúcida com desfoque, pílula na aba ativa e o ícone de casa preenchido, igual ao X.
+- Ao rolar para baixo, o dock desce e some; qualquer rolada para cima traz ele de volta.
+- O botão de criar acompanha o dock e não aparece no Chat nem nos Clipes, onde cobria outros botões.
+
+## Clipes e fluidez
+- Fundo desfocado dos vídeos horizontais muito mais leve: a rolagem entre clipes ficou mais fluida.
+- O fundo desfocado só é desenhado quando o vídeo precisa dele.
+- O botão de compartilhar vídeo foi para a barra do topo, sem cobrir os botões laterais.
+- Listas longas das Conexões UX só desenham o que está na tela.

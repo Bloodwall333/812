@@ -139,10 +139,10 @@ try {
   await enter(p);
   await p.locator('.screen').first().evaluate(async (e) => { for (let y = 0; y <= 400; y += 40) { e.scrollTop = y; await new Promise((r) => setTimeout(r, 16)); } });
   await p.waitForTimeout(600);
-  check('dock recua ao rolar', Number(await p.locator('.xdock').evaluate((e) => getComputedStyle(e).opacity)) < 0.6);
-  await p.locator('.xdock').click({ position: { x: 4, y: 32 } });
-  await p.waitForTimeout(600);
-  check('toque reabre o dock', Number(await p.locator('.xdock').evaluate((e) => getComputedStyle(e).opacity)) > 0.9);
+  check('dock some ao rolar para baixo', Number(await p.locator('.xdock').evaluate((e) => getComputedStyle(e).opacity)) < 0.6);
+  await p.locator('.screen').first().evaluate(async (e) => { for (let i = 0, y0 = e.scrollTop; i < 6; i++) { e.scrollTop = y0 - (i + 1) * 20; await new Promise((r) => setTimeout(r, 16)); } });
+  await p.waitForTimeout(700);
+  check('dock volta ao rolar para cima', Number(await p.locator('.xdock').evaluate((e) => getComputedStyle(e).opacity)) > 0.9);
   await p.context().close();
 
   // 7. Midnight rollover with a fake clock

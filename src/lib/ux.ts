@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Browser } from '@capacitor/browser';
-import { http, isNative } from './native';
+import { http, isNative, upload, type Media } from './native';
 import { authorize, handleRedirect, REDIRECT, type Pending } from './oauth';
 
 /**
@@ -101,10 +101,22 @@ function facets(text: string) {
   return out;
 }
 const bskyUrl = (uri: string, handle: string) => `https://bsky.app/profile/${handle}/post/${uri.split('/').pop()}`;
-async function bskyPost(text: string, reply?: { root: { uri: string; cid: string }; parent: { uri: string; cid: string } }): Promise<Target> {
+async function bskyBlob(m: Media, retry = true): Promise<unknown> {
+  const a = st.acc.bsky!;
+  if (!a.jwt) await bskyLogin(a.handle, a.password);
+  const r = await upload(BSKY + 'com.atproto.repo.uploadBlob', { file: m, headers: { Authorization: 'Bearer ' + st.acc.bsky!.jwt } });
+  if ((r.status === 400 || r.status === 401) && retry) { await bskyLogin(a.handle, a.password); return bskyBlob(m, false); }
+  if (r.status >= 300) throw new Error(`Bluesky: mídia recusada (${asJson(r.data)?.message ?? r.status})`);
+  return asJson(r.data).blob;
+}
+async function bskyPost(text: string, reply?: { root: { uri: string; cid: string }; parent: { uri: string; cid: string } }, media: Media[] = []): Promise<Target> {
   const t = [...text].length > 300 ? [...text].slice(0, 297).join('') + '…' : text;
+  const imgs = media.filter((m) => m.type.startsWith('image/')).slice(0, 4);
+  // shortcut: Bluesky videos need its separate transcoding service, so only photos go there; add it if videos are wanted
+  if (media.length && !imgs.length) throw new Error('Bluesky: só fotos por aqui (vídeo não)');
+  const embed = imgs.length ? { $type: 'app.bsky.embed.images', images: await Promise.all(imgs.map(async (m) => ({ alt: '', image: await bskyBlob(m) }))) } : undefined;
   const d = await bskyCall('com.atproto.repo.createRecord', { repo: st.acc.bsky!.did, collection: 'app.bsky.feed.post',
-    record: { $type: 'app.bsky.feed.post', text: t, createdAt: new Date().toISOString(), langs: ['pt', 'en'], facets: facets(t), ...(reply ? { reply } : {}) } });
+    record: { $type: 'app.bsky.feed.post', text: t, createdAt: new Date().toISOString(), langs: ['pt', 'en'], facets: facets(t), ...(reply ? { reply } : {}), ...(embed ? { embed } : {}) } });
   return { net: 'bsky', ref: d.uri, cid: d.cid, url: bskyUrl(d.uri, st.acc.bsky!.handle) };
 }
 async function bskyReplies(t: Target, thread: string): Promise<Reply[]> {
@@ -125,7 +137,7 @@ async function bskyReplies(t: Target, thread: string): Promise<Reply[]> {
 
 /* ───────── Mastodon ───────── */
 const mInst = () => { const a = st.acc.masto; if (!a) throw new Error('Conecte o Mastodon'); return a; };
-async function mastoCall(path: string, body?: Record<string, string>): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+async function mastoCall(path: string, body?: Record<string, unknown>): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
   const a = mInst();
   const r = await http(`https://${a.instance}${path}`, { method: body ? 'POST' : 'GET', json: true, timeout: 15000,
     headers: { Authorization: 'Bearer ' + a.token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -133,8 +145,16 @@ async function mastoCall(path: string, body?: Record<string, string>): Promise<a
   if (r.status >= 300) throw new Error(`Mastodon ${r.status}`);
   return asJson(r.data);
 }
-async function mastoPost(text: string, replyTo?: string): Promise<Target> {
-  const d = await mastoCall('/api/v1/statuses', { status: text.slice(0, 500), visibility: 'public', language: 'pt', ...(replyTo ? { in_reply_to_id: replyTo } : {}) });
+async function mastoPost(text: string, replyTo?: string, media: Media[] = []): Promise<Target> {
+  const a = mInst();
+  const ids = await Promise.all(media.slice(0, 4).map(async (m) => {
+    const r = await upload(`https://${a.instance}/api/v2/media`, { file: m, fileKey: 'file', headers: { Authorization: 'Bearer ' + a.token } });
+    if (r.status >= 300) throw new Error(`Mastodon: mídia recusada (${r.status})`);
+    return String(asJson(r.data).id);
+  }));
+  // videos are processed after upload (202): the status waits a little for them
+  if (media.some((m) => m.type.startsWith('video/'))) await new Promise((r) => setTimeout(r, 4000));
+  const d = await mastoCall('/api/v1/statuses', { status: text.slice(0, 500), visibility: 'public', language: 'pt', ...(ids.length ? { media_ids: ids } : {}), ...(replyTo ? { in_reply_to_id: replyTo } : {}) });
   return { net: 'masto', ref: d.id, url: d.url };
 }
 async function mastoReplies(t: Target, thread: string): Promise<Reply[]> {
@@ -169,9 +189,18 @@ async function lemmyCall(path: string, body?: unknown, retry = true): Promise<an
   if (r.status >= 300) throw new Error(`Lemmy: ${d?.error ?? r.status}`);
   return d;
 }
-async function lemmyPost(community: string, title: string, text: string): Promise<Target> {
+async function lemmyMedia(m: Media): Promise<string> {
+  const a = st.acc.lemmy!;
+  const jwt = a.jwt ?? (await lemmyLogin());
+  const r = await upload(`https://${a.instance}/pictrs/image`, { file: m, fileKey: 'images[]', headers: { Authorization: 'Bearer ' + jwt, Cookie: 'jwt=' + jwt } });
+  const d = asJson(r.data);
+  if (r.status >= 300 || !d?.files?.[0]) throw new Error(`Lemmy: mídia recusada (${d?.msg ?? r.status})`);
+  return `https://${a.instance}/pictrs/image/${d.files[0].file}`;
+}
+async function lemmyPost(community: string, title: string, text: string, media: Media[] = []): Promise<Target> {
   const c = await lemmyCall('/community?name=' + encodeURIComponent(community));
-  const d = await lemmyCall('/post', { name: title.slice(0, 200), body: text, community_id: c.community_view.community.id });
+  const url = media[0] ? await lemmyMedia(media[0]) : undefined;
+  const d = await lemmyCall('/post', { name: title.slice(0, 200), body: text, community_id: c.community_view.community.id, ...(url ? { url } : {}) });
   return { net: 'lemmy', ref: String(d.post_view.post.id), url: d.post_view.post.ap_id, sub: community };
 }
 async function lemmyReplies(t: Target, thread: string): Promise<Reply[]> {
@@ -197,8 +226,14 @@ async function miCall(path: string, body: Record<string, unknown> = {}): Promise
   if (r.status >= 300) throw new Error(`Misskey: ${d?.error?.message ?? r.status}`);
   return d;
 }
-async function miPost(text: string, replyId?: string): Promise<Target> {
-  const d = await miCall('notes/create', { text: text.slice(0, 3000), visibility: 'public', ...(replyId ? { replyId } : {}) });
+async function miPost(text: string, replyId?: string, media: Media[] = []): Promise<Target> {
+  const a = st.acc.misskey!;
+  const fileIds = await Promise.all(media.slice(0, 16).map(async (m) => {
+    const r = await upload(`https://${a.instance}/api/drive/files/create`, { file: m, fileKey: 'file', fields: { i: a.token } });
+    if (r.status >= 300) throw new Error(`Misskey: mídia recusada (${r.status})`);
+    return asJson(r.data).id as string;
+  }));
+  const d = await miCall('notes/create', { text: text.slice(0, 3000) || null, visibility: 'public', ...(fileIds.length ? { fileIds } : {}), ...(replyId ? { replyId } : {}) });
   return { net: 'misskey', ref: d.createdNote.id, url: `https://${st.acc.misskey!.instance}/notes/${d.createdNote.id}` };
 }
 async function miReplies(t: Target, thread: string): Promise<Reply[]> {
@@ -233,9 +268,18 @@ async function mxSend(room: string, text: string, replyTo?: string): Promise<Tar
   const d = await mxCall(`/rooms/${encodeURIComponent(room)}/send/m.room.message/${crypto.randomUUID()}`, 'PUT', content);
   return { net: 'matrix', ref: `${room}|${d.event_id}`, url: `https://matrix.to/#/${room}/${d.event_id}`, sub: room };
 }
-async function mxPost(alias: string, text: string) {
+async function mxMedia(room: string, m: Media) {
+  const a = st.acc.matrix!;
+  const r = await upload(`https://${a.hs}/_matrix/media/v3/upload?filename=${encodeURIComponent(m.name)}`, { file: m, headers: { Authorization: 'Bearer ' + a.token } });
+  if (r.status >= 300) throw new Error(`Matrix: mídia recusada (${r.status})`);
+  const kind = m.type.startsWith('video/') ? 'm.video' : m.type.startsWith('image/') ? 'm.image' : 'm.file';
+  await mxCall(`/rooms/${encodeURIComponent(room)}/send/m.room.message/${crypto.randomUUID()}`, 'PUT',
+    { msgtype: kind, body: m.name, url: asJson(r.data).content_uri, info: { mimetype: m.type, size: m.blob.size } });
+}
+async function mxPost(alias: string, text: string, media: Media[] = []) {
   const j = await mxCall(`/join/${encodeURIComponent(alias)}`, 'POST', {});
-  const t = await mxSend(j.room_id, text);
+  for (const m of media) await mxMedia(j.room_id, m);
+  const t = await mxSend(j.room_id, text || '​');
   return { ...t, sub: alias };
 }
 /** a chat room has no threads: everything others said after your message is the conversation */
@@ -263,8 +307,19 @@ async function tgCall(method: string, body?: Record<string, unknown>): Promise<a
   if (!d?.ok) throw new Error('Telegram: ' + (d?.description ?? r.status));
   return d.result;
 }
-async function tgPost(chat: string, text: string, replyTo?: number): Promise<Target> {
-  const m = await tgCall('sendMessage', { chat_id: chat, text: text.slice(0, 4096), ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) });
+async function tgPost(chat: string, text: string, replyTo?: number, media: Media[] = []): Promise<Target> {
+  let m: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  // one photo or video carries the text as its caption when it fits (1024 chars); otherwise the text follows it
+  for (const [i, f] of media.entries()) {
+    const video = f.type.startsWith('video/');
+    const cap = i === media.length - 1 && text.length <= 1024 ? text : '';
+    const r = await upload(`https://api.telegram.org/bot${st.acc.tg!.token}/${video ? 'sendVideo' : 'sendPhoto'}`, { file: f, fileKey: video ? 'video' : 'photo', fields: { chat_id: chat, ...(cap ? { caption: cap } : {}) } });
+    const d = asJson(r.data);
+    if (!d?.ok) throw new Error('Telegram: ' + (d?.description ?? r.status));
+    m = d.result;
+    if (cap) text = '';
+  }
+  if (text || !m) m = await tgCall('sendMessage', { chat_id: chat, text: text.slice(0, 4096), ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) });
   const c = String(m.chat.id);
   return { net: 'tg', ref: `${c}|${m.message_id}`, url: m.chat.username ? `https://t.me/${m.chat.username}/${m.message_id}` : 'https://t.me/', sub: chat };
 }
@@ -306,8 +361,18 @@ async function dcCall(path: string, body?: unknown): Promise<any> { // eslint-di
   if (r.status >= 300) throw new Error(`Discord: ${d?.message ?? r.status}`);
   return d;
 }
-async function dcPost(channel: string, text: string, replyTo?: string): Promise<Target> {
-  const m = await dcCall(`/channels/${channel}/messages`, { content: text.slice(0, 2000), ...(replyTo ? { message_reference: { message_id: replyTo } } : {}) });
+async function dcPost(channel: string, text: string, replyTo?: string, media: Media[] = []): Promise<Target> {
+  const payload = { content: text.slice(0, 2000), ...(replyTo ? { message_reference: { message_id: replyTo } } : {}) };
+  let m;
+  if (media.length) {
+    // shortcut: one attachment per message, the rest go as follow-up messages; batch them if albums matter
+    for (const [i, f] of media.entries()) {
+      const r = await upload(`https://discord.com/api/v10/channels/${channel}/messages`, { file: f, fileKey: 'files[0]', headers: { Authorization: 'Bot ' + st.acc.discord!.token },
+        fields: { payload_json: JSON.stringify(i === 0 ? payload : {}) } });
+      if (r.status >= 300) throw new Error(`Discord: mídia recusada (${asJson(r.data)?.message ?? r.status})`);
+      m ??= asJson(r.data);
+    }
+  } else m = await dcCall(`/channels/${channel}/messages`, payload);
   return { net: 'discord', ref: `${channel}|${m.id}`, url: `https://discord.com/channels/${m.guild_id ?? '@me'}/${channel}/${m.id}`, sub: channel };
 }
 async function dcReplies(t: Target, thread: string): Promise<Reply[]> {
@@ -491,17 +556,19 @@ export async function disconnect(net: Net) {
 }
 
 /* ───────── publish, reply, sync ───────── */
-export async function publish(o: { title: string; text: string; nets: Net[]; subs: string[] }): Promise<Thread> {
+export async function publish(o: { title: string; text: string; nets: Net[]; subs: string[]; media?: Media[] }): Promise<Thread> {
   const body = o.title ? `${o.title}\n\n${o.text}` : o.text;
+  const md = o.media ?? [];
   const jobs: Promise<Target>[] = [];
   for (const n of o.nets) {
-    if (n === 'bsky') jobs.push(bskyPost(body));
-    if (n === 'masto') jobs.push(mastoPost(body));
-    if (n === 'misskey') jobs.push(miPost(body));
-    if (n === 'matrix') for (const r of st.acc.matrix?.rooms ?? []) jobs.push(mxPost(r, body));
-    if (n === 'tg') for (const c of st.acc.tg?.chats ?? []) jobs.push(tgPost(c, body));
-    if (n === 'discord') for (const c of st.acc.discord?.channels ?? []) jobs.push(dcPost(c, body));
-    if (n === 'lemmy') for (const s of o.subs) jobs.push(lemmyPost(s, o.title || o.text.slice(0, 80), o.text));
+    if (n === 'bsky') jobs.push(bskyPost(body, undefined, md));
+    if (n === 'masto') jobs.push(mastoPost(body, undefined, md));
+    if (n === 'misskey') jobs.push(miPost(body, undefined, md));
+    if (n === 'matrix') for (const r of st.acc.matrix?.rooms ?? []) jobs.push(mxPost(r, body, md));
+    if (n === 'tg') for (const c of st.acc.tg?.chats ?? []) jobs.push(tgPost(c, body, undefined, md));
+    if (n === 'discord') for (const c of st.acc.discord?.channels ?? []) jobs.push(dcPost(c, body, undefined, md));
+    // Lemmy needs a title: without one, the first line of the message is used
+    if (n === 'lemmy') for (const s of o.subs) jobs.push(lemmyPost(s, o.title || o.text.split('\n')[0].slice(0, 120) || 'Foto', o.text, md));
   }
   const res = await Promise.allSettled(jobs);
   const targets = res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
@@ -514,17 +581,18 @@ export async function publish(o: { title: string; text: string; nets: Net[]; sub
 }
 
 /** Answer a reply (or the thread's own post on one network) on the same network. */
-export async function reply(to: { net: Net; ref: string; cid?: string; thread: string }, text: string) {
+export async function reply(to: { net: Net; ref: string; cid?: string; thread: string }, text: string, md: Media[] = []) {
   const th = st.threads.find((t) => t.id === to.thread);
   if (to.net === 'bsky') {
     const root = th?.targets.find((t) => t.net === 'bsky');
-    await bskyPost(text, { root: { uri: root?.ref ?? to.ref, cid: root?.cid ?? to.cid! }, parent: { uri: to.ref, cid: to.cid! } });
-  } else if (to.net === 'masto') await mastoPost(text, to.ref);
-  else if (to.net === 'misskey') await miPost(text, to.ref);
-  else if (to.net === 'matrix') { const [room, ev] = to.ref.split('|'); await mxSend(room, text, ev); }
-  else if (to.net === 'tg') { const [chat, id] = to.ref.split('|'); await tgPost(chat, text, Number(id)); }
-  else if (to.net === 'discord') { const [ch, id] = to.ref.split('|'); await dcPost(ch, text, id); }
-  else await lemmyReply(to.ref, text);
+    await bskyPost(text, { root: { uri: root?.ref ?? to.ref, cid: root?.cid ?? to.cid! }, parent: { uri: to.ref, cid: to.cid! } }, md);
+  } else if (to.net === 'masto') await mastoPost(text, to.ref, md);
+  else if (to.net === 'misskey') await miPost(text, to.ref, md);
+  else if (to.net === 'matrix') { const [room, ev] = to.ref.split('|'); for (const m of md) await mxMedia(room, m); if (text) await mxSend(room, text, ev); }
+  else if (to.net === 'tg') { const [chat, id] = to.ref.split('|'); await tgPost(chat, text, Number(id), md); }
+  else if (to.net === 'discord') { const [ch, id] = to.ref.split('|'); await dcPost(ch, text, id, md); }
+  // Lemmy comments are markdown: a photo or video goes in as its uploaded link
+  else await lemmyReply(to.ref, [text, ...(await Promise.all(md.map(lemmyMedia))).map((u) => `![](${u})`)].filter(Boolean).join('\n\n'));
   await sync();
 }
 

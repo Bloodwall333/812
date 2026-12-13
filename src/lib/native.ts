@@ -109,3 +109,35 @@ export async function exportBackup(json: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   return name;
 }
+
+/** a picked photo or video: the Blob for the browser, base64 for native HTTP */
+export interface Media { blob: Blob; type: string; name: string; b64: string }
+export async function toMedia(f: File): Promise<Media> {
+  const b64 = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] ?? ''); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
+  return { blob: f, type: f.type || 'application/octet-stream', name: f.name || 'midia', b64 };
+}
+
+/**
+ * Upload bytes: `file` alone is a raw body; `fields` + `fileKey` make a multipart form.
+ * Native goes through CapacitorHttp (no CORS), the browser through fetch.
+ */
+export async function upload(url: string, o: { file: Media; headers?: Record<string, string>; fields?: Record<string, string>; fileKey?: string; timeout?: number }): Promise<HttpResult> {
+  const timeout = o.timeout ?? 180000;
+  const multipart = !!o.fileKey;
+  if (isNative) {
+    const r = await CapacitorHttp.request({
+      url, method: 'POST', connectTimeout: timeout, readTimeout: timeout, responseType: 'text',
+      headers: { 'User-Agent': UA, ...o.headers, 'Content-Type': multipart ? 'multipart/form-data' : o.file.type },
+      dataType: multipart ? 'formData' : 'file',
+      data: multipart
+        ? [...Object.entries(o.fields ?? {}).map(([key, value]) => ({ type: 'string', key, value })),
+          { type: 'base64File', key: o.fileKey, value: o.file.b64, fileName: o.file.name, contentType: o.file.type }]
+        : o.file.b64,
+    });
+    return { status: r.status, data: r.data, url };
+  }
+  let body: BodyInit = o.file.blob;
+  if (multipart) { const f = new FormData(); for (const [k, v] of Object.entries(o.fields ?? {})) f.append(k, v); f.append(o.fileKey!, o.file.blob, o.file.name); body = f; }
+  const r = await fetch(url, { method: 'POST', headers: { ...o.headers, ...(multipart ? null : { 'Content-Type': o.file.type }) }, body, signal: AbortSignal.timeout(timeout) });
+  return { status: r.status, data: await r.text(), url };
+}
