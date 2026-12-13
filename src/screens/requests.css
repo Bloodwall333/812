@@ -1,0 +1,9 @@
+.rq-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.rq-mini { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: .5px solid rgba(255,255,255,.1); background: #1c1c1e; color: #fff; font: 600 13px var(--sans); }
+.rq-hint { margin: 10px 0; padding: 12px 14px; border-radius: 14px; background: rgba(255,159,10,.12); color: #ffd9a0; font-size: 13px; line-height: 1.4; }
+.rq-hint button { margin: 0 4px; min-height: 32px; padding: 0 10px; border-radius: 16px; border: 0; background: #ff9f0a; color: #000; font-weight: 700; }
+.rq-hist { display: flex; flex-direction: column; gap: 6px; }
+.rq-hist button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 0; background: #151517; color: #fff; text-align: left; }
+.rq-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px ui-monospace, monospace; color: rgba(235,235,245,.7); }
+.rq-hist small { color: var(--label3); }
+.rq-clear { background: none; border: 0; color: inherit; padding: 8px; vertical-align: middle; }

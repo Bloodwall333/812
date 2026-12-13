@@ -19,3 +19,13 @@ describe('mindmap', () => {
     expect(layout(t).boxes.length).toBe(2);
   });
 });
+
+import { fromCurl, toCurl, parseHeaders } from '../../src/screens/Requests';
+describe('requests', () => {
+  it('imports a browser curl and round-trips', () => {
+    const r = fromCurl(`curl 'https://a.com/x' -H 'Accept: application/json' -H 'X-A: b:c' --data-raw '{"a":1}'`)!;
+    expect(r.m).toBe('POST'); expect(r.u).toBe('https://a.com/x'); expect(parseHeaders(r.hs)['X-A']).toBe('b:c');
+    expect(fromCurl(toCurl(r))!.body).toBe('{"a":1}');
+    expect(fromCurl('hello')).toBeNull();
+  });
+});

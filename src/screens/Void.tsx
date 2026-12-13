@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft, ChevronRight, Copy, FolderPlus, Loader2, Pencil, Play, Plus, Rocket, Save,
-  Search, Send, Share, Trash2, X,
+  Search, Share, Trash2, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
@@ -10,6 +10,7 @@ import { CATS, findTools, saveResult, toolById, TOOLS, type Result, type Tool } 
 import * as vfs from '../lib/vfs';
 import { FileIcon, ToolIcon } from '../components/ToolIcon';
 import { MindMap } from './MindMap';
+import { Requests } from './Requests';
 
 /* ───────── shell ───────── */
 function VoidScreen({ title, sub, right, children }: { title: string; sub?: string; right?: ReactNode; children: ReactNode }) {
@@ -134,53 +135,6 @@ function ResultView({ r }: { r: Result }) {
       <FileIcon name={r.path} size={32} />
       <div><b>{r.path.split('/').pop()}</b><small>{vfs.fmtSize(r.size)}{r.note ? ' · ' + r.note : ''}</small></div>
       <button onClick={() => vfs.exportFile(r.path)} aria-label="Exportar"><Share size={18} /></button>
-    </div>
-  );
-}
-
-/* ───────── Requisições ───────── */
-const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as const;
-function Requests() {
-  const [m, setM] = useState<(typeof METHODS)[number]>('GET');
-  const [u, setU] = useState('https://httpbin.org/anything');
-  const [hs, setHs] = useState('Accept: application/json');
-  const [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [res, setRes] = useState<{ status: number; ms: number; headers: Record<string, string>; body: string } | null>(null);
-  const [tab, setTab] = useState<'body' | 'headers'>('body');
-  const toast = useToast();
-  const send = async () => {
-    setBusy(true);
-    const t0 = performance.now();
-    try {
-      const headers = Object.fromEntries(hs.split('\n').map((l) => l.split(':')).filter((p) => p.length > 1 && p[0].trim()).map(([k, ...v]) => [k.trim(), v.join(':').trim()]));
-      const r = await http(/^https?:\/\//.test(u) ? u : 'https://' + u, { method: m, headers, body: m === 'GET' || m === 'HEAD' ? undefined : body, timeout: 30000 });
-      let b = typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
-      try { b = JSON.stringify(JSON.parse(b), null, 2); } catch { /* not json */ }
-      setRes({ status: r.status, ms: performance.now() - t0, headers: r.headers ?? {}, body: b });
-      haptic.success();
-    } catch (e) { toast((e as Error).message); haptic.warn(); } finally { setBusy(false); }
-  };
-  const cls = !res ? '' : res.status < 300 ? 'ok' : res.status < 400 ? 'mid' : 'bad';
-  return (
-    <div className="vd-req">
-      <div className="vd-chips">{METHODS.map((x) => <button key={x} className={'vd-chip' + (m === x ? ' on' : '')} onClick={() => setM(x)}>{x}</button>)}</div>
-      <input className="field vd-mono" value={u} onChange={(e) => setU(e.target.value)} placeholder="https://api.exemplo.com/…" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-      <label className="lbl">Cabeçalhos (um por linha)</label>
-      <textarea className="field vd-mono" rows={3} value={hs} onChange={(e) => setHs(e.target.value)} spellCheck={false} />
-      {m !== 'GET' && m !== 'HEAD' && <><label className="lbl">Corpo</label><textarea className="field vd-mono" rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder='{"chave": "valor"}' spellCheck={false} /></>}
-      <button className="vd-run" onClick={send} disabled={busy || !u.trim()}>{busy ? <Loader2 className="spin" size={18} /> : <Send size={17} />} Enviar</button>
-      {res && (
-        <motion.div className="vd-res" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-          <div className="vd-res-bar"><span className={'vd-status ' + cls}>{res.status}</span><span>{Math.round(res.ms)} ms · {vfs.fmtSize(res.body.length)}</span>
-            <button onClick={() => copy(res.body, toast)} aria-label="Copiar"><Copy size={16} /></button>
-            <button onClick={async () => { const n = await vfs.freeName('respostas', `resposta-${Date.now()}.txt`); await vfs.writeText('respostas/' + n, res.body); toast('Salvo em respostas/' + n); }} aria-label="Salvar"><Save size={16} /></button>
-          </div>
-          <Segmented value={tab} onChange={setTab} label="Seção" options={[{ id: 'body', label: 'Corpo' }, { id: 'headers', label: `Cabeçalhos (${Object.keys(res.headers).length})` }]} />
-          {tab === 'body' ? <pre className="vd-pre" translate="no">{res.body.slice(0, 200000) || '(vazio)'}</pre>
-            : <dl className="vd-kv">{Object.entries(res.headers).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-        </motion.div>
-      )}
     </div>
   );
 }

@@ -23,7 +23,7 @@ export const UA =
 
 export interface HttpResult { status: number; data: unknown; url: string; headers?: Record<string, string> }
 
-type HttpOpts = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD'; headers?: Record<string, string>; body?: string; timeout?: number; json?: boolean };
+type HttpOpts = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'; headers?: Record<string, string>; body?: string; timeout?: number; json?: boolean };
 
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
