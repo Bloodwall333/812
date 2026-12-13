@@ -75,10 +75,13 @@ async function bskyCall(path: string, body?: unknown, retry = true): Promise<any
   if (r.status >= 300) throw new Error(`Bluesky ${r.status}: ${asJson(r.data)?.message ?? ''}`);
   return asJson(r.data);
 }
-async function bskyLogin(handle: string, password: string) {
+async function bskyLogin(handleIn: string, passwordIn: string) {
+  // pasting adds a trailing space or newline, and keyboards capitalize: neither is part of the credentials
+  const handle = handleIn.trim().replace(/^@/, '').toLowerCase();
+  const password = passwordIn.replace(/\s+/g, '');
   const r = await http(BSKY + 'com.atproto.server.createSession', { method: 'POST', json: true, timeout: 15000,
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: handle.replace(/^@/, ''), password }) });
-  if (r.status !== 200) throw new Error(r.status === 401 ? 'Bluesky: usuário ou senha de app incorretos' : `Bluesky ${r.status}`);
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: handle, password }) });
+  if (r.status !== 200) throw new Error(r.status === 401 ? 'Bluesky: usuário ou senha de app incorretos (use a senha de app com hífens, não a senha da conta)' : `Bluesky ${r.status}`);
   const d = asJson(r.data);
   set({ acc: { ...st.acc, bsky: { handle: d.handle, password, did: d.did, jwt: d.accessJwt } } });
 }

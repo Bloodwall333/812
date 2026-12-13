@@ -388,7 +388,7 @@ const HOW: Record<Net, { title: string; steps: string[]; link?: string }> = {
   bsky: { title: 'Usuário e senha de app', steps: ['No app do Bluesky: Configurações → Privacidade e segurança → Senhas de app → Adicionar.', 'Use essa senha de app aqui, nunca a sua senha principal.'] },
   masto: { title: 'Login oficial do seu servidor', steps: ['Digite o seu servidor (ex.: mastodon.social).', 'A página oficial dele abre para você autorizar. Depois você volta direto para o app.'] },
   reddit: { title: 'Login oficial do Reddit', link: 'https://www.reddit.com/prefs/apps',
-    steps: ['Uma vez só: em reddit.com/prefs/apps toque em "create another app".', 'Escolha o tipo "installed app" e use o redirect uri: app812://oauth', 'Copie o código embaixo do nome do app (client ID) e cole aqui.'] },
+    steps: ['Uma vez só: em reddit.com/prefs/apps toque em "create another app".', 'Escolha o tipo "installed app" e use o redirect uri: app812://oauth', 'Copie o código embaixo do nome do app (client ID) e cole aqui.', 'O Reddit vem recusando a criação de apps novos ("Max clients have been reached"). Se acontecer com você, o login do Reddit não está disponível.'] },
   x: { title: 'Login oficial do X', link: 'https://developer.x.com/en/portal/projects-and-apps',
     steps: ['Uma vez só: no portal de desenvolvedor do X, abra o seu app → User authentication settings.', 'Ative OAuth 2.0, tipo "Native App", permissão "Read and write", callback: app812://oauth', 'Copie o OAuth 2.0 Client ID e cole aqui.', 'O acesso gratuito da API publica e lê o seu perfil, mas não lê respostas.'] },
 };
