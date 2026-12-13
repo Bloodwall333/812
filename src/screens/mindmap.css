@@ -1,8 +1,8 @@
 .mm-top { display: flex; align-items: center; gap: 8px; }
-.mm-top > :first-child { flex: 1; }
-.mm-top button, .mm-bar button, .mm-tpl button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: .5px solid rgba(255,255,255,.1); background: #1c1c1e; color: #fff; font: 600 14px var(--sans); }
-.mm-top button { padding: 0 12px; }
-.mm-top button:disabled, .mm-bar button:disabled { opacity: .35; }
+.mm-top > :first-child { flex: 1; min-width: 0; }
+.mm-top > button, .mm-bar button, .mm-tpl button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: .5px solid rgba(255,255,255,.1); background: #1c1c1e; color: #fff; font: 600 14px var(--sans); }
+.mm-top > button { padding: 0 12px; }
+.mm-top > button:disabled, .mm-bar button:disabled { opacity: .35; }
 .mm-board { position: relative; height: 52vh; min-height: 320px; border-radius: 20px; background: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 22px 22px, #050505; border: .5px solid rgba(255,255,255,.08); overflow: hidden; touch-action: none; user-select: none; }
 .mm-board svg { display: block; touch-action: none; }
 .mm-edge { fill: none; stroke-opacity: .55; stroke-width: 2; }
