@@ -107,7 +107,24 @@ public class ShellPlugin extends Plugin {
                 names.add(n);
             } catch (ErrnoException ignored) { }
         }
-        if (names.isEmpty()) throw new IOException("BusyBox não respondeu: " + (r.err + r.out).trim());
+        if (names.isEmpty()) {
+            // the static BusyBox did not start here (seccomp/SELinux): fall back to Android's own toybox, always present
+            File l = new File(bin, "busybox");
+            if (l.exists()) l.delete();
+            for (File t : new File[] { new File("/system/bin/toybox"), new File("/system/bin/toolbox") }) {
+                if (!t.canExecute()) continue;
+                try {
+                    Result tr = exec(new String[] { t.getAbsolutePath() }, bin, null, 8000);
+                    for (String n : (tr.out + " " + tr.err).trim().split("\\s+")) if (n.matches("[a-zA-Z][a-zA-Z0-9._-]*") && new File("/system/bin", n).exists() && !names.contains(n)) names.add(n);
+                } catch (Exception ignored) { }
+                if (!names.isEmpty()) break;
+            }
+            if (names.isEmpty()) for (String n : new String[] { "ls", "cat", "cp", "mv", "rm", "mkdir", "echo", "pwd", "grep", "ps", "id", "date", "df", "du", "head", "tail", "sort", "wc", "uname", "env", "ping", "netstat", "ifconfig", "chmod", "touch", "sleep" }) if (new File("/system/bin", n).exists()) names.add(n);
+            if (names.isEmpty()) throw new IOException("Nenhum shell disponível: " + (r.err + r.out).trim());
+            Collections.sort(names);
+            applets = names; // not cached on disk, so a later update retries BusyBox
+            return names;
+        }
         Collections.sort(names);
         writeText(list, String.join("\n", names));
         writeText(stamp, target);

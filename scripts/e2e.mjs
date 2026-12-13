@@ -51,7 +51,7 @@ try {
   await p.getByRole('button', { name: 'Desfazer' }).first().click();
   await p.waitForTimeout(250);
   check('desfazer funciona', (await p.locator('.hero-pct').innerText()) === '0%');
-  for (const t of ['Treino', 'Chat', 'Clipes', 'Conexões UX', 'Painel', 'Ferramentas', 'Música', 'Console', 'Arquivos', 'Estúdio', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) await nav(p, t);
+  for (const t of ['Treino', 'Chat', 'Clipes', 'Conexões UX', 'Painel', 'Ferramentas', 'Console', 'OSINT', 'Arquivos', 'Estúdio', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) await nav(p, t);
   check('troca de abas sem erro', errors.length === 0, errors.join(' | '));
 
   // 2. Search survives switching sections

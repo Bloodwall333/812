@@ -1,13 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Clapperboard, FolderClosed, House, LayoutGrid, Music2, Orbit, Shapes, SquareTerminal, Wrench, MessageCircle, MessagesSquare, NotebookPen, Radar, Plus, ScanFace, Swords, UserRound, Users,
+  Clapperboard, FolderClosed, House, LayoutGrid, Orbit, Shapes, SquareTerminal, Wrench, MessageCircle, MessagesSquare, NotebookPen, Radar, Plus, ScanFace, Swords, UserRound, Users,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { setDock, useDockCollapsed } from '../lib/dock';
 
-export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'dash' | 'clips' | 'chat' | 'ux' | 'perfil' | 'kit' | 'music' | 'term' | 'files' | 'studio' | 'osint';
+export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'dash' | 'clips' | 'chat' | 'ux' | 'perfil' | 'kit' | 'term' | 'files' | 'studio' | 'osint';
 export type Space = 'casa' | 'social' | 'void';
 export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space; fab?: string; fill?: boolean }[] = [
   { id: 'home', label: 'Hoje', Icon: House, space: 'casa', fab: 'Registrar água', fill: true },
@@ -20,7 +20,6 @@ export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space;
   { id: 'ux', label: 'Conexões UX', Icon: Users, space: 'social', fab: 'Nova publicação', fill: true },
   { id: 'perfil', label: 'Perfil', Icon: UserRound, space: 'social', fab: 'Novo post', fill: true },
   { id: 'kit', label: 'Ferramentas', Icon: Wrench, space: 'void' },
-  { id: 'music', label: 'Música', Icon: Music2, space: 'void' },
   { id: 'term', label: 'Console', Icon: SquareTerminal, space: 'void' },
   { id: 'osint', label: 'OSINT', Icon: Radar, space: 'void' },
   { id: 'files', label: 'Arquivos', Icon: FolderClosed, space: 'void', fill: true },

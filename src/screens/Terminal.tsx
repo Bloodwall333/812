@@ -133,7 +133,7 @@ export function Terminal({ active }: { active: boolean }) {
     setHome(s.home); setCwd(s.home);
     if (banner) {
       write('\n\x1b[1mWelcome to Void Terminal!\x1b[0m\n\n' +
-        `Docs:       help\nPacotes:    pkg list   (${info.current.native ? 'BusyBox · ' : 'simulado · '}${info.current.applets.length} comandos)\n` +
+        `Docs:       help\nPacotes:    pkg list   (${info.current.native ? 'shell · ' : 'simulado · '}${info.current.applets.length} comandos)\n` +
         'Rede:       curl · wget · http · dig · nslookup · myip\nFerramentas: tools\n\n' +
         'Atalhos:\n CTRL+C interromper  CTRL+D fim\n ↑ ↓ histórico        TAB completar\n CTRL+L limpar        theme tema\n\n');
     }

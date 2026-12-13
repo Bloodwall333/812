@@ -59,11 +59,15 @@
 .os-n.root text { fill: #fff; font-size: 11.5px; }
 .os-halo { opacity: .18; }
 .os-n.root .os-halo { opacity: .35; }
-.os-far .os-n:not(.root) text { display: none; }
+.os-n:not(.root):not(.hub) text { display: none; }
+.os-near .os-n text { display: block !important; }
+.os-far .os-n:not(.root) text { display: none !important; }
 .os-pop { animation: os-pop .45s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes os-pop { from { transform: scale(0); opacity: 0; } }
 .os-fit { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(40,40,44,.8); }
 .os-legend { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--label2); pointer-events: none; }
+.os-legend button { pointer-events: auto; background: none; border: 0; color: inherit; font: inherit; padding: 6px 2px; }
+.os-legend button.off { opacity: .35; text-decoration: line-through; }
 .os-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .os-legend i { width: 7px; height: 7px; border-radius: 50%; }
 

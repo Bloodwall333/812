@@ -203,7 +203,16 @@ const GLYPH: Partial<Record<EntityType, typeof Globe>> = {
   ip: Server, domain: Globe, asn: Network, url: ExternalLink, hash: Binary, 'email-domain': Mail, cert: Lock, netblock: Network, ns: Server, mx: Mail, cve: Bug, location: MapPin, tech: Cpu,
 };
 
-function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boolean; pos: Map<string, { x: number; y: number }>; onSelect: (e: Entity) => void }) {
+function GraphView({ graph: full, active, pos, onSelect }: { graph: Graph; active: boolean; pos: Map<string, { x: number; y: number }>; onSelect: (e: Entity) => void }) {
+  const [hide, setHide] = useState<Set<EntityType>>(() => new Set());
+  const graph = useMemo<Graph>(() => {
+    if (!hide.size) return full;
+    const nodes = full.nodes.filter((n) => n.data?.root || !hide.has(n.type)), ids = new Set(nodes.map((n) => n.id));
+    return { ...full, nodes, edges: full.edges.filter(([a, b]) => ids.has(a) && ids.has(b)) };
+  }, [full, hide]);
+  const deg = useMemo(() => { const m = new Map<string, number>(); for (const [a, b] of graph.edges) { m.set(a, (m.get(a) ?? 0) + 1); m.set(b, (m.get(b) ?? 0) + 1); } return m; }, [graph.edges]);
+  const degRef = useRef(deg); degRef.current = deg;
+  const fitSoon = useRef(false);
   const sim = useRef(new Map<string, P>());
   const nodeEls = useRef(new Map<string, SVGGElement>());
   const edgeEls = useRef<(SVGLineElement | null)[]>([]);
@@ -219,6 +228,7 @@ function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boo
     const v = view.current;
     world.current?.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`);
     svg.current?.classList.toggle('os-far', v.k < 0.55);
+    svg.current?.classList.toggle('os-near', v.k >= 1.25);
   };
   const draw = () => {
     const s = sim.current;
@@ -232,22 +242,32 @@ function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boo
     const s = sim.current, ns = g.current.nodes, n = ns.length;
     const arr = ns.map((e) => s.get(e.id)!).filter(Boolean);
     const a = alpha.current;
-    for (let i = 0; i < arr.length; i++) {
-      const p = arr[i];
-      for (let j = i + 1; j < arr.length; j++) {
-        const q = arr[j];
-        let dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
-        if (d2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 1; }
-        if (d2 > 160000) continue;
-        const f = (1400 / d2) * a, d = Math.sqrt(d2);
-        p.vx -= (dx / d) * f; p.vy -= (dy / d) * f; q.vx += (dx / d) * f; q.vy += (dy / d) * f;
+    // repulsion through a spatial grid: only the 3x3 neighbouring cells are compared (O(n) instead of O(n²))
+    const grid = new Map<number, P[]>(), C = 400, key = (cx: number, cy: number) => cx * 73856093 ^ cy * 19349663;
+    for (const p of arr) { const k = key(Math.floor(p.x / C), Math.floor(p.y / C)); const c = grid.get(k); if (c) c.push(p); else grid.set(k, [p]); }
+    const charge = 1400 + Math.min(n, 400) * 6;
+    for (const p of arr) {
+      const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C);
+      for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++) {
+        const cell = grid.get(key(cx + gx, cy + gy)); if (!cell) continue;
+        for (const q of cell) {
+          if (q === p || q.x < p.x || (q.x === p.x && q.y <= p.y)) continue;
+          let dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
+          if (d2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 1; }
+          if (d2 > 160000) continue;
+          const f = (charge / d2) * a, d = Math.sqrt(d2);
+          p.vx -= (dx / d) * f; p.vy -= (dy / d) * f; q.vx += (dx / d) * f; q.vy += (dy / d) * f;
+        }
       }
     }
+    const dg = degRef.current;
     for (const [ia, ib] of g.current.edges) {
       const p = s.get(ia), q = s.get(ib);
       if (!p || !q) continue;
       const dx = q.x - p.x, dy = q.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const f = (d - 78) * 0.04 * a;
+      const hub = Math.max(dg.get(ia) ?? 1, dg.get(ib) ?? 1);
+      const rest = 62 + Math.min(70, Math.sqrt(hub) * 9);
+      const f = (d - rest) * (0.05 / Math.sqrt(Math.min(dg.get(ia) ?? 1, dg.get(ib) ?? 1))) * a;
       p.vx += (dx / d) * f; p.vy += (dy / d) * f; q.vx -= (dx / d) * f; q.vy -= (dy / d) * f;
     }
     for (const p of arr) {
@@ -259,6 +279,7 @@ function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boo
     draw();
     for (const [id, p] of s) pos.set(id, { x: p.x, y: p.y });
     raf.current = alpha.current > 0.012 ? requestAnimationFrame(tick) : 0;
+    if (!raf.current && fitSoon.current) { fitSoon.current = false; fit(); }
   };
   const start = (heat = 0.7) => { alpha.current = Math.max(alpha.current, heat); if (!raf.current && active) raf.current = requestAnimationFrame(tick); };
 
@@ -276,6 +297,7 @@ function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boo
       s.set(n.id, { x: (anchor?.x ?? 0) + Math.cos(ang) * 30, y: (anchor?.y ?? 0) + Math.sin(ang) * 30, vx: 0, vy: 0 });
       fresh.current.add(n.id); added++;
     }
+    if (added > 8) fitSoon.current = true;
     if (added) start(added > 5 ? 0.8 : 0.4); else draw();
   }, [graph]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -284,7 +306,7 @@ function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boo
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const el = svg.current; if (!el) return; const r = el.getBoundingClientRect(); view.current = { x: r.width / 2, y: r.height / 2, k: 1 }; applyView(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fit = () => {
+  function fit() {
     const el = svg.current; if (!el) return;
     const ps = [...sim.current.values()]; if (!ps.length) return;
     const r = el.getBoundingClientRect();
@@ -292,7 +314,7 @@ function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boo
     const k = Math.min(2, r.width / (maxX - minX), r.height / (maxY - minY));
     view.current = { k, x: r.width / 2 - ((minX + maxX) / 2) * k, y: r.height / 2 - ((minY + maxY) / 2) * k };
     applyView();
-  };
+  }
 
   // pointers: one finger pans (or drags a node), two pinch-zoom; a tap selects
   const ptrs = useRef(new Map<number, { x: number; y: number }>());
@@ -338,7 +360,7 @@ function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boo
     v.x = mx - ((mx - v.x) * k) / v.k; v.y = my - ((my - v.y) * k) / v.k; v.k = k; applyView();
   };
 
-  const counts = useMemo(() => { const m = new Map<EntityType, number>(); for (const n of graph.nodes) m.set(n.type, (m.get(n.type) ?? 0) + 1); return [...m]; }, [graph.nodes]);
+  const counts = useMemo(() => { const m = new Map<EntityType, number>(); for (const n of full.nodes) m.set(n.type, (m.get(n.type) ?? 0) + 1); return [...m]; }, [full.nodes]);
   edgeEls.current.length = graph.edges.length;
   return (
     <div className="os-graph">
@@ -349,7 +371,7 @@ function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boo
             const r = R(n), I = GLYPH[n.type], isNew = fresh.current.has(n.id);
             if (isNew) fresh.current.delete(n.id);
             return (
-              <g key={n.id} data-id={n.id} className={'os-n' + (n.data?.root ? ' root' : '')} ref={(el) => { if (el) nodeEls.current.set(n.id, el); else nodeEls.current.delete(n.id); }}>
+              <g key={n.id} data-id={n.id} className={'os-n' + (n.data?.root ? ' root' : '') + ((deg.get(n.id) ?? 0) >= 4 ? ' hub' : '')} ref={(el) => { if (el) nodeEls.current.set(n.id, el); else nodeEls.current.delete(n.id); }}>
                 <g className={isNew ? 'os-pop' : undefined}>
                   <circle r={r + 4} className="os-halo" style={{ fill: TYPE_COLOR[n.type] }} />
                   <circle r={r} style={{ fill: TYPE_COLOR[n.type] }} />
@@ -362,7 +384,7 @@ function GraphView({ graph, active, pos, onSelect }: { graph: Graph; active: boo
         </g>
       </svg>
       <button className="os-fit" onClick={fit} aria-label="Enquadrar"><Maximize2 size={16} /></button>
-      <div className="os-legend">{counts.map(([t, c]) => <span key={t}><i style={{ background: TYPE_COLOR[t] }} />{TYPE_LABEL[t]} {c}</span>)}</div>
+      <div className="os-legend">{counts.map(([t, c]) => <button key={t} className={hide.has(t) ? 'off' : undefined} onClick={() => setHide((h) => { const x = new Set(h); if (x.has(t)) x.delete(t); else x.add(t); return x; })}><i style={{ background: TYPE_COLOR[t] }} />{TYPE_LABEL[t]} {c}</button>)}</div>
     </div>
   );
 }

@@ -182,7 +182,7 @@ let navTimer = 0;
 let lastTab = '';
 const TAB_EN: Record<string, string> = {
   home: 'Today', treino: 'Training', pesquisa: 'Looksmax', notas: 'Notes', dash: 'Dashboard', clips: 'Clips', chat: 'Chat',
-  ux: 'UX connections', perfil: 'Profile', kit: 'Void tools', music: 'Music', term: 'Console', files: 'Files', studio: 'Studio',
+  ux: 'UX connections', perfil: 'Profile', kit: 'Void tools', term: 'Console', files: 'Files', studio: 'Studio',
   casa: 'Home', social: 'Social', void: 'the Void', settings: 'Settings', ajustes: 'Settings',
 };
 /** Called by the app shell on every tab change; reports only a tab the user stayed on (1.5 s). */
@@ -302,20 +302,6 @@ export function installActivity() {
     if (isActive()) { try { for (const e of diffState(prev, next)) track(e.kind, e.text, e.meta); } catch { /* never break the store */ } }
     prev = next;
   });
-
-  // music: no exported subscribe outside React, so look at the current track every 10 s
-  let lastTrack = '';
-  window.setInterval(() => {
-    if (!isActive() || document.hidden) return;
-    import('./music').then((m) => {
-      const t = m.current();
-      if (!t || t.id === lastTrack) return;
-      // the first look is only a baseline: a queue restored at startup is not "playing"
-      const first = !lastTrack;
-      lastTrack = t.id;
-      if (!first) track('music', `Playing ${t.title}`, { title: t.title, artist: t.artist });
-    }).catch(() => {});
-  }, 10_000);
 
   window.setInterval(() => void flushActivity(), FLUSH_MS);
   let pausedAt = 0;

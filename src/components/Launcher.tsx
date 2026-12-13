@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
-import { House, MessagesSquare, Music2, Orbit, SquareTerminal, Wrench } from 'lucide-react';
+import { House, MessagesSquare, Orbit, SquareTerminal, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
@@ -21,16 +21,6 @@ export function socialPreview() {
 const ORDER_KEY = 'misanthropy.launcher.order';
 const ALL: Space[] = ['casa', 'social', 'void'];
 const LABEL: Record<Space, string> = { casa: 'Casa', social: 'Social', void: 'Void' };
-/** what the Void card shows without loading the Void */
-function voidPreview() {
-  const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) || '') ?? d; } catch { return d; } };
-  const mix = read<{ tracks?: { art?: string; title: string; artist: string }[] }>('misanthropy.music.mix', {});
-  const hist = read<{ id: string }[]>('misanthropy.music.hist', []);
-  const tracks = read<Record<string, { title: string; artist: string; art?: string }>>('misanthropy.music.tracks', {});
-  const last = hist[0] && tracks[hist[0].id];
-  const recentTools = read<string[]>('misanthropy.void.recent', []);
-  return { arts: (mix.tracks ?? []).filter((t) => t.art).slice(0, 4).map((t) => t.art!), last, recentTools };
-}
 
 /* ───────── deck geometry ─────────
  * Every card sits on one closed path, parametrised by t ∈ [0, 3): 0 front, 1 middle, 2 back, and
@@ -245,7 +235,6 @@ export function Launcher({ onOpen }: { onOpen: (s: Space) => void }) {
   const ml = useMemo(() => water.filter((w) => todayKey(new Date(w.t)) === today).reduce((a, w) => a + w.ml, 0), [water, today]);
   const days = useMemo(() => new Set(sessions.map((s) => s.date)), [sessions]);
   const soc = useMemo(socialPreview, []);
-  const vd = useMemo(voidPreview, []);
   const L = (ml / 1000).toFixed(2).replace('.', ',');
   const unread = unreadCount(ux);
   const chrome = useTransform(zoom, [0, 0.35], [1, 0]);
@@ -268,9 +257,9 @@ export function Launcher({ onOpen }: { onOpen: (s: Space) => void }) {
           </>
         ) : s === 'void' ? (
           <>
-            <div className="ln-thumbs ln-void">{vd.arts.length ? vd.arts.map((t, j) => <img key={j} src={t} alt="" decoding="async" />) : <span><Music2 size={22} /></span>}</div>
+            <div className="ln-thumbs ln-void"><span><Wrench size={22} /></span></div>
             <div className="ln-chat" translate="no">
-              <p><b>Tocando</b> {vd.last ? `${vd.last.title} · ${vd.last.artist}` : 'Mix do dia esperando'}</p>
+              <p><b>Void</b> ferramentas, OSINT e console</p>
             </div>
             <div className="ln-rows">
               <div><span><Wrench size={13} /> Ferramentas</span><b>35</b></div>

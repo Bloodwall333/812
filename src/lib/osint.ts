@@ -1035,12 +1035,65 @@ const epss: Src = {
   },
 };
 
+
+/* extra sources: more subdomain feeds + IP reputation */
+const subsOut = (c: Ctx, hosts: Iterable<string>, label: string): Out => {
+  const d = c.v, list = [...new Set([...hosts].map((h) => h.toLowerCase().replace(/^\*\./, '')).filter((h) => h.endsWith('.' + d) && /^[a-z0-9.-]+$/.test(h)))].sort();
+  const es = list.slice(0, 60).map((h) => ent('domain', h, undefined, { sub: true }));
+  return { title: `${list.length} subdomínio(s)`, rows: list.slice(0, 80).map((h) => [label, h] as Row), entities: es, links: es.map((e) => [c.root.id, e.id] as [string, string]) };
+};
+const anubis: Src = {
+  id: 'anubis', name: 'Anubis (subdomínios)', kind: 'dns', types: ['domain'],
+  async run(c) { const d = await getJ(`https://jldc.me/anubis/subdomains/${c.v}`); return subsOut(c, Array.isArray(d) ? d : [], 'Sub'); },
+};
+const rapiddns: Src = {
+  id: 'rapiddns', name: 'RapidDNS', kind: 'dns', types: ['domain'],
+  async run(c) {
+    const t = await getT(`https://rapiddns.io/subdomain/${c.v}?full=1`);
+    return subsOut(c, t.match(/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/gi) ?? [], 'Sub');
+  },
+};
+const waySubs: Src = {
+  id: 'way-subs', name: 'Wayback · hosts arquivados', kind: 'archive', types: ['domain'], timeout: 20000,
+  async run(c) {
+    const d = await getJ(`https://web.archive.org/cdx/search/cdx?url=*.${c.v}&output=json&fl=original&collapse=urlkey&limit=800`);
+    const hosts: string[] = [];
+    for (const r of Array.isArray(d) ? d.slice(1) : []) { try { hosts.push(new URL(r[0]).hostname); } catch { /* skip */ } }
+    return subsOut(c, hosts, 'Host');
+  },
+};
+const threatminer: Src = {
+  id: 'threatminer', name: 'ThreatMiner', kind: 'threat', types: ['domain'],
+  async run(c) { const d = await getJ(`https://api.threatminer.org/v2/domain.php?q=${c.v}&rt=5`); return subsOut(c, Array.isArray(d.results) ? d.results : [], 'Sub'); },
+};
+const ipapiis: Src = {
+  id: 'ipapiis', name: 'ipapi.is', kind: 'threat', types: ['ip'],
+  async run({ v }) {
+    const d = await getJ(`https://api.ipapi.is/?q=${encodeURIComponent(v)}`);
+    const flags = ['is_vpn', 'is_tor', 'is_proxy', 'is_abuser', 'is_crawler', 'is_datacenter'].filter((k) => d[k]);
+    return {
+      title: flags.length ? flags.map((f) => f.slice(3)).join(' · ') : 'sem sinalizações', severity: d.is_abuser || d.is_tor ? 'medium' : 'info',
+      rows: [['Empresa', d.company?.name ?? '—'], ['Tipo', d.company?.type ?? '—'], ['ASN', d.asn?.asn ? `AS${d.asn.asn} · ${d.asn.org ?? ''}` : '—'],
+        ['VPN / Tor / Proxy', `${yes(d.is_vpn)} / ${yes(d.is_tor)} / ${yes(d.is_proxy)}`], ['Datacenter', yes(d.is_datacenter)], ['País', d.location?.country ?? '—']],
+      signals: d.is_abuser || d.is_tor ? { listings: 1 } : undefined,
+    };
+  },
+};
+const freeip: Src = {
+  id: 'freeipapi', name: 'FreeIPAPI', kind: 'geo', types: ['ip'],
+  async run({ v }) {
+    const d = await getJ(`https://freeipapi.com/api/json/${encodeURIComponent(v)}`);
+    return { title: `${d.cityName ?? ''}, ${d.countryName ?? ''}`.replace(/^, /, ''), rows: [['País', d.countryName ?? '—'], ['Região / cidade', `${d.regionName ?? '—'} / ${d.cityName ?? '—'}`], ['Fuso', d.timeZone ?? '—'], ['Proxy', yes(d.isProxy)]] };
+  },
+};
+
 export const SOURCES: Src[] = [
   ipwho, ipinfo, ip2loc, internetdb, greynoise, ripeRouting, ripeAbuse, rdapIp, cymru, ptr, otx, maltiverse, dnsblIp, blocklists, robtexIp, htRevIp, urlscan,
   ripeGeo, dnsRecords, mailSec, rdapDomain, crtsh, certspotter, htHosts, robtexDom, wayback, domRep, tranco, web, hostDns,
   spfSrc, dmarcSrc, transportSrc, dkim, mx, disposable,
   asOverview, asNeighbours, asPrefixes, asRank, peeringdb, cymruAs,
   circl, cymruMhr, filescan, cveCircl, epss,
+  anubis, rapiddns, waySubs, threatminer, ipapiis, freeip,
 ];
 export function sourcesFor(type: EntityType, value: string) {
   return SOURCES.filter((s) => s.types.includes(type) && (!s.when || s.when(value)));

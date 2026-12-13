@@ -21,14 +21,11 @@ const loadDash = () => import('./screens/Dashboard');
 const Ux = lazy(() => loadUx().then((m) => ({ default: memo(m.Ux) })));
 const Dashboard = lazy(() => loadDash().then((m) => ({ default: memo(m.Dashboard) })));
 const loadVoid = () => import('./screens/Void');
-const loadMusic = () => import('./screens/Music');
 const Kit = lazy(() => loadVoid().then((m) => ({ default: memo(m.Kit) })));
 const Osint = lazy(() => import('./screens/Osint').then((m) => ({ default: memo(m.Osint) })));
 const Term = lazy(() => import('./screens/Terminal').then((m) => ({ default: memo(m.Terminal) })));
 const Files = lazy(() => loadVoid().then((m) => ({ default: memo(m.Files) })));
 const Studio = lazy(() => loadVoid().then((m) => ({ default: memo(m.Studio) })));
-const MusicScreen = lazy(() => loadMusic().then((m) => ({ default: memo(m.Music) })));
-const MiniPlayer = lazy(() => loadMusic().then((m) => ({ default: m.MiniPlayer })));
 
 /**
  * One screen crashing never takes the others down, and it heals by itself: the error is reported, a
@@ -143,7 +140,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'music', 'term', 'osint', 'files', 'studio'];
+const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'term', 'osint', 'files', 'studio'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -230,7 +227,7 @@ export default function App() {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    idle(() => { loadDash(); loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); loadUx(); loadMusic(); setTimeout(() => import('./lib/clips').then((m) => m.prefetchFeed()).catch(() => {}), 6000); });
+    idle(() => { loadDash(); loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); loadUx(); setTimeout(() => import('./lib/clips').then((m) => m.prefetchFeed()).catch(() => {}), 6000); });
   }, []);
 
   const go = useCallback((t: TabId) => {
@@ -315,7 +312,6 @@ export default function App() {
                     {id === 'dash' && <Dashboard active={on} goTo={go} />}
                     {id === 'ux' && <Ux active={on} />}
                     {id === 'kit' && <Kit active={on} />}
-                    {id === 'music' && <MusicScreen active={on} />}
                     {id === 'term' && <Term active={on} />}
                     {id === 'files' && <Files active={on} />}
                     {id === 'studio' && <Studio active={on} />}
@@ -330,7 +326,6 @@ export default function App() {
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         {launcher && !intro && <Launcher onOpen={openSpace} />}
-        <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />
