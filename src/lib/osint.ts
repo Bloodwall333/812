@@ -1042,10 +1042,6 @@ const subsOut = (c: Ctx, hosts: Iterable<string>, label: string): Out => {
   const es = list.slice(0, 60).map((h) => ent('domain', h, undefined, { sub: true }));
   return { title: `${list.length} subdomínio(s)`, rows: list.slice(0, 80).map((h) => [label, h] as Row), entities: es, links: es.map((e) => [c.root.id, e.id] as [string, string]) };
 };
-const anubis: Src = {
-  id: 'anubis', name: 'Anubis (subdomínios)', kind: 'dns', types: ['domain'],
-  async run(c) { const d = await getJ(`https://jldc.me/anubis/subdomains/${c.v}`); return subsOut(c, Array.isArray(d) ? d : [], 'Sub'); },
-};
 const rapiddns: Src = {
   id: 'rapiddns', name: 'RapidDNS', kind: 'dns', types: ['domain'],
   async run(c) {
@@ -1061,10 +1057,6 @@ const waySubs: Src = {
     for (const r of Array.isArray(d) ? d.slice(1) : []) { try { hosts.push(new URL(r[0]).hostname); } catch { /* skip */ } }
     return subsOut(c, hosts, 'Host');
   },
-};
-const threatminer: Src = {
-  id: 'threatminer', name: 'ThreatMiner', kind: 'threat', types: ['domain'],
-  async run(c) { const d = await getJ(`https://api.threatminer.org/v2/domain.php?q=${c.v}&rt=5`); return subsOut(c, Array.isArray(d.results) ? d.results : [], 'Sub'); },
 };
 const ipapiis: Src = {
   id: 'ipapiis', name: 'ipapi.is', kind: 'threat', types: ['ip'],
