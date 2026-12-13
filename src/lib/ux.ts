@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { http } from './native';
+import { Browser } from '@capacitor/browser';
+import { http, isNative } from './native';
 import { authorize, handleRedirect, REDIRECT, type Pending } from './oauth';
 
 /**
@@ -11,8 +12,8 @@ import { authorize, handleRedirect, REDIRECT, type Pending } from './oauth';
  */
 
 /** networks you can post to: all free, no developer account needed */
-export type Net = 'bsky' | 'masto' | 'lemmy';
-export const NET_NAME: Record<Net | 'reddit' | 'hn', string> = { bsky: 'Bluesky', masto: 'Mastodon', lemmy: 'Lemmy', reddit: 'Reddit', hn: 'Hacker News' };
+export type Net = 'bsky' | 'masto' | 'lemmy' | 'misskey' | 'matrix' | 'tg' | 'discord';
+export const NET_NAME: Record<Net | 'reddit' | 'hn', string> = { bsky: 'Bluesky', masto: 'Mastodon', lemmy: 'Lemmy', misskey: 'Misskey', matrix: 'Matrix', tg: 'Telegram', discord: 'Discord', reddit: 'Reddit', hn: 'Hacker News' };
 
 /** What the network's own API says about the connected account (only fields the granted scopes allow). */
 export interface Profile { name: string; handle: string; avatar?: string; bio?: string; followers?: number; url: string; at: number }
@@ -20,6 +21,10 @@ export interface Accounts {
   bsky?: { handle: string; password: string; did?: string; jwt?: string; profile?: Profile };
   masto?: { instance: string; token: string; acct?: string; clientId?: string; clientSecret?: string; profile?: Profile };
   lemmy?: { instance: string; username: string; password: string; jwt?: string; profile?: Profile };
+  misskey?: { instance: string; token: string; profile?: Profile };
+  matrix?: { hs: string; userId: string; token: string; rooms: string[]; profile?: Profile };
+  tg?: { token: string; chats: string[]; offset?: number; profile?: Profile };
+  discord?: { token: string; channels: string[]; profile?: Profile };
 }
 export interface Target { net: Net; ref: string; cid?: string; url: string; sub?: string; error?: string }
 export interface Thread { id: string; at: number; title?: string; text: string; targets: Target[] }
@@ -183,6 +188,145 @@ const lemmyReply = (ref: string, text: string) => {
   return lemmyCall('/comment', { content: text, post_id: Number(post), ...(parent ? { parent_id: Number(parent) } : {}) });
 };
 
+/* ───────── Misskey / Sharkey (MiAuth: consent page, no app registration) ───────── */
+async function miCall(path: string, body: Record<string, unknown> = {}): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const a = st.acc.misskey;
+  if (!a) throw new Error('Conecte o Misskey');
+  const r = await http(`https://${a.instance}/api/${path}`, { method: 'POST', json: true, timeout: 15000, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ i: a.token, ...body }) });
+  const d = asJson(r.data);
+  if (r.status >= 300) throw new Error(`Misskey: ${d?.error?.message ?? r.status}`);
+  return d;
+}
+async function miPost(text: string, replyId?: string): Promise<Target> {
+  const d = await miCall('notes/create', { text: text.slice(0, 3000), visibility: 'public', ...(replyId ? { replyId } : {}) });
+  return { net: 'misskey', ref: d.createdNote.id, url: `https://${st.acc.misskey!.instance}/notes/${d.createdNote.id}` };
+}
+async function miReplies(t: Target, thread: string): Promise<Reply[]> {
+  const out: Reply[] = [];
+  const walk = async (id: string, depth: number) => {
+    if (depth > 4) return;
+    const list = await miCall('notes/replies', { noteId: id, limit: 100 });
+    for (const n of list) {
+      out.push({ id: 'misskey:' + n.id, net: 'misskey', thread, author: n.user.name || n.user.username, handle: '@' + n.user.username + (n.user.host ? '@' + n.user.host : ''),
+        avatar: n.user.avatarUrl, text: n.text ?? '', at: Date.parse(n.createdAt), url: `https://${st.acc.misskey!.instance}/notes/${n.id}`, ref: n.id,
+        mine: !n.user.host && n.user.username === st.acc.misskey?.profile?.handle.slice(1).split('@')[0], depth });
+      if (n.repliesCount) await walk(n.id, depth + 1);
+    }
+  };
+  await walk(t.ref, 0);
+  return out;
+}
+
+/* ───────── Matrix (any homeserver, password login, rooms you choose) ───────── */
+async function mxCall(path: string, method: 'GET' | 'POST' | 'PUT' = 'GET', body?: unknown): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const a = st.acc.matrix;
+  if (!a) throw new Error('Conecte o Matrix');
+  const r = await http(`https://${a.hs}/_matrix/client/v3${path}`, { method, json: true, timeout: 15000,
+    headers: { Authorization: 'Bearer ' + a.token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const d = asJson(r.data);
+  if (r.status === 401) throw new Error('Matrix: sessão expirou, conecte de novo');
+  if (r.status >= 300) throw new Error(`Matrix: ${d?.error ?? r.status}`);
+  return d;
+}
+async function mxSend(room: string, text: string, replyTo?: string): Promise<Target> {
+  const content = { msgtype: 'm.text', body: text, ...(replyTo ? { 'm.relates_to': { 'm.in_reply_to': { event_id: replyTo } } } : {}) };
+  const d = await mxCall(`/rooms/${encodeURIComponent(room)}/send/m.room.message/${crypto.randomUUID()}`, 'PUT', content);
+  return { net: 'matrix', ref: `${room}|${d.event_id}`, url: `https://matrix.to/#/${room}/${d.event_id}`, sub: room };
+}
+async function mxPost(alias: string, text: string) {
+  const j = await mxCall(`/join/${encodeURIComponent(alias)}`, 'POST', {});
+  const t = await mxSend(j.room_id, text);
+  return { ...t, sub: alias };
+}
+/** a chat room has no threads: everything others said after your message is the conversation */
+async function mxReplies(t: Target, thread: string): Promise<Reply[]> {
+  const [room, ev] = t.ref.split('|');
+  const d = await mxCall(`/rooms/${encodeURIComponent(room)}/messages?dir=b&limit=80`);
+  const out: Reply[] = [];
+  for (const e of d.chunk ?? []) {
+    if (e.event_id === ev) break;
+    if (e.type !== 'm.room.message' || !e.content?.body) continue;
+    out.push({ id: 'matrix:' + e.event_id, net: 'matrix', thread, author: e.sender.slice(1).split(':')[0], handle: e.sender, text: e.content.body.replace(/^(> .*\n)+\n/, ''),
+      at: e.origin_server_ts, url: `https://matrix.to/#/${room}/${e.event_id}`, ref: `${room}|${e.event_id}`, mine: e.sender === st.acc.matrix?.userId, depth: 0 });
+  }
+  return out.reverse();
+}
+
+/* ───────── Telegram (your bot, in the groups/channels you add it to) ───────── */
+const TG_BUF = 'misanthropy.ux.tg';
+interface TgMsg { chat: string; id: number; reply?: number; from: string; text: string; at: number }
+async function tgCall(method: string, body?: Record<string, unknown>): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const a = st.acc.tg;
+  if (!a) throw new Error('Conecte o Telegram');
+  const r = await http(`https://api.telegram.org/bot${a.token}/${method}`, { method: 'POST', json: true, timeout: 15000, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+  const d = asJson(r.data);
+  if (!d?.ok) throw new Error('Telegram: ' + (d?.description ?? r.status));
+  return d.result;
+}
+async function tgPost(chat: string, text: string, replyTo?: number): Promise<Target> {
+  const m = await tgCall('sendMessage', { chat_id: chat, text: text.slice(0, 4096), ...(replyTo ? { reply_parameters: { message_id: replyTo } } : {}) });
+  const c = String(m.chat.id);
+  return { net: 'tg', ref: `${c}|${m.message_id}`, url: m.chat.username ? `https://t.me/${m.chat.username}/${m.message_id}` : 'https://t.me/', sub: chat };
+}
+/** the bot's inbox is one queue: drained once per sync into a local buffer the threads read from */
+let tgPullP: Promise<TgMsg[]> | null = null;
+const tgPull = () => (tgPullP ??= (async () => {
+  const buf = read<TgMsg[]>(TG_BUF, []);
+  const ups = await tgCall('getUpdates', { offset: st.acc.tg!.offset ?? 0, timeout: 0, allowed_updates: ['message', 'channel_post'] });
+  for (const u of ups) {
+    const m = u.message ?? u.channel_post;
+    if (m?.text) buf.push({ chat: String(m.chat.id), id: m.message_id, reply: m.reply_to_message?.message_id, from: m.from ? [m.from.first_name, m.from.last_name].filter(Boolean).join(' ') : m.chat.title, text: m.text, at: m.date * 1000 });
+  }
+  if (ups.length) set({ acc: { ...st.acc, tg: { ...st.acc.tg!, offset: ups[ups.length - 1].update_id + 1 } } });
+  write(TG_BUF, buf.slice(-600));
+  return buf;
+})().finally(() => setTimeout(() => { tgPullP = null; }, 5000)));
+async function tgReplies(t: Target, thread: string): Promise<Reply[]> {
+  const [chat, id] = t.ref.split('|');
+  const buf = (await tgPull()).filter((m) => m.chat === chat);
+  const known = new Map<number, number>([[Number(id), -1]]);
+  const out: Reply[] = [];
+  for (const m of buf) if (m.reply !== undefined && known.has(m.reply)) {
+    const depth = known.get(m.reply)! + 1;
+    known.set(m.id, depth);
+    out.push({ id: `tg:${chat}:${m.id}`, net: 'tg', thread, author: m.from, text: m.text, at: m.at, url: 'https://t.me/', ref: `${chat}|${m.id}`, depth });
+  }
+  return out;
+}
+
+/* ───────── Discord (your bot, in the channels you choose) ───────── */
+async function dcCall(path: string, body?: unknown): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const a = st.acc.discord;
+  if (!a) throw new Error('Conecte o Discord');
+  const r = await http('https://discord.com/api/v10' + path, { method: body ? 'POST' : 'GET', json: true, timeout: 15000,
+    headers: { Authorization: 'Bot ' + a.token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const d = asJson(r.data);
+  if (r.status === 401) throw new Error('Discord: token do bot inválido');
+  if (r.status === 403) throw new Error('Discord: o bot não tem permissão nesse canal');
+  if (r.status >= 300) throw new Error(`Discord: ${d?.message ?? r.status}`);
+  return d;
+}
+async function dcPost(channel: string, text: string, replyTo?: string): Promise<Target> {
+  const m = await dcCall(`/channels/${channel}/messages`, { content: text.slice(0, 2000), ...(replyTo ? { message_reference: { message_id: replyTo } } : {}) });
+  return { net: 'discord', ref: `${channel}|${m.id}`, url: `https://discord.com/channels/${m.guild_id ?? '@me'}/${channel}/${m.id}`, sub: channel };
+}
+async function dcReplies(t: Target, thread: string): Promise<Reply[]> {
+  const [ch, id] = t.ref.split('|');
+  const list = ((await dcCall(`/channels/${ch}/messages?after=${id}&limit=100`)) as any[]).reverse(); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const known = new Map<string, number>([[id, -1]]);
+  const out: Reply[] = [];
+  for (const m of list) {
+    const to = m.message_reference?.message_id;
+    if (!to || !known.has(to)) continue;
+    const depth = known.get(to)! + 1;
+    known.set(m.id, depth);
+    out.push({ id: 'discord:' + m.id, net: 'discord', thread, author: m.author.global_name || m.author.username, handle: '@' + m.author.username,
+      avatar: m.author.avatar ? `https://cdn.discordapp.com/avatars/${m.author.id}/${m.author.avatar}.png?size=64` : undefined,
+      text: m.content, at: Date.parse(m.timestamp), url: `https://discord.com/channels/${m.guild_id ?? '@me'}/${ch}/${m.id}`, ref: `${ch}|${m.id}`, mine: !!m.author.bot && m.author.id === st.acc.discord?.profile?.url.split('/').pop(), depth });
+  }
+  return out;
+}
+
 /* ───────── identity: the profile each network reports for the connected account ───────── */
 async function fetchProfile(net: Net): Promise<Profile> {
   const at = Date.now();
@@ -193,6 +337,24 @@ async function fetchProfile(net: Net): Promise<Profile> {
   if (net === 'masto') {
     const d = await mastoCall('/api/v1/accounts/verify_credentials');
     return { name: d.display_name || d.username, handle: `@${d.acct}@${st.acc.masto!.instance}`, avatar: d.avatar, bio: plain(d.note ?? ''), followers: d.followers_count, url: d.url, at };
+  }
+  if (net === 'misskey') {
+    const d = await miCall('i');
+    return { name: d.name || d.username, handle: `@${d.username}@${st.acc.misskey!.instance}`, avatar: d.avatarUrl, bio: d.description ?? undefined, followers: d.followersCount, url: `https://${st.acc.misskey!.instance}/@${d.username}`, at };
+  }
+  if (net === 'matrix') {
+    const a = st.acc.matrix!;
+    const d = await mxCall('/profile/' + encodeURIComponent(a.userId));
+    return { name: d.displayname || a.userId.slice(1).split(':')[0], handle: a.userId, bio: `Salas: ${a.rooms.join(', ')}`, url: 'https://matrix.to/#/' + a.userId, at };
+  }
+  if (net === 'tg') {
+    const d = await tgCall('getMe');
+    return { name: d.first_name, handle: '@' + d.username, bio: `Envia para: ${st.acc.tg!.chats.join(', ')}`, url: 'https://t.me/' + d.username, at };
+  }
+  if (net === 'discord') {
+    const d = await dcCall('/users/@me');
+    return { name: d.global_name || d.username, handle: '@' + d.username, avatar: d.avatar ? `https://cdn.discordapp.com/avatars/${d.id}/${d.avatar}.png?size=256` : undefined,
+      bio: `Canais: ${st.acc.discord!.channels.join(', ')}`, url: 'https://discord.com/users/' + d.id, at };
   }
   const d = (await lemmyCall('/site')).my_user.local_user_view;
   const a = st.acc.lemmy!;
@@ -231,6 +393,57 @@ export async function connectMasto(instanceIn: string) {
     response_type: 'code', client_id: app.client_id, redirect_uri: p.redirect, scope: 'read write', state: p.state, code_challenge: p.challenge, code_challenge_method: 'S256' }),
   { instance, clientId: app.client_id, clientSecret: app.client_secret });
   await finish(code, pending);
+}
+
+const list = (v: string) => v.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+
+/** Misskey/Sharkey: MiAuth consent page; the app asks the server whether you approved. */
+let miCheck: (() => void) | null = null;
+export function miauthReturned() { if (isNative) Browser.close().catch(() => {}); miCheck?.(); }
+export async function connectMisskey(instanceIn: string) {
+  const instance = cleanHost(instanceIn);
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(instance)) throw new Error('Informe o servidor, ex.: misskey.io');
+  const session = crypto.randomUUID();
+  const url = `https://${instance}/miauth/${session}?` + form({ name: 'Misanthropy', permission: 'read:account,write:notes', callback: 'app812://miauth' });
+  if (isNative) await Browser.open({ url, toolbarColor: '#000000' }); else window.open(url, '_blank', 'noopener');
+  const until = Date.now() + 5 * 60e3;
+  try {
+    while (Date.now() < until) {
+      await new Promise<void>((r) => { const t = setTimeout(r, 2500); miCheck = () => { clearTimeout(t); r(); }; });
+      const r = await http(`https://${instance}/api/miauth/${session}/check`, { method: 'POST', json: true, timeout: 10000, headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => null);
+      const d = r && asJson(r.data);
+      if (d?.ok && d.token) {
+        set({ acc: { ...st.acc, misskey: { instance, token: d.token } } });
+        try { await refreshProfiles(true); } catch (e) { drop('misskey'); throw e; }
+        return;
+      }
+    }
+  } finally { miCheck = null; }
+  throw new Error('Misskey: autorização não concluída');
+}
+
+/** Matrix: any homeserver; the rooms are joined (if needed) when you first post. */
+export async function connectMatrix(hsIn: string, user: string, password: string, rooms: string) {
+  const hs = cleanHost(hsIn);
+  const r = await http(`https://${hs}/_matrix/client/v3/login`, { method: 'POST', json: true, timeout: 15000, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'm.login.password', identifier: { type: 'm.id.user', user: user.trim() }, password, initial_device_display_name: 'Misanthropy' }) });
+  const d = asJson(r.data);
+  if (r.status !== 200 || !d?.access_token) throw new Error(r.status === 403 ? 'Matrix: usuário ou senha incorretos' : `Matrix: ${d?.error ?? r.status}`);
+  const rs = list(rooms).map((x) => (x.startsWith('#') || x.startsWith('!') ? x : '#' + x));
+  set({ acc: { ...st.acc, matrix: { hs, userId: d.user_id, token: d.access_token, rooms: rs } } });
+  try { await refreshProfiles(true); } catch (e) { drop('matrix'); throw e; }
+}
+
+/** Telegram: a bot from @BotFather, added to the groups or channels it should post in. */
+export async function connectTelegram(token: string, chats: string) {
+  set({ acc: { ...st.acc, tg: { token: token.trim(), chats: list(chats) } } });
+  try { await refreshProfiles(true); if (!st.acc.tg?.profile) throw new Error('Telegram: token do bot inválido'); } catch (e) { drop('tg'); throw e; }
+}
+
+/** Discord: a bot of yours, invited to the server, posting in the channel IDs given. */
+export async function connectDiscord(token: string, channels: string) {
+  set({ acc: { ...st.acc, discord: { token: token.trim(), channels: list(channels) } } });
+  try { await refreshProfiles(true); if (!st.acc.discord?.profile) throw new Error('Discord: token do bot inválido'); } catch (e) { drop('discord'); throw e; }
 }
 
 /** Lemmy: any instance, username and password (Lemmy has no OAuth). */
@@ -272,6 +485,7 @@ export async function disconnect(net: Net) {
   try {
     if (net === 'masto' && a.masto?.clientId) await http(`https://${a.masto.instance}/oauth/revoke`, { method: 'POST', timeout: 8000, headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: form({ client_id: a.masto.clientId, client_secret: a.masto.clientSecret ?? '', token: a.masto.token }) });
+    if (net === 'matrix' && a.matrix) await mxCall('/logout', 'POST', {});
   } catch { /* offline: the token still dies with the account removed here */ }
   drop(net);
 }
@@ -283,6 +497,10 @@ export async function publish(o: { title: string; text: string; nets: Net[]; sub
   for (const n of o.nets) {
     if (n === 'bsky') jobs.push(bskyPost(body));
     if (n === 'masto') jobs.push(mastoPost(body));
+    if (n === 'misskey') jobs.push(miPost(body));
+    if (n === 'matrix') for (const r of st.acc.matrix?.rooms ?? []) jobs.push(mxPost(r, body));
+    if (n === 'tg') for (const c of st.acc.tg?.chats ?? []) jobs.push(tgPost(c, body));
+    if (n === 'discord') for (const c of st.acc.discord?.channels ?? []) jobs.push(dcPost(c, body));
     if (n === 'lemmy') for (const s of o.subs) jobs.push(lemmyPost(s, o.title || o.text.slice(0, 80), o.text));
   }
   const res = await Promise.allSettled(jobs);
@@ -302,6 +520,10 @@ export async function reply(to: { net: Net; ref: string; cid?: string; thread: s
     const root = th?.targets.find((t) => t.net === 'bsky');
     await bskyPost(text, { root: { uri: root?.ref ?? to.ref, cid: root?.cid ?? to.cid! }, parent: { uri: to.ref, cid: to.cid! } });
   } else if (to.net === 'masto') await mastoPost(text, to.ref);
+  else if (to.net === 'misskey') await miPost(text, to.ref);
+  else if (to.net === 'matrix') { const [room, ev] = to.ref.split('|'); await mxSend(room, text, ev); }
+  else if (to.net === 'tg') { const [chat, id] = to.ref.split('|'); await tgPost(chat, text, Number(id)); }
+  else if (to.net === 'discord') { const [ch, id] = to.ref.split('|'); await dcPost(ch, text, id); }
   else await lemmyReply(to.ref, text);
   await sync();
 }
@@ -313,7 +535,9 @@ export function sync(): Promise<number> {
     set({ syncing: true });
     const known = new Set(st.replies.map((r) => r.id));
     const jobs = st.threads.slice(0, 30).flatMap((th) => th.targets.filter((t) => st.acc[t.net]).map((t) =>
-      (t.net === 'bsky' ? bskyReplies(t, th.id) : t.net === 'masto' ? mastoReplies(t, th.id) : lemmyReplies(t, th.id))));
+      (t.net === 'bsky' ? bskyReplies(t, th.id) : t.net === 'masto' ? mastoReplies(t, th.id)
+        : t.net === 'misskey' ? miReplies(t, th.id) : t.net === 'matrix' ? mxReplies(t, th.id) : t.net === 'tg' ? tgReplies(t, th.id)
+        : t.net === 'discord' ? dcReplies(t, th.id) : lemmyReplies(t, th.id))));
     const res = await Promise.allSettled(jobs);
     const fresh = res.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
     const byId = new Map(st.replies.map((r) => [r.id, r]));

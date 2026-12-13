@@ -8,11 +8,11 @@ import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import { haptic, openUrl } from '../lib/native';
 import { relTime } from '../lib/date';
 import {
-  canReply, connectBsky, connectLemmy, connectMasto, disconnect, discover, getUx, refreshProfiles, markRead, NET_NAME, publish, reply, replyTopic, sync, unreadCount, useUx,
+  canReply, connectBsky, connectLemmy, connectMisskey, connectMatrix, connectTelegram, connectDiscord, connectMasto, disconnect, discover, getUx, refreshProfiles, markRead, NET_NAME, publish, reply, replyTopic, sync, unreadCount, useUx,
   type Net, type Reply, type Thread, type Topic,
 } from '../lib/ux';
 
-const NETS: Net[] = ['bsky', 'masto', 'lemmy'];
+const NETS: Net[] = ['bsky', 'masto', 'misskey', 'lemmy', 'matrix', 'tg', 'discord'];
 const SUBS = ['uxdesign@lemmy.world', 'design@lemmy.world'];
 type Tab = 'conversas' | 'descobrir' | 'contas';
 
@@ -269,7 +269,7 @@ function QuickReply({ topic, onClose }: { topic: Topic | null; onClose: () => vo
 }
 
 /* ───────── accounts: identity cards ───────── */
-const RGB: Record<Net, string> = { bsky: '17,133,254', masto: '99,100,255', lemmy: '0,188,140' };
+const RGB: Record<Net, string> = { bsky: '17,133,254', masto: '99,100,255', lemmy: '0,188,140', misskey: '134,179,0', matrix: '160,160,160', tg: '38,165,228', discord: '88,101,242' };
 const ORDER_KEY = 'misanthropy.ux.order';
 const fmtK = (n?: number) => (n === undefined ? '' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + ' mil' : String(n));
 
@@ -389,15 +389,22 @@ const HOW: Record<Net, { title: string; steps: string[]; link?: string }> = {
   bsky: { title: 'Usuário e senha de app', steps: ['No app do Bluesky: Configurações → Privacidade e segurança → Senhas de app → Adicionar.', 'Use essa senha de app aqui, nunca a sua senha principal.'] },
   masto: { title: 'Login oficial do seu servidor', steps: ['Digite o seu servidor (ex.: mastodon.social).', 'A página oficial dele abre para você autorizar. Depois você volta direto para o app.'] },
   lemmy: { title: 'Usuário e senha da instância', steps: ['Crie uma conta grátis numa instância do Lemmy (ex.: lemmy.world).', 'Informe a instância, o usuário e a senha. Contas com verificação em duas etapas não funcionam aqui.'] },
+  misskey: { title: 'Login oficial do seu servidor', steps: ['Funciona com Misskey, Sharkey, Firefish e afins.', 'Digite o servidor (ex.: misskey.io), autorize na página que abrir e volte para o app.'] },
+  matrix: { title: 'Usuário, senha e salas', steps: ['Conta grátis em matrix.org ou outro servidor (o mesmo login do Element).', 'Informe as salas públicas onde postar, ex.: #design:matrix.org. O app entra nelas sozinho.', 'As respostas são as mensagens que chegarem na sala depois da sua.'] },
+  tg: { title: 'Bot grátis do Telegram', steps: ['No Telegram, fale com @BotFather → /newbot e copie o token.', 'Adicione o bot como admin no grupo ou canal.', 'Informe o @ do canal ou o ID do grupo. As respostas às mensagens do bot aparecem aqui.'], link: 'https://t.me/BotFather' },
+  discord: { title: 'Bot grátis do Discord', steps: ['No portal de desenvolvedores: New Application → Bot → Reset Token e copie.', 'Ligue "Message Content Intent" e convide o bot pro servidor (OAuth2 → bot → Send Messages).', 'Com o modo desenvolvedor ligado, copie o ID dos canais (toque longo → Copiar ID).'], link: 'https://discord.com/developers/applications' },
 };
 function ConnectSheet({ net, onClose }: { net: Net | null; onClose: () => void }) {
   const [v, setV] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const toast = useToast();
-  useEffect(() => { setV(net === 'masto' ? { instance: 'mastodon.social' } : net === 'lemmy' ? { instance: 'lemmy.world' } : {}); setErr(''); setBusy(false); }, [net]);
+  useEffect(() => { setV(net === 'masto' ? { instance: 'mastodon.social' } : net === 'lemmy' ? { instance: 'lemmy.world' } : net === 'misskey' ? { instance: 'misskey.io' } : net === 'matrix' ? { hs: 'matrix.org' } : {}); setErr(''); setBusy(false); }, [net]);
   const fields: [string, string, string?][] = net === 'bsky' ? [['handle', 'Usuário (ex.: voce.bsky.social)'], ['password', 'Senha de app', 'password']]
-    : net === 'masto' ? [['instance', 'Servidor']] : [['instance', 'Instância'], ['username', 'Usuário'], ['password', 'Senha', 'password']];
+    : net === 'masto' || net === 'misskey' ? [['instance', 'Servidor']]
+    : net === 'matrix' ? [['hs', 'Servidor'], ['user', 'Usuário'], ['password', 'Senha', 'password'], ['rooms', 'Salas (separe por vírgula)']]
+    : net === 'tg' ? [['token', 'Token do bot', 'password'], ['chats', 'Canais ou grupos (@canal, -100…)']]
+    : net === 'discord' ? [['token', 'Token do bot', 'password'], ['channels', 'IDs dos canais']] : [['instance', 'Instância'], ['username', 'Usuário'], ['password', 'Senha', 'password']];
   const ready = fields.every(([k]) => v[k]?.trim());
   const go = async () => {
     if (!net) return;
@@ -405,6 +412,10 @@ function ConnectSheet({ net, onClose }: { net: Net | null; onClose: () => void }
     try {
       if (net === 'bsky') await connectBsky(v.handle, v.password);
       else if (net === 'masto') await connectMasto(v.instance);
+      else if (net === 'misskey') await connectMisskey(v.instance);
+      else if (net === 'matrix') await connectMatrix(v.hs, v.user, v.password, v.rooms);
+      else if (net === 'tg') await connectTelegram(v.token, v.chats);
+      else if (net === 'discord') await connectDiscord(v.token, v.channels);
       else await connectLemmy(v.instance, v.username, v.password);
       haptic.success(); toast(`${NET_NAME[net]} conectado`); onClose();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }

@@ -30,14 +30,13 @@ async function enter(p, space = 'Casa') {
   await p.waitForTimeout(700);
 }
 const SPACE = { Hoje: 'Casa', Treino: 'Casa', Looksmax: 'Casa', Notas: 'Casa', Painel: 'Social', Clipes: 'Social', Chat: 'Social', 'Conexões UX': 'Social', Perfil: 'Social' };
-// the dock has two spaces; categories live in the bloom menu of the active one
+// the dock shows every tab of the space it is in; the last button swaps space; create floats above
 async function nav(p, name, fab) {
-  const btn = p.getByRole('tab', { name: SPACE[name], exact: true });
-  if ((await btn.getAttribute('aria-selected')) !== 'true') { await btn.click(); await p.waitForTimeout(400); }
+  let btn = p.getByRole('tab', { name, exact: true });
+  if (!(await btn.count())) { await p.locator('.dock-btn.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
   await btn.click();
   await p.waitForTimeout(350);
-  await p.locator('nav.bloom').getByRole('button', { name: fab ?? name, exact: true }).click();
-  await p.waitForTimeout(350);
+  if (fab) { await p.locator('.dock-fab').click(); await p.waitForTimeout(350); }
 }
 
 try {
@@ -140,10 +139,10 @@ try {
   await enter(p);
   await p.locator('.screen').first().evaluate(async (e) => { for (let y = 0; y <= 400; y += 40) { e.scrollTop = y; await new Promise((r) => setTimeout(r, 16)); } });
   await p.waitForTimeout(600);
-  check('dock vira círculo ao rolar', await p.getByRole('button', { name: 'Abrir navegação' }).isVisible());
-  await p.getByRole('button', { name: 'Abrir navegação' }).click();
+  check('dock recua ao rolar', Number(await p.locator('.xdock').evaluate((e) => getComputedStyle(e).opacity)) < 0.6);
+  await p.locator('.xdock').click({ position: { x: 4, y: 32 } });
   await p.waitForTimeout(600);
-  check('toque no círculo reabre o dock', await p.getByRole('tab', { name: 'Social', exact: true }).isVisible());
+  check('toque reabre o dock', Number(await p.locator('.xdock').evaluate((e) => getComputedStyle(e).opacity)) > 0.9);
   await p.context().close();
 
   // 7. Midnight rollover with a fake clock

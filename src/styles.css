@@ -868,6 +868,7 @@ html[data-blur='off'] .lg, html[data-tier='lite'] .lg { -webkit-backdrop-filter:
 .ux-badge { flex: none; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; color: #fff; background: rgba(255,255,255,.14); }
 .ux-badge.bsky { background: #1185fe; } .ux-badge.masto { background: #6364ff; } .ux-badge.reddit { background: #ff4500; }
 .ux-badge.lemmy { background: #00bc8c; color: #002b20; } .ux-badge.hn { background: #ff6600; }
+.ux-badge.misskey { background: #86b300; color: #1a2400; } .ux-badge.matrix { background: #fff; color: #000; } .ux-badge.tg { background: #26a5e4; } .ux-badge.discord { background: #5865f2; }
 .ux-empty { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 30px 16px; color: rgba(235,235,245,.65); font-size: 14.5px; line-height: 1.45; }
 .ux-empty b { color: #fff; font-size: 20px; font-family: var(--serif); font-weight: 600; }
 .ux-thread, .ux-topic { display: grid; gap: 7px; text-align: left; padding: 14px; border-radius: 22px; color: #fff;
@@ -987,3 +988,20 @@ html[data-blur=off] :is(.clips-topic.lgb, .clips-q, .clip-rail-btn > svg), [data
 .ux-limits p { margin: 8px 0 0; }
 .ux-limits svg { vertical-align: -2px; margin-right: 2px; }
 .ux-steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; color: rgba(235,235,245,.8); }
+
+/* ───────── dock like X: icons only, swap-space button, floating create ───────── */
+.dock-btn.swap { color: rgba(235,235,245,.45); position: relative; }
+.dock-btn.swap::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 1px; background: rgba(255,255,255,.14); }
+.dock-fab { position: fixed; z-index: 51; right: 18px; bottom: calc(var(--sab) + 10px + 64px + 18px); width: 58px; height: 58px; border-radius: 50%;
+  display: grid; place-items: center; color: #000; background: #fff; box-shadow: 0 10px 28px rgba(0,0,0,.5), inset 0 -2px 4px rgba(0,0,0,.12); }
+html[data-kb] .dock-fab { display: none; }
+.tabbar:has(.xdock) { padding: 0 16px calc(var(--sab) + 10px); }
+.xdock { position: relative; width: 100%; max-width: 520px; height: 64px; padding: 6px; border-radius: 999px; overflow: hidden;
+  background: rgba(22,22,24,.62); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.08), 0 12px 32px rgba(0,0,0,.45); }
+.xdock .dock-row { padding: 0; flex: 1; width: 100%; }
+.xdock .dock-btn { flex: 1; min-width: 0; color: rgba(235,235,245,.72); }
+.xdock .dock-btn.on { color: #fff; }
+.xdock .dock-btn.on .dock-ico { filter: none; }
+.xdock-lens { position: absolute; z-index: 1; top: 6px; bottom: 6px; left: 6px; border-radius: 999px; pointer-events: none;
+  background: rgba(255,255,255,.13); box-shadow: inset 0 .5px 0 rgba(255,255,255,.14); }

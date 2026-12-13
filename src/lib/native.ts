@@ -29,7 +29,7 @@ export interface HttpResult { status: number; data: unknown; url: string }
  */
 export async function http(
   url: string,
-  opts: { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; timeout?: number; json?: boolean } = {},
+  opts: { method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: string; timeout?: number; json?: boolean } = {},
 ): Promise<HttpResult> {
   const timeout = opts.timeout ?? 12000;
   const headers: Record<string, string> = { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', ...opts.headers };
@@ -54,7 +54,7 @@ export async function http(
       const r = await fetch(url, {
         method: opts.method ?? 'GET',
         // the browser sets its own User-Agent; auth and content headers go through
-        headers: { ...opts.headers, ...(opts.method === 'POST' ? { 'Content-Type': headers['Content-Type'] ?? 'application/x-www-form-urlencoded' } : null) },
+        headers: { ...opts.headers, ...(opts.method && opts.method !== 'GET' ? { 'Content-Type': headers['Content-Type'] ?? 'application/x-www-form-urlencoded' } : null) },
         body: opts.body,
         signal: ctrl.signal,
       });

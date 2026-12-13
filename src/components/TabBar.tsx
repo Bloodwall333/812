@@ -1,10 +1,9 @@
-import { LiquidGlass } from '../glass/LiquidGlass';
-import { animate, AnimatePresence, motion, useMotionValue, useTransform, useVelocity } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Clapperboard, House, LayoutGrid, MessageCircle, MessagesSquare, NotebookPen, Plus, ScanFace, Swords, UserRound, Users,
 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { spring, useBackHandler } from '../glass/ui';
+import { useEffect, useRef } from 'react';
+import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { setDock, useDockCollapsed } from '../lib/dock';
 
@@ -27,129 +26,66 @@ export const SPACES: { id: Space; label: string; Icon: typeof House; root: TabId
   { id: 'social', label: 'Social', Icon: MessagesSquare, root: 'dash' },
 ];
 
-const BTN = 96; // one dock button
-const PAD = 5;
 
 /**
- * Two-button dock in liquid glass. Tap the other space to go there; tap the space you are in (or
- * hold either) and its categories bloom out of the button. The lens flows between the two buttons
- * like a drop: it stretches with its speed and settles with a wobble.
+ * Dock like X's: one wide liquid-glass pill, every tab of the space as an icon, the lens sliding to
+ * the active one. The last button swaps space (hold it for the launcher); the create action floats
+ * as its own round button above the dock, right side.
  */
 export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: {
   tab: TabId; launcher: boolean; onChange: (t: TabId) => void; onSpace: (s: Space) => void; onFab: () => void; onLauncher: () => void;
 }) {
   const space = spaceOf(tab);
-  const [menu, setMenu] = useState<Space | null>(null);
-  const collapsed = useDockCollapsed() && !menu && !launcher;
-  const idx = SPACES.findIndex((s) => s.id === space);
-  const x = useMotionValue(PAD + idx * BTN);
-  const vx = useVelocity(x);
-  const sx = useTransform(vx, [-1600, 0, 1600], [1.32, 1, 1.32], { clamp: true });
-  const sy = useTransform(vx, [-1600, 0, 1600], [0.82, 1, 0.82], { clamp: true });
-  const placed = useRef(false);
-  useLayoutEffect(() => {
-    if (!placed.current) { placed.current = true; x.set(PAD + idx * BTN); return; }
-    const c = animate(x, PAD + idx * BTN, { type: 'spring', stiffness: 420, damping: 26, mass: 0.8 });
-    return () => c.stop();
-  }, [idx, x]);
-  useEffect(() => { setDock(false); setMenu(null); }, [tab, launcher]);
-  useBackHandler(!!menu, () => setMenu(null));
+  const other = SPACES.find((s) => s.id !== space)!;
+  const items = TABS.filter((t) => t.space === space);
+  const collapsed = useDockCollapsed() && !launcher;
+  const idx = Math.max(0, items.findIndex((t) => t.id === tab));
+  useEffect(() => { setDock(false); }, [tab, launcher]);
 
   const hold = useRef(0);
   const held = useRef(false);
-  const down = (s: Space) => {
-    held.current = false;
-    clearTimeout(hold.current);
-    hold.current = window.setTimeout(() => { held.current = true; haptic.medium(); setMenu(s); }, 380);
-  };
-  const up = (s: Space) => {
-    clearTimeout(hold.current);
-    if (held.current) return;
-    if (launcher || s !== space) { haptic.light(); setMenu(null); onSpace(s); return; }
-    haptic.light();
-    setMenu((m) => (m ? null : s));
-  };
-  const items = menu ? TABS.filter((t) => t.space === menu) : [];
-  const fabLabel = menu === space ? TABS.find((t) => t.id === tab)?.fab : undefined;
-  const Active = SPACES[idx].Icon;
+  // chat has its own camera button where the create button would sit
+  const fab = tab === 'chat' ? undefined : TABS.find((t) => t.id === tab)?.fab;
+  const n = items.length + 1;
 
   return (
     <>
       <AnimatePresence>
-        {menu && (
-          <motion.div key="scrim" className="bloom-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}
-            onClick={() => setMenu(null)} />
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {menu && (
-          <motion.nav key={menu} className="bloom" aria-label={`Categorias de ${menu === 'casa' ? 'Casa' : 'Social'}`}
-            style={{ left: `calc(50% - ${BTN + PAD}px + ${SPACES.findIndex((s) => s.id === menu) * BTN + BTN / 2 + PAD}px)` }}
-            exit={{ opacity: 0, transition: { duration: 0.16 } }}>
-            {[...items].reverse().map((t, i) => {
-              const on = t.id === tab;
-              return (
-                <motion.button key={t.id} className={'bloom-item' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined}
-                  initial={{ opacity: 0, y: 26 + i * 10, scale: 0.6, filter: 'blur(8px)' }}
-                  animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-                  exit={{ opacity: 0, y: 18, scale: 0.8, filter: 'blur(6px)' }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 30, delay: (items.length - 1 - i) * 0.035 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => { haptic.select(); setMenu(null); onChange(t.id); }}>
-                  <t.Icon size={19} strokeWidth={on ? 2.2 : 1.8} />
-                  <span>{t.label}</span>
-                </motion.button>
-              );
-            })}
-            {fabLabel && (
-              <motion.button key="fab" className="bloom-item fab"
-                initial={{ opacity: 0, y: 14, scale: 0.6 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.8 }}
-                transition={{ type: 'spring', stiffness: 520, damping: 30 }} whileTap={{ scale: 0.95 }}
-                onClick={() => { haptic.medium(); setMenu(null); onFab(); }}>
-                <Plus size={19} strokeWidth={2.4} /><span>{fabLabel}</span>
-              </motion.button>
-            )}
-          </motion.nav>
+        {fab && !launcher && (
+          <motion.button key={tab} className="dock-fab" aria-label={fab}
+            initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: collapsed ? 0.5 : 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }}
+            transition={spring} whileTap={{ scale: 0.9 }} onClick={() => { haptic.medium(); onFab(); }}>
+            <Plus size={26} strokeWidth={2.4} />
+          </motion.button>
         )}
       </AnimatePresence>
 
-      {/* the launcher is its own navigation: the dock steps away until a space is open */}
       <div className={'tabbar' + (launcher ? ' away' : '')} aria-hidden={launcher || undefined}>
-        <motion.div className="lg dock" initial={false}
-          animate={{ width: collapsed ? 62 : BTN * 2 + PAD * 2 }}
-          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+        <motion.div className="dock xdock" initial={false}
+          animate={{ opacity: collapsed ? 0.45 : 1, scale: collapsed ? 0.96 : 1 }} transition={{ duration: 0.22 }}
+          onPointerDown={() => collapsed && setDock(false)}
           onContextMenu={(e) => { e.preventDefault(); onLauncher(); }}>
-          <LiquidGlass bevel={0.24} refraction={1.15} frost={1.6} edgeHighlight={0.85} />
-          {!launcher && (
-            <motion.span aria-hidden className="lg-lens" style={{ x, scaleX: sx, scaleY: sy, width: BTN }}
-              animate={{ opacity: collapsed ? 0 : 1 }} />
-          )}
-          <motion.div role="tablist" aria-label="Navegação" className="dock-row"
-            animate={{ opacity: collapsed ? 0 : 1, filter: collapsed ? 'blur(6px)' : 'blur(0px)' }} transition={{ duration: 0.2 }}
-            style={{ pointerEvents: collapsed ? 'none' : 'auto' }}>
-            {SPACES.map((s) => {
-              const on = !launcher && s.id === space;
+          {!launcher && <motion.span aria-hidden className="xdock-lens" style={{ width: `calc((100% - 12px) / ${n})` }} initial={false}
+            animate={{ x: `${idx * 100}%` }} transition={{ type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }} />}
+          <div role="tablist" aria-label="Navegação" className="dock-row">
+            {items.map((t) => {
+              const on = !launcher && t.id === tab;
               return (
-                <button key={s.id} role="tab" aria-selected={on} aria-label={s.label} aria-haspopup="menu" className={'dock-btn' + (on ? ' on' : '')}
-                  style={{ width: BTN }}
-                  onPointerDown={() => down(s.id)} onPointerUp={() => up(s.id)} onPointerLeave={() => clearTimeout(hold.current)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); up(s.id); } }}>
-                  <motion.span animate={{ scale: on ? 1 : 0.94, y: menu === s.id ? -2 : 0 }} transition={spring} className="dock-ico">
-                    <s.Icon size={23} strokeWidth={on ? 2.1 : 1.7} absoluteStrokeWidth />
+                <button key={t.id} role="tab" aria-selected={on} aria-label={t.label} title={t.label} className={'dock-btn' + (on ? ' on' : '')}
+                  onClick={() => { if (!on) { haptic.select(); onChange(t.id); } }}>
+                  <motion.span animate={{ scale: on ? 1.06 : 1 }} transition={spring} className="dock-ico">
+                    <t.Icon size={25} strokeWidth={on ? 2.3 : 1.8} absoluteStrokeWidth />
                   </motion.span>
-                  <span className="dock-lbl">{s.label}</span>
                 </button>
               );
             })}
-          </motion.div>
-          <AnimatePresence>
-            {collapsed && (
-              <motion.button key="mini" className="dock-mini" aria-label="Abrir navegação" onClick={() => { haptic.light(); setDock(false); }}
-                initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={spring}>
-                <Active size={23} strokeWidth={2.1} />
-              </motion.button>
-            )}
-          </AnimatePresence>
+            <button className="dock-btn swap" aria-label={`Ir para ${other.label} (segure para o início)`} title={other.label}
+              onPointerDown={() => { held.current = false; clearTimeout(hold.current); hold.current = window.setTimeout(() => { held.current = true; haptic.medium(); onLauncher(); }, 420); }}
+              onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
+              onClick={() => { if (held.current) return; haptic.light(); onSpace(other.id); }}>
+              <span className="dock-ico"><other.Icon size={23} strokeWidth={1.8} absoluteStrokeWidth /></span>
+            </button>
+          </div>
         </motion.div>
       </div>
     </>

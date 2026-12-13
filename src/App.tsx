@@ -86,6 +86,7 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
         }).catch(() => {});
         return;
       }
+      if (what === 'miauth') { import('./lib/ux').then((m) => m.miauthReturned()).catch(() => {}); return; }
       if (what === 'agua') {
         const ml = getState().settings.cupSize;
         addWater(ml); go('home'); toast(`+${ml} ml registrado`);
