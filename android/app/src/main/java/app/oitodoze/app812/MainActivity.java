@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(UpdaterPlugin.class);
+        registerPlugin(PlaybackPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // no native scrollbars / overscroll glow on the WebView (the web layer handles its own scrolling)

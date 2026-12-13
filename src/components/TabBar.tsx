@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Clapperboard, House, LayoutGrid, MessageCircle, MessagesSquare, NotebookPen, Plus, ScanFace, Swords, UserRound, Users,
+  Clapperboard, FolderClosed, House, LayoutGrid, Music2, Orbit, Shapes, SquareTerminal, Wrench, MessageCircle, MessagesSquare, NotebookPen, Plus, ScanFace, Swords, UserRound, Users,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { setDock, useDockCollapsed } from '../lib/dock';
 
-export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'dash' | 'clips' | 'chat' | 'ux' | 'perfil';
-export type Space = 'casa' | 'social';
+export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'dash' | 'clips' | 'chat' | 'ux' | 'perfil' | 'kit' | 'music' | 'term' | 'files' | 'studio';
+export type Space = 'casa' | 'social' | 'void';
 export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space; fab?: string; fill?: boolean }[] = [
   { id: 'home', label: 'Hoje', Icon: House, space: 'casa', fab: 'Registrar água', fill: true },
   { id: 'treino', label: 'Treino', Icon: Swords, space: 'casa', fab: 'Registrar treino' },
@@ -19,6 +19,11 @@ export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space;
   { id: 'chat', label: 'Chat', Icon: MessageCircle, space: 'social', fab: 'Câmera', fill: true },
   { id: 'ux', label: 'Conexões UX', Icon: Users, space: 'social', fab: 'Nova publicação', fill: true },
   { id: 'perfil', label: 'Perfil', Icon: UserRound, space: 'social', fab: 'Novo post', fill: true },
+  { id: 'kit', label: 'Ferramentas', Icon: Wrench, space: 'void' },
+  { id: 'music', label: 'Música', Icon: Music2, space: 'void' },
+  { id: 'term', label: 'Console', Icon: SquareTerminal, space: 'void' },
+  { id: 'files', label: 'Arquivos', Icon: FolderClosed, space: 'void', fill: true },
+  { id: 'studio', label: 'Estúdio', Icon: Shapes, space: 'void' },
 ];
 /** X's active home: a solid house with the door cut out */
 const HomeFilled = () => (
@@ -28,19 +33,21 @@ export const spaceOf = (t: TabId): Space => TABS.find((x) => x.id === t)?.space 
 export const SPACES: { id: Space; label: string; Icon: typeof House; root: TabId }[] = [
   { id: 'casa', label: 'Casa', Icon: House, root: 'home' },
   { id: 'social', label: 'Social', Icon: MessagesSquare, root: 'dash' },
+  { id: 'void', label: 'Void', Icon: Orbit, root: 'kit' },
 ];
 
 
 /**
  * Dock like X's: one wide liquid-glass pill, every tab of the space as an icon, the lens sliding to
- * the active one. The last button swaps space (hold it for the launcher); the create action floats
+ * the active one. The last button goes to the next space (hold it for the launcher); the create action floats
  * as its own round button above the dock, right side.
  */
 export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: {
   tab: TabId; launcher: boolean; onChange: (t: TabId) => void; onSpace: (s: Space) => void; onFab: () => void; onLauncher: () => void;
 }) {
   const space = spaceOf(tab);
-  const other = SPACES.find((s) => s.id !== space)!;
+  // the last button walks the spaces in order: Casa → Social → Void → Casa
+  const other = SPACES[(SPACES.findIndex((s) => s.id === space) + 1) % SPACES.length];
   const items = TABS.filter((t) => t.space === space);
   const collapsed = useDockCollapsed() && !launcher;
   const idx = Math.max(0, items.findIndex((t) => t.id === tab));

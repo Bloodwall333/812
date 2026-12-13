@@ -20,6 +20,14 @@ const loadUx = () => import('./screens/Ux');
 const loadDash = () => import('./screens/Dashboard');
 const Ux = lazy(() => loadUx().then((m) => ({ default: memo(m.Ux) })));
 const Dashboard = lazy(() => loadDash().then((m) => ({ default: memo(m.Dashboard) })));
+const loadVoid = () => import('./screens/Void');
+const loadMusic = () => import('./screens/Music');
+const Kit = lazy(() => loadVoid().then((m) => ({ default: memo(m.Kit) })));
+const Term = lazy(() => loadVoid().then((m) => ({ default: memo(m.Term) })));
+const Files = lazy(() => loadVoid().then((m) => ({ default: memo(m.Files) })));
+const Studio = lazy(() => loadVoid().then((m) => ({ default: memo(m.Studio) })));
+const MusicScreen = lazy(() => loadMusic().then((m) => ({ default: memo(m.Music) })));
+const MiniPlayer = lazy(() => loadMusic().then((m) => ({ default: m.MiniPlayer })));
 
 /** One screen crashing never takes the others down; the user can retry in place. */
 class TabBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -66,7 +74,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil'];
+const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'music', 'term', 'files', 'studio'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -148,12 +156,12 @@ export default function App() {
   const [intro, setIntro] = useState(true);
   // the stacked "recents" view the app opens on
   const [launcher, setLauncher] = useState(true);
-  const lastIn = useRef<Record<Space, TabId>>({ casa: 'home', social: 'dash' });
+  const lastIn = useRef<Record<Space, TabId>>({ casa: 'home', social: 'dash', void: 'kit' });
   const endIntro = useCallback(() => {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    idle(() => { loadDash(); loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); loadUx(); setTimeout(() => import('./lib/clips').then((m) => m.prefetchFeed()).catch(() => {}), 6000); });
+    idle(() => { loadDash(); loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); loadUx(); loadMusic(); setTimeout(() => import('./lib/clips').then((m) => m.prefetchFeed()).catch(() => {}), 6000); });
   }, []);
 
   const go = useCallback((t: TabId) => {
@@ -234,6 +242,11 @@ export default function App() {
                     {id === 'clips' && <Clips active={on && !launcher} />}
                     {id === 'dash' && <Dashboard active={on} goTo={go} />}
                     {id === 'ux' && <Ux active={on} />}
+                    {id === 'kit' && <Kit active={on} />}
+                    {id === 'music' && <MusicScreen active={on} />}
+                    {id === 'term' && <Term active={on} />}
+                    {id === 'files' && <Files active={on} />}
+                    {id === 'studio' && <Studio active={on} />}
                   </Suspense>
                 </TabBoundary>
               </motion.section>
@@ -244,6 +257,7 @@ export default function App() {
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         {launcher && !intro && <Launcher onOpen={openSpace} />}
+        <Suspense fallback={null}><MiniPlayer hidden={launcher || tab === 'clips' || tab === 'chat'} /></Suspense>
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />

@@ -33,7 +33,7 @@ const SPACE = { Hoje: 'Casa', Treino: 'Casa', Looksmax: 'Casa', Notas: 'Casa', P
 // the dock shows every tab of the space it is in; the last button swaps space; create floats above
 async function nav(p, name, fab) {
   let btn = p.getByRole('tab', { name, exact: true });
-  if (!(await btn.count())) { await p.locator('.dock-btn.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
+  for (let i = 0; i < 3 && !(await btn.count()); i++) { await p.locator('.dock-btn.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
   await btn.click();
   await p.waitForTimeout(350);
   if (fab) { await p.locator('.dock-fab').click(); await p.waitForTimeout(350); }
@@ -51,18 +51,18 @@ try {
   await p.getByRole('button', { name: 'Desfazer' }).first().click();
   await p.waitForTimeout(250);
   check('desfazer funciona', (await p.locator('.hero-pct').innerText()) === '0%');
-  for (const t of ['Treino', 'Chat', 'Clipes', 'Conexões UX', 'Painel', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) await nav(p, t);
+  for (const t of ['Treino', 'Chat', 'Clipes', 'Conexões UX', 'Painel', 'Ferramentas', 'Música', 'Console', 'Arquivos', 'Estúdio', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) await nav(p, t);
   check('troca de abas sem erro', errors.length === 0, errors.join(' | '));
 
   // 2. Search survives switching sections
   await nav(p, 'Looksmax');
   await p.waitForTimeout(300);
-  await p.getByLabel('Pesquisar').fill('minoxidil');
-  await p.getByLabel('Pesquisar').press('Enter');
+  await p.getByLabel('Pesquisar', { exact: true }).fill('minoxidil');
+  await p.getByLabel('Pesquisar', { exact: true }).press('Enter');
   await p.waitForTimeout(400);
   await p.getByRole('tab', { name: 'Protocolos' }).click();
   await p.getByRole('tab', { name: 'Pesquisa', exact: true }).click();
-  check('busca sobrevive à troca de seção', (await p.getByLabel('Pesquisar').inputValue()) === 'minoxidil');
+  check('busca sobrevive à troca de seção', (await p.getByLabel('Pesquisar', { exact: true }).inputValue()) === 'minoxidil');
 
   // 3. Notes: create, type, persists after reload
   await nav(p, 'Notas');

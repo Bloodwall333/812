@@ -1,19 +1,38 @@
-# Misanthropy 1.0.25
+# Misanthropy 1.0.26
 
-## Foto e vídeo nas Conexões UX
-- Publicações agora aceitam até 4 fotos ou vídeos (até 80 MB cada), com prévia antes de enviar.
-- Nas conversas, as respostas também podem levar foto ou vídeo pelo botão de anexo.
-- Não precisa mais de título: só a mensagem. No Lemmy, a primeira linha vira o título sozinha.
-- Funciona em Mastodon, Misskey, Lemmy, Matrix, Telegram e Discord. O Bluesky recebe só fotos.
-- Corrigido: a comunidade padrão do Lemmy vinha com um nome errado.
+## Void: o novo espaço
+Terceiro card no início, preto Ultra AMOLED e vidro no estilo iOS. No dock: Ferramentas, Música, Console, Arquivos e Estúdio.
 
-## Dock idêntico ao do X
-- Barra escura translúcida com desfoque, pílula na aba ativa e o ícone de casa preenchido, igual ao X.
-- Ao rolar para baixo, o dock desce e some; qualquer rolada para cima traz ele de volta.
-- O botão de criar acompanha o dock e não aparece no Chat nem nos Clipes, onde cobria outros botões.
+### Ferramentas (35)
+- Pesquise pelo que precisa ("ip", "dns", "clonar", "senha") e o resultado aparece na hora, na própria tela.
+- **Rede:** meu IP, consulta de IP, DNS completo, DNS reverso, WHOIS/RDAP, subdomínios, latência e fabricante por MAC.
+- **Web:** cabeçalhos, raio-X da página, links, robots/sitemap, código-fonte, baixar arquivo, expandir link e o **clonador de HTML**, que gera um único .html offline com CSS e imagens embutidos.
+- **Segurança:** nota de segurança, certificados SSL, senha vazada (sem enviar a senha), hash, JWT e gerador de senha.
+- **Dados, texto e utilidades:** JSON, Base64, URL, timestamp, UUID, cores, regex, contador, CEP, CNPJ, câmbio e busca de repositórios no GitHub.
+- **Requisições:** cliente HTTP completo, com método, cabeçalhos, corpo, status, tempo e resposta formatada.
+- Cada resultado pode ser copiado ou salvo em arquivo.
 
-## Clipes e fluidez
-- Fundo desfocado dos vídeos horizontais muito mais leve: a rolagem entre clipes ficou mais fluida.
-- O fundo desfocado só é desenhado quando o vídeo precisa dele.
-- O botão de compartilhar vídeo foi para a barra do topo, sem cobrir os botões laterais.
-- Listas longas das Conexões UX só desenham o que está na tela.
+### Console
+- Todas as ferramentas viram comandos: `ip`, `dns`, `whois`, `clone`, `curl`, `ls`, `cd`, `cat` e outros.
+- Personalize a cor da fonte, o fundo, o tamanho da letra e um papel de parede com a sua foto.
+
+### Arquivos
+- Gerenciador no estilo MT Manager, simplificado: pastas, editor de texto, prévia de HTML, renomear, apagar e exportar.
+- Tudo fica guardado no armazenamento do app, no seu celular.
+
+### Estúdio
+- **Docs:** markdown com salvamento automático e visualização.
+- **Mapa mental:** desenhado a partir de texto recuado, exporta SVG.
+- **Synth:** 4 ondas, filtro, release, eco, osciloscópio e teclado multitoque.
+- **Deploy:** publica um clone ou um doc no GitHub Pages com o seu token.
+
+### Música
+- Busca de músicas e artistas, com capas reais e faixas completas (catálogo Audius).
+- Continua tocando com a tela desligada, com controles na tela de bloqueio e na notificação.
+- Mix do dia, "Para você", "Combina com esta", recentes, curtidas e "Em alta" por gênero.
+- O gosto é aprendido com o que você termina, pula e curte.
+- Mini-player sobre o dock e tela "Tocando agora" completa.
+
+## Fluidez
+- O desfoque do dock ficou mais leve e vira sólido em aparelhos mais lentos.
+- As listas novas não redesenham a tela inteira a cada rolagem.

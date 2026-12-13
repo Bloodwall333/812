@@ -21,7 +21,7 @@ export const haptic = {
 export const UA =
   'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
 
-export interface HttpResult { status: number; data: unknown; url: string }
+export interface HttpResult { status: number; data: unknown; url: string; headers?: Record<string, string> }
 
 /**
  * Native HTTP (no CORS) on device, fetch in the browser. Always resolves or throws a clean Error,
@@ -29,7 +29,7 @@ export interface HttpResult { status: number; data: unknown; url: string }
  */
 export async function http(
   url: string,
-  opts: { method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: string; timeout?: number; json?: boolean } = {},
+  opts: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD'; headers?: Record<string, string>; body?: string; timeout?: number; json?: boolean } = {},
 ): Promise<HttpResult> {
   const timeout = opts.timeout ?? 12000;
   const headers: Record<string, string> = { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', ...opts.headers };
@@ -46,7 +46,7 @@ export async function http(
       });
       let data: unknown = r.data;
       if (opts.json && typeof data === 'string') data = JSON.parse(data);
-      return { status: r.status, data, url: r.url || url };
+      return { status: r.status, data, url: r.url || url, headers: r.headers };
     }
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeout);
@@ -59,7 +59,9 @@ export async function http(
         signal: ctrl.signal,
       });
       const text = await r.text();
-      return { status: r.status, data: opts.json ? JSON.parse(text) : text, url: r.url || url };
+      const hs: Record<string, string> = {};
+      r.headers.forEach((v, k) => { hs[k] = v; });
+      return { status: r.status, data: opts.json ? JSON.parse(text) : text, url: r.url || url, headers: hs };
     } finally {
       clearTimeout(t);
     }
@@ -140,4 +142,18 @@ export async function upload(url: string, o: { file: Media; headers?: Record<str
   if (multipart) { const f = new FormData(); for (const [k, v] of Object.entries(o.fields ?? {})) f.append(k, v); f.append(o.fileKey!, o.file.blob, o.file.name); body = f; }
   const r = await fetch(url, { method: 'POST', headers: { ...o.headers, ...(multipart ? null : { 'Content-Type': o.file.type }) }, body, signal: AbortSignal.timeout(timeout) });
   return { status: r.status, data: await r.text(), url };
+}
+
+/** binary GET as base64 (images, fonts, files): native skips CORS */
+export async function httpBin(url: string, timeout = 20000): Promise<{ status: number; b64: string; type: string }> {
+  if (isNative) {
+    const r = await CapacitorHttp.request({ url, method: 'GET', headers: { 'User-Agent': UA }, responseType: 'blob', connectTimeout: timeout, readTimeout: timeout });
+    const type = Object.entries(r.headers ?? {}).find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? '';
+    return { status: r.status, b64: typeof r.data === 'string' ? r.data : '', type: String(type).split(';')[0] };
+  }
+  const r = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+  const buf = new Uint8Array(await r.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return { status: r.status, b64: btoa(s), type: (r.headers.get('content-type') ?? '').split(';')[0] };
 }
