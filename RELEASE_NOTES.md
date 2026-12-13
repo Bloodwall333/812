@@ -1,6 +1,7 @@
-# Misanthropy v1.0.22
+# Misanthropy v1.0.23
 
-## Correções
-- Bluesky: colar a senha de app com um espaço ou quebra de linha no fim fazia o login falhar com "usuário ou senha incorretos". Agora o app limpa espaços e maiúsculas antes de entrar.
-- Contas: textos que ficavam misturados em português e inglês agora seguem o idioma escolhido (passo a passo, botões, "seguidores", "atualizado", "conectados").
-- Reddit: a tela de conexão avisa que o Reddit vem recusando a criação de apps novos.
+## Conexões UX só com redes grátis
+- Saíram o X (a API agora cobra por post) e o Reddit (parou de liberar apps novos). As discussões do Reddit continuam em Descobrir, só para ler.
+- Entrou o Lemmy: entra com instância, usuário e senha, publica em c/uxdesign e c/design, e as respostas chegam em Conversas. Também dá pra responder posts do Lemmy direto do Descobrir.
+- Bluesky (senha de app) e Mastodon (login oficial do seu servidor) seguem iguais. O Mastodon também funciona com servidores compatíveis, como Akkoma, Pleroma e GoToSocial.
+- Nada aqui pede conta de desenvolvedor nem pagamento.

@@ -8,12 +8,12 @@ import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import { haptic, openUrl } from '../lib/native';
 import { relTime } from '../lib/date';
 import {
-  canReply, connectBsky, connectMasto, connectReddit, connectX, disconnect, discover, getUx, refreshProfiles, markRead, NET_NAME, publish, reply, replyTopic, sync, unreadCount, useUx,
+  canReply, connectBsky, connectLemmy, connectMasto, disconnect, discover, getUx, refreshProfiles, markRead, NET_NAME, publish, reply, replyTopic, sync, unreadCount, useUx,
   type Net, type Reply, type Thread, type Topic,
 } from '../lib/ux';
 
-const NETS: Net[] = ['bsky', 'masto', 'reddit', 'x'];
-const SUBS = ['UXDesign', 'userexperience', 'UI_Design', 'UXResearch', 'web_design'];
+const NETS: Net[] = ['bsky', 'masto', 'lemmy'];
+const SUBS = ['uxdesign@lemmy.world', 'design@lemmy.world'];
 type Tab = 'conversas' | 'descobrir' | 'contas';
 
 /** Conexões UX: publish to the UX communities and talk to whoever answers, all in one inbox. */
@@ -163,7 +163,7 @@ function ComposeSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const toast = useToast();
   useEffect(() => { if (open) setNets(connected); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = <T,>(l: T[], v: T) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]);
-  const needTitle = nets.includes('reddit') && !title.trim();
+  const needTitle = nets.includes('lemmy') && !title.trim();
   const go = async () => {
     if (!text.trim() || !nets.length || needTitle || busy) return;
     setBusy(true);
@@ -179,7 +179,7 @@ function ComposeSheet({ open, onClose }: { open: boolean; onClose: () => void })
   };
   return (
     <Sheet open={open} onClose={onClose} title="Nova publicação" height="full" solid>
-      <label className="lbl">Título {nets.includes('reddit') ? '(obrigatório no Reddit)' : '(opcional)'}</label>
+      <label className="lbl">Título {nets.includes('lemmy') ? '(obrigatório no Lemmy)' : '(opcional)'}</label>
       <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Feedback no meu portfólio de UX" maxLength={300} />
       <label className="lbl">Mensagem</label>
       <textarea className="field" value={text} onChange={(e) => setText(e.target.value)} rows={7}
@@ -193,11 +193,11 @@ function ComposeSheet({ open, onClose }: { open: boolean; onClose: () => void })
           </button>
         ))}
       </div>
-      {nets.includes('reddit') && (
+      {nets.includes('lemmy') && (
         <>
-          <label className="lbl">Subreddits</label>
-          <div className="chips">{SUBS.map((s) => <button key={s} className={'pill' + (subs.includes(s) ? ' on' : '')} onClick={() => setSubs(toggle(subs, s))}>r/{s}</button>)}</div>
-          <p className="ux-note" style={{ textAlign: 'left' }}>Cada subreddit tem regras próprias (alguns pedem conta antiga ou karma). Se recusar, o erro aparece aqui.</p>
+          <label className="lbl">Comunidades</label>
+          <div className="chips">{SUBS.map((s) => <button key={s} className={'pill' + (subs.includes(s) ? ' on' : '')} onClick={() => setSubs(toggle(subs, s))}>c/{s.split('@')[0]}</button>)}</div>
+          <p className="ux-note" style={{ textAlign: 'left' }}>Cada comunidade tem regras próprias. Se recusar, o erro aparece aqui.</p>
         </>
       )}
       <button className="pill big on wide" style={{ marginTop: 18 }} disabled={!text.trim() || !nets.length || needTitle || busy} onClick={go}>
@@ -269,7 +269,7 @@ function QuickReply({ topic, onClose }: { topic: Topic | null; onClose: () => vo
 }
 
 /* ───────── accounts: identity cards ───────── */
-const RGB: Record<Net, string> = { bsky: '17,133,254', masto: '99,100,255', reddit: '255,69,0', x: '235,235,245' };
+const RGB: Record<Net, string> = { bsky: '17,133,254', masto: '99,100,255', lemmy: '0,188,140' };
 const ORDER_KEY = 'misanthropy.ux.order';
 const fmtK = (n?: number) => (n === undefined ? '' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + ' mil' : String(n));
 
@@ -313,6 +313,7 @@ function AccountsView() {
         <p><BrandIcon id="tt" /> TikTok: o Login Kit só funciona com um app aprovado pelo TikTok e um servidor guardando o segredo do app. Os vídeos do TikTok continuam pelo player oficial de incorporação.</p>
         <p>Google: nenhuma função do app usa dados da sua conta Google, então pedir esse login seria só coleta de dados.</p>
         <p>Brave: não oferece login nem API pública de contas.</p>
+        <p>X e Reddit: saíram. O X cobra por post publicado pela API, e o Reddit parou de liberar apps novos. As discussões do Reddit continuam em Descobrir, só para ler.</p>
       </div>
       <ConnectSheet net={form} onClose={() => setForm(null)} />
     </div>
@@ -327,7 +328,7 @@ function IdentityCard({ net, bounds, trail }: { net: Net; bounds: React.RefObjec
   const confirm = useConfirm();
   const toast = useToast();
   const el = useRef<HTMLLIElement>(null);
-  const expired = (net === 'reddit' || net === 'x') && a && 'exp' in a && (a.exp ?? 0) < Date.now() && !('refresh' in a && a.refresh);
+  const expired = false;
   // trailing edge dissolves into dots while the card moves, proportional to its speed
   const onDrag = (_: unknown, info: PanInfo) => {
     const c = el.current, b = bounds.current;
@@ -387,19 +388,16 @@ function IdentityCard({ net, bounds, trail }: { net: Net; bounds: React.RefObjec
 const HOW: Record<Net, { title: string; steps: string[]; link?: string }> = {
   bsky: { title: 'Usuário e senha de app', steps: ['No app do Bluesky: Configurações → Privacidade e segurança → Senhas de app → Adicionar.', 'Use essa senha de app aqui, nunca a sua senha principal.'] },
   masto: { title: 'Login oficial do seu servidor', steps: ['Digite o seu servidor (ex.: mastodon.social).', 'A página oficial dele abre para você autorizar. Depois você volta direto para o app.'] },
-  reddit: { title: 'Login oficial do Reddit', link: 'https://www.reddit.com/prefs/apps',
-    steps: ['Uma vez só: em reddit.com/prefs/apps toque em "create another app".', 'Escolha o tipo "installed app" e use o redirect uri: app812://oauth', 'Copie o código embaixo do nome do app (client ID) e cole aqui.', 'O Reddit vem recusando a criação de apps novos ("Max clients have been reached"). Se acontecer com você, o login do Reddit não está disponível.'] },
-  x: { title: 'Login oficial do X', link: 'https://developer.x.com/en/portal/projects-and-apps',
-    steps: ['Uma vez só: no portal de desenvolvedor do X, abra o seu app → User authentication settings.', 'Ative OAuth 2.0, tipo "Native App", permissão "Read and write", callback: app812://oauth', 'Copie o OAuth 2.0 Client ID e cole aqui.', 'O acesso gratuito da API publica e lê o seu perfil, mas não lê respostas.'] },
+  lemmy: { title: 'Usuário e senha da instância', steps: ['Crie uma conta grátis numa instância do Lemmy (ex.: lemmy.world).', 'Informe a instância, o usuário e a senha. Contas com verificação em duas etapas não funcionam aqui.'] },
 };
 function ConnectSheet({ net, onClose }: { net: Net | null; onClose: () => void }) {
   const [v, setV] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const toast = useToast();
-  useEffect(() => { setV(net === 'masto' ? { instance: 'mastodon.social' } : {}); setErr(''); setBusy(false); }, [net]);
+  useEffect(() => { setV(net === 'masto' ? { instance: 'mastodon.social' } : net === 'lemmy' ? { instance: 'lemmy.world' } : {}); setErr(''); setBusy(false); }, [net]);
   const fields: [string, string, string?][] = net === 'bsky' ? [['handle', 'Usuário (ex.: voce.bsky.social)'], ['password', 'Senha de app', 'password']]
-    : net === 'masto' ? [['instance', 'Servidor']] : [['clientId', 'Client ID']];
+    : net === 'masto' ? [['instance', 'Servidor']] : [['instance', 'Instância'], ['username', 'Usuário'], ['password', 'Senha', 'password']];
   const ready = fields.every(([k]) => v[k]?.trim());
   const go = async () => {
     if (!net) return;
@@ -407,8 +405,7 @@ function ConnectSheet({ net, onClose }: { net: Net | null; onClose: () => void }
     try {
       if (net === 'bsky') await connectBsky(v.handle, v.password);
       else if (net === 'masto') await connectMasto(v.instance);
-      else if (net === 'reddit') await connectReddit(v.clientId);
-      else await connectX(v.clientId);
+      else await connectLemmy(v.instance, v.username, v.password);
       haptic.success(); toast(`${NET_NAME[net]} conectado`); onClose();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
@@ -424,8 +421,8 @@ function ConnectSheet({ net, onClose }: { net: Net | null; onClose: () => void }
       ))}
       {err && <p className="sb-err">{err}</p>}
       <button className="pill big on wide" style={{ marginTop: 16 }} disabled={!ready || busy} onClick={go}>
-        {busy ? <Loader2 className="spin" size={17} /> : net && net !== 'bsky' ? <ExternalLink size={17} /> : null}
-        {busy && net !== 'bsky' ? 'Aguardando autorização…' : net === 'bsky' ? 'Conectar' : 'Continuar no ' + (net ? NET_NAME[net] : '')}
+        {busy ? <Loader2 className="spin" size={17} /> : net === 'masto' ? <ExternalLink size={17} /> : null}
+        {busy && net === 'masto' ? 'Aguardando autorização…' : net === 'masto' ? 'Continuar no Mastodon' : 'Conectar'}
       </button>
     </Sheet>
   );

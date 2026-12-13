@@ -10,17 +10,16 @@ import { authorize, handleRedirect, REDIRECT, type Pending } from './oauth';
  * no server sees your passwords or tokens.
  */
 
-export type Net = 'bsky' | 'masto' | 'reddit' | 'x';
-export const NET_NAME: Record<Net | 'lemmy' | 'hn', string> = { bsky: 'Bluesky', masto: 'Mastodon', reddit: 'Reddit', x: 'X', lemmy: 'Lemmy', hn: 'Hacker News' };
+/** networks you can post to: all free, no developer account needed */
+export type Net = 'bsky' | 'masto' | 'lemmy';
+export const NET_NAME: Record<Net | 'reddit' | 'hn', string> = { bsky: 'Bluesky', masto: 'Mastodon', lemmy: 'Lemmy', reddit: 'Reddit', hn: 'Hacker News' };
 
 /** What the network's own API says about the connected account (only fields the granted scopes allow). */
 export interface Profile { name: string; handle: string; avatar?: string; bio?: string; followers?: number; url: string; at: number }
-interface OAuthTok { token: string; refresh?: string; exp?: number }
 export interface Accounts {
   bsky?: { handle: string; password: string; did?: string; jwt?: string; profile?: Profile };
   masto?: { instance: string; token: string; acct?: string; clientId?: string; clientSecret?: string; profile?: Profile };
-  reddit?: OAuthTok & { clientId: string; username?: string; profile?: Profile };
-  x?: OAuthTok & { clientId: string; id?: string; username?: string; profile?: Profile };
+  lemmy?: { instance: string; username: string; password: string; jwt?: string; profile?: Profile };
 }
 export interface Target { net: Net; ref: string; cid?: string; url: string; sub?: string; error?: string }
 export interface Thread { id: string; at: number; title?: string; text: string; targets: Target[] }
@@ -29,15 +28,15 @@ export interface Reply {
   /** what a reply to this message must point at */
   ref: string; cid?: string; mine?: boolean; depth: number;
 }
-export interface Topic { id: string; src: Net | 'lemmy' | 'hn'; title: string; text: string; author: string; at: number; url: string; where: string; replies?: number; ref?: string; cid?: string }
+export interface Topic { id: string; src: Net | 'reddit' | 'hn'; title: string; text: string; author: string; at: number; url: string; where: string; replies?: number; ref?: string; cid?: string }
 
 const K = { acc: 'misanthropy.ux.accounts', th: 'misanthropy.ux.threads', rp: 'misanthropy.ux.replies', seen: 'misanthropy.ux.seen' };
 const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? '') ?? d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
 
 interface St { acc: Accounts; threads: Thread[]; replies: Reply[]; seen: string[]; syncing: boolean; lastSync: number }
-// v1.0.20 kept Reddit as a password-grant script app: that login is gone, the account must reconnect through OAuth
-const loadAcc = (): Accounts => { const a = read<Accounts & { reddit?: { password?: string } }>(K.acc, {}); if (a.reddit && 'password' in a.reddit) delete a.reddit; return a; };
+// Reddit and X logins were dropped (Reddit blocks new apps, X charges per post): forget them
+const loadAcc = (): Accounts => { const a = read<Accounts & { reddit?: unknown; x?: unknown }>(K.acc, {}); delete a.reddit; delete a.x; return a; };
 let st: St = { acc: loadAcc(), threads: read(K.th, []), replies: read(K.rp, []), seen: read(K.seen, []), syncing: false, lastSync: 0 };
 const subs = new Set<() => void>();
 const set = (p: Partial<St>) => {
@@ -144,86 +143,45 @@ async function mastoReplies(t: Target, thread: string): Promise<Reply[]> {
   });
 }
 
-/* ───────── OAuth token upkeep (Reddit, X) ───────── */
-const form = (o: Record<string, string>) => new URLSearchParams(o).toString();
-const TOKEN_URL = { reddit: 'https://www.reddit.com/api/v1/access_token', x: 'https://api.x.com/2/oauth2/token' } as const;
-async function tokenCall(net: 'reddit' | 'x', clientId: string, body: Record<string, string>): Promise<OAuthTok> {
-  const r = await http(TOKEN_URL[net], { method: 'POST', json: true, timeout: 15000,
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA,
-      // Reddit's installed apps authenticate with the client id and an empty secret; X's public clients send client_id in the body
-      ...(net === 'reddit' ? { Authorization: 'Basic ' + btoa(clientId + ':') } : {}) },
-    body: form(net === 'x' ? { ...body, client_id: clientId } : body) });
+/* ───────── Lemmy (username + password on any instance, JWT) ───────── */
+async function lemmyLogin() {
+  const a = st.acc.lemmy!;
+  const r = await http(`https://${a.instance}/api/v3/user/login`, { method: 'POST', json: true, timeout: 15000, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username_or_email: a.username, password: a.password }) });
   const d = asJson(r.data);
-  if (r.status !== 200 || !d?.access_token) throw new Error(`${NET_NAME[net]}: ${d?.error_description ?? d?.error ?? 'token recusado (' + r.status + ')'}`);
-  return { token: d.access_token, refresh: d.refresh_token, exp: Date.now() + (d.expires_in ?? 3600) * 1000 };
+  if (r.status !== 200 || !d?.jwt) throw new Error(d?.error === 'incorrect_login' ? 'Lemmy: usuário ou senha incorretos' : d?.error === 'missing_totp_token' ? 'Lemmy: contas com 2FA não são suportadas' : `Lemmy: login recusado (${d?.error ?? r.status})`);
+  set({ acc: { ...st.acc, lemmy: { ...a, jwt: d.jwt } } });
+  return d.jwt as string;
 }
-/** a valid access token, refreshed shortly before it expires; a refused refresh means the access was revoked */
-async function bearer(net: 'reddit' | 'x') {
-  const a = st.acc[net];
-  if (!a) throw new Error('Conecte o ' + NET_NAME[net]);
-  if ((a.exp ?? 0) > Date.now() + 60e3) return a.token;
-  if (!a.refresh) throw new Error(`${NET_NAME[net]}: sessão expirou, conecte de novo`);
-  try {
-    const t = await tokenCall(net, a.clientId, { grant_type: 'refresh_token', refresh_token: a.refresh });
-    set({ acc: { ...st.acc, [net]: { ...st.acc[net], ...t, refresh: t.refresh ?? a.refresh } } });
-    return t.token;
-  } catch (e) {
-    set({ acc: { ...st.acc, [net]: { ...st.acc[net], exp: 0, refresh: undefined } } });
-    throw new Error(`${NET_NAME[net]}: acesso revogado ou expirado, conecte de novo (${(e as Error).message})`);
-  }
-}
-
-/* ───────── Reddit (OAuth "installed app": no password, no secret) ───────── */
-const redditToken = () => bearer('reddit');
-async function redditCall(path: string, form?: Record<string, string>): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const token = await redditToken();
-  const r = await http('https://oauth.reddit.com' + path, { method: form ? 'POST' : 'GET', json: true, timeout: 15000,
-    headers: { Authorization: 'Bearer ' + token, 'User-Agent': UA, ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
-    body: form ? new URLSearchParams({ api_type: 'json', ...form }).toString() : undefined });
-  if (r.status >= 300) throw new Error(`Reddit ${r.status}`);
+async function lemmyCall(path: string, body?: unknown, retry = true): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const a = st.acc.lemmy;
+  if (!a) throw new Error('Conecte o Lemmy');
+  const jwt = a.jwt ?? (await lemmyLogin());
+  const r = await http(`https://${a.instance}/api/v3${path}`, { method: body ? 'POST' : 'GET', json: true, timeout: 15000,
+    headers: { Authorization: 'Bearer ' + jwt, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401 && retry) { await lemmyLogin(); return lemmyCall(path, body, false); }
   const d = asJson(r.data);
-  const err = d?.json?.errors?.[0];
-  if (err) throw new Error('Reddit: ' + (err[1] ?? err[0]));
+  if (r.status >= 300) throw new Error(`Lemmy: ${d?.error ?? r.status}`);
   return d;
 }
-async function redditPost(sub: string, title: string, text: string): Promise<Target> {
-  const d = await redditCall('/api/submit', { sr: sub, kind: 'self', title: title.slice(0, 300), text });
-  const name: string = d.json.data.name;
-  return { net: 'reddit', ref: name, url: d.json.data.url, sub };
+async function lemmyPost(community: string, title: string, text: string): Promise<Target> {
+  const c = await lemmyCall('/community?name=' + encodeURIComponent(community));
+  const d = await lemmyCall('/post', { name: title.slice(0, 200), body: text, community_id: c.community_view.community.id });
+  return { net: 'lemmy', ref: String(d.post_view.post.id), url: d.post_view.post.ap_id, sub: community };
 }
-async function redditReplies(t: Target, thread: string): Promise<Reply[]> {
-  const d = await redditCall(`/comments/${t.ref.replace(/^t3_/, '')}?depth=6&limit=200&raw_json=1`);
-  const out: Reply[] = [];
-  const me = st.acc.reddit?.username?.toLowerCase();
-  const walk = (list: any, depth: number) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-    for (const c of list?.data?.children ?? []) {
-      if (c.kind !== 't1') continue;
-      const p = c.data;
-      out.push({ id: 'reddit:' + p.name, net: 'reddit', thread, author: 'u/' + p.author, text: p.body ?? '', at: p.created_utc * 1000,
-        url: 'https://www.reddit.com' + p.permalink, ref: p.name, mine: p.author?.toLowerCase() === me, depth });
-      if (p.replies) walk(p.replies, depth + 1);
-    }
-  };
-  walk(d?.[1], 0);
-  return out;
+async function lemmyReplies(t: Target, thread: string): Promise<Reply[]> {
+  const d = await lemmyCall(`/comment/list?post_id=${t.ref}&max_depth=8&sort=Old&limit=200`);
+  const me = st.acc.lemmy?.username.toLowerCase();
+  return (d.comments ?? []).map((c: any): Reply => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+    id: 'lemmy:' + c.comment.id, net: 'lemmy', thread, author: c.creator.display_name || c.creator.name, handle: '@' + c.creator.name, avatar: c.creator.avatar,
+    text: c.comment.content, at: Date.parse(c.comment.published), url: c.comment.ap_id, ref: `${t.ref}:${c.comment.id}`,
+    mine: c.creator.name.toLowerCase() === me, depth: Math.max(0, c.comment.path.split('.').length - 2) }));
 }
-
-/* ───────── X (OAuth 2.0 with PKCE). Free API access can post and read your own profile, not replies. ───────── */
-async function xCall(path: string, body?: unknown): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const token = await bearer('x');
-  const r = await http('https://api.x.com/2' + path, { method: body ? 'POST' : 'GET', json: true, timeout: 15000,
-    headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  const d = asJson(r.data);
-  if (r.status === 429) throw new Error('X: limite de uso da API atingido, tente mais tarde');
-  if (r.status === 403) throw new Error('X: o app não tem permissão de escrita (ative "Read and write" no portal)');
-  if (r.status >= 300) throw new Error(`X ${r.status}: ${d?.detail ?? d?.title ?? ''}`);
-  return d;
-}
-async function xPost(text: string, replyTo?: string): Promise<Target> {
-  const t = [...text].length > 280 ? [...text].slice(0, 279).join('') + '…' : text;
-  const d = await xCall('/tweets', { text: t, ...(replyTo ? { reply: { in_reply_to_tweet_id: replyTo } } : {}) });
-  return { net: 'x', ref: d.data.id, url: `https://x.com/i/status/${d.data.id}` };
-}
+/** ref is "postId" or "postId:commentId" */
+const lemmyReply = (ref: string, text: string) => {
+  const [post, parent] = ref.split(':');
+  return lemmyCall('/comment', { content: text, post_id: Number(post), ...(parent ? { parent_id: Number(parent) } : {}) });
+};
 
 /* ───────── identity: the profile each network reports for the connected account ───────── */
 async function fetchProfile(net: Net): Promise<Profile> {
@@ -236,25 +194,22 @@ async function fetchProfile(net: Net): Promise<Profile> {
     const d = await mastoCall('/api/v1/accounts/verify_credentials');
     return { name: d.display_name || d.username, handle: `@${d.acct}@${st.acc.masto!.instance}`, avatar: d.avatar, bio: plain(d.note ?? ''), followers: d.followers_count, url: d.url, at };
   }
-  if (net === 'reddit') {
-    const d = await redditCall('/api/v1/me?raw_json=1');
-    return { name: d.subreddit?.title || d.name, handle: 'u/' + d.name, avatar: (d.icon_img || d.snoovatar_img || '').split('?')[0] || undefined,
-      bio: d.subreddit?.public_description, followers: d.subreddit?.subscribers, url: 'https://www.reddit.com/user/' + d.name, at };
-  }
-  const d = (await xCall('/users/me?user.fields=profile_image_url,description,public_metrics')).data;
-  return { name: d.name, handle: '@' + d.username, avatar: d.profile_image_url?.replace('_normal', '_400x400'), bio: d.description, followers: d.public_metrics?.followers_count, url: 'https://x.com/' + d.username, at };
+  const d = (await lemmyCall('/site')).my_user.local_user_view;
+  const a = st.acc.lemmy!;
+  return { name: d.person.display_name || d.person.name, handle: `@${d.person.name}@${a.instance}`, avatar: d.person.avatar, bio: d.person.bio,
+    url: d.person.actor_id, at };
 }
 /** Refreshes the identity cards that are older than six hours (or all, when forced). */
 export async function refreshProfiles(force = false) {
   const nets = (Object.keys(st.acc) as Net[]).filter((n) => force || Date.now() - (st.acc[n]?.profile?.at ?? 0) > 6 * 3600e3);
   await Promise.allSettled(nets.map(async (n) => {
     const profile = await fetchProfile(n);
-    const extra = n === 'reddit' ? { username: profile.handle.slice(2) } : n === 'x' ? { username: profile.handle.slice(1) } : {};
-    if (st.acc[n]) set({ acc: { ...st.acc, [n]: { ...st.acc[n], ...extra, profile } } });
+    if (st.acc[n]) set({ acc: { ...st.acc, [n]: { ...st.acc[n], profile } } });
   }));
 }
 
 /* ───────── accounts ───────── */
+const form = (o: Record<string, string>) => new URLSearchParams(o).toString();
 const drop = (net: Net) => { const acc = { ...st.acc }; delete acc[net]; set({ acc }); };
 const cleanHost = (v: string) => v.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^@?[^@]*@/, '').toLowerCase();
 
@@ -278,23 +233,12 @@ export async function connectMasto(instanceIn: string) {
   await finish(code, pending);
 }
 
-/** Reddit: an "installed app" the person creates once (redirect app812://oauth); permanent access with refresh. */
-export async function connectReddit(clientId: string) {
-  const id = clientId.trim();
-  if (!/^[\w-]{10,40}$/.test(id)) throw new Error('Client ID inválido');
-  const { code, pending } = await authorize('reddit', (p) => 'https://www.reddit.com/api/v1/authorize.compact?' + form({
-    client_id: id, response_type: 'code', state: p.state, redirect_uri: p.redirect, duration: 'permanent', scope: 'identity submit read' }), { clientId: id });
-  await finish(code, pending);
-}
-
-/** X: OAuth 2.0 public client ("Native App" type) with PKCE. */
-export async function connectX(clientId: string) {
-  const id = clientId.trim();
-  if (!/^[\w-]{10,60}$/.test(id)) throw new Error('Client ID inválido');
-  const { code, pending } = await authorize('x', (p) => 'https://x.com/i/oauth2/authorize?' + form({
-    response_type: 'code', client_id: id, redirect_uri: p.redirect, scope: 'tweet.read tweet.write users.read offline.access',
-    state: p.state, code_challenge: p.challenge, code_challenge_method: 'S256' }), { clientId: id });
-  await finish(code, pending);
+/** Lemmy: any instance, username and password (Lemmy has no OAuth). */
+export async function connectLemmy(instanceIn: string, username: string, password: string) {
+  const instance = cleanHost(instanceIn);
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(instance)) throw new Error('Informe a instância, ex.: lemmy.world');
+  set({ acc: { ...st.acc, lemmy: { instance, username: username.trim().replace(/^@/, ''), password } } });
+  try { await lemmyLogin(); await refreshProfiles(true); } catch (e) { drop('lemmy'); throw e; }
 }
 
 /** Redeems the authorization code, stores the session, reads the profile. Undone if anything fails. */
@@ -307,9 +251,6 @@ async function finish(code: string, p: Pending) {
       const d = asJson(r.data);
       if (r.status !== 200 || !d?.access_token) throw new Error('Mastodon: ' + (d?.error_description ?? 'token recusado'));
       set({ acc: { ...st.acc, masto: { instance: p.extra.instance, token: d.access_token, clientId: p.extra.clientId, clientSecret: p.extra.clientSecret } } });
-    } else if (net === 'reddit' || net === 'x') {
-      const t = await tokenCall(net, p.extra.clientId, { grant_type: 'authorization_code', code, redirect_uri: REDIRECT, ...(net === 'x' ? { code_verifier: p.verifier } : {}) });
-      set({ acc: { ...st.acc, [net]: { clientId: p.extra.clientId, ...t } } });
     } else throw new Error('Rede desconhecida');
     await refreshProfiles(true);
     if (!st.acc[net]?.profile) throw new Error(`${NET_NAME[net]}: conectado, mas o perfil não pôde ser lido`);
@@ -331,11 +272,6 @@ export async function disconnect(net: Net) {
   try {
     if (net === 'masto' && a.masto?.clientId) await http(`https://${a.masto.instance}/oauth/revoke`, { method: 'POST', timeout: 8000, headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: form({ client_id: a.masto.clientId, client_secret: a.masto.clientSecret ?? '', token: a.masto.token }) });
-    if (net === 'reddit' && a.reddit) await http('https://www.reddit.com/api/v1/revoke_token', { method: 'POST', timeout: 8000,
-      headers: { Authorization: 'Basic ' + btoa(a.reddit.clientId + ':'), 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
-      body: form({ token: a.reddit.refresh ?? a.reddit.token, token_type_hint: a.reddit.refresh ? 'refresh_token' : 'access_token' }) });
-    if (net === 'x' && a.x) await http('https://api.x.com/2/oauth2/revoke', { method: 'POST', timeout: 8000, headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: form({ token: a.x.refresh ?? a.x.token, client_id: a.x.clientId }) });
   } catch { /* offline: the token still dies with the account removed here */ }
   drop(net);
 }
@@ -347,8 +283,7 @@ export async function publish(o: { title: string; text: string; nets: Net[]; sub
   for (const n of o.nets) {
     if (n === 'bsky') jobs.push(bskyPost(body));
     if (n === 'masto') jobs.push(mastoPost(body));
-    if (n === 'x') jobs.push(xPost(body));
-    if (n === 'reddit') for (const s of o.subs) jobs.push(redditPost(s, o.title || o.text.slice(0, 80), o.text));
+    if (n === 'lemmy') for (const s of o.subs) jobs.push(lemmyPost(s, o.title || o.text.slice(0, 80), o.text));
   }
   const res = await Promise.allSettled(jobs);
   const targets = res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
@@ -367,8 +302,7 @@ export async function reply(to: { net: Net; ref: string; cid?: string; thread: s
     const root = th?.targets.find((t) => t.net === 'bsky');
     await bskyPost(text, { root: { uri: root?.ref ?? to.ref, cid: root?.cid ?? to.cid! }, parent: { uri: to.ref, cid: to.cid! } });
   } else if (to.net === 'masto') await mastoPost(text, to.ref);
-  else if (to.net === 'x') await xPost(text, to.ref);
-  else await redditCall('/api/comment', { thing_id: to.ref, text });
+  else await lemmyReply(to.ref, text);
   await sync();
 }
 
@@ -378,9 +312,8 @@ export function sync(): Promise<number> {
   syncP ??= (async () => {
     set({ syncing: true });
     const known = new Set(st.replies.map((r) => r.id));
-    // X's free API cannot read replies: its posts are published but not followed
-    const jobs = st.threads.slice(0, 30).flatMap((th) => th.targets.filter((t) => st.acc[t.net] && t.net !== 'x').map((t) =>
-      (t.net === 'bsky' ? bskyReplies(t, th.id) : t.net === 'masto' ? mastoReplies(t, th.id) : redditReplies(t, th.id))));
+    const jobs = st.threads.slice(0, 30).flatMap((th) => th.targets.filter((t) => st.acc[t.net]).map((t) =>
+      (t.net === 'bsky' ? bskyReplies(t, th.id) : t.net === 'masto' ? mastoReplies(t, th.id) : lemmyReplies(t, th.id))));
     const res = await Promise.allSettled(jobs);
     const fresh = res.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
     const byId = new Map(st.replies.map((r) => [r.id, r]));
@@ -449,7 +382,7 @@ export async function discover(each: (list: Topic[]) => void) {
 /** Reply to a discovered conversation with your account on that network. */
 export async function replyTopic(t: Topic, text: string) {
   if (t.src === 'bsky') return bskyPost(text, { root: { uri: t.ref!, cid: t.cid! }, parent: { uri: t.ref!, cid: t.cid! } });
-  if (t.src === 'reddit') return redditCall('/api/comment', { thing_id: t.ref!, text });
+  if (t.src === 'lemmy' && st.acc.lemmy?.instance === 'lemmy.world') return lemmyReply(t.id.slice(6), text);
   if (t.src === 'masto') {
     // a status from another server must first be resolved on yours
     const s = await mastoCall(`/api/v2/search?resolve=true&type=statuses&limit=1&q=${encodeURIComponent(t.ref!)}`);
@@ -459,4 +392,4 @@ export async function replyTopic(t: Topic, text: string) {
   }
   throw new Error('Responda direto no site');
 }
-export const canReply = (t: Topic) => (t.src === 'bsky' && !!st.acc.bsky) || (t.src === 'reddit' && !!st.acc.reddit) || (t.src === 'masto' && !!st.acc.masto);
+export const canReply = (t: Topic) => (t.src === 'bsky' && !!st.acc.bsky) || (t.src === 'lemmy' && st.acc.lemmy?.instance === 'lemmy.world') || (t.src === 'masto' && !!st.acc.masto);
