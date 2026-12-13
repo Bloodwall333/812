@@ -21,7 +21,7 @@ export function installDock() {
   installed = true;
   document.addEventListener('scroll', (e) => {
     const el = e.target as HTMLElement;
-    if (!(el instanceof HTMLElement) || el.closest('[role="dialog"], .viewer')) return;
+    if (!(el instanceof HTMLElement) || el.closest('[role="dialog"], .viewer, .clips-pager')) return;
     const y = el.scrollTop;
     const prev = last.get(el);
     last.set(el, y);

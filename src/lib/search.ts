@@ -582,8 +582,8 @@ async function wiki(q: string, x: Expanded): Promise<Result[]> {
 const ytId = (u: string) => u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/)?.[1];
 
 /** YouTube's own results page: works when the engines are rate-limited, and ranks by YouTube relevance. */
-async function ytSearch(q: string, rel: string[]): Promise<Result[]> {
-  const r = await http(`https://www.youtube.com/results?hl=pt&search_query=${encodeURIComponent(q)}`, {
+export async function ytSearch(q: string, rel: string[], sp = ''): Promise<Result[]> {
+  const r = await http(`https://www.youtube.com/results?hl=pt&search_query=${encodeURIComponent(q)}${sp ? '&sp=' + sp : ''}`, {
     timeout: 16000,
     headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', Cookie: 'CONSENT=YES+1; SOCS=CAI' },
   });
@@ -596,19 +596,19 @@ async function ytSearch(q: string, rel: string[]): Promise<Result[]> {
   const found: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
   const walk = (o: unknown, depth: number) => {
     if (!o || typeof o !== 'object' || depth > 14 || found.length >= 25) return;
-    const v = (o as Record<string, unknown>).videoRenderer;
+    const v = (o as Record<string, unknown>).videoRenderer ?? (o as Record<string, unknown>).reelItemRenderer;
     if (v) { found.push(v); return; }
     for (const k in o as Record<string, unknown>) walk((o as Record<string, unknown>)[k], depth + 1);
   };
   walk(data, 0);
-  const txt = (t: any) => t?.simpleText ?? t?.runs?.map((x: { text: string }) => x.text).join('') ?? ''; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const txt = (t: any) => t?.content ?? t?.simpleText ?? t?.runs?.map((x: { text: string }) => x.text).join('') ?? ''; // eslint-disable-line @typescript-eslint/no-explicit-any
   return found.filter((v) => v.videoId).map((v): Result => {
     const url = `https://www.youtube.com/watch?v=${v.videoId}`;
-    return { id: rid('videos', url), provider: 'videos', url, title: txt(v.title), site: txt(v.ownerText) || 'youtube.com',
+    return { id: rid('videos', url), provider: 'videos', url, title: txt(v.title) || txt(v.headline), site: txt(v.ownerText) || txt(v.shortBylineText) || 'youtube.com',
       snippet: txt(v.detailedMetadataSnippets?.[0]?.snippetText) || txt(v.descriptionSnippet),
       image: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
       meta: [txt(v.lengthText), txt(v.viewCountText), txt(v.publishedTimeText)].filter(Boolean).join(' · ') };
-  }).filter((x) => x.title && relAny(rel, x, true));
+  }).filter((x) => x.title && (!rel.length || relAny(rel, x, true)));
 }
 
 async function videos(_q: string, x: Expanded): Promise<Result[]> {

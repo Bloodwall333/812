@@ -9,11 +9,13 @@ const loadResearch = () => import('./screens/Research');
 const loadSettings = () => import('./screens/Settings');
 const loadChat = () => import('./screens/Chat');
 const loadProfile = () => import('./screens/Profile');
+const loadClips = () => import('./screens/Clips');
 const Notes = lazy(() => loadNotes().then((m) => ({ default: memo(m.Notes) })));
 const Research = lazy(() => loadResearch().then((m) => ({ default: memo(m.Research) })));
 const Settings = lazy(() => loadSettings().then((m) => ({ default: m.Settings })));
 const Chat = lazy(() => loadChat().then((m) => ({ default: memo(m.Chat) })));
 const Profile = lazy(() => loadProfile().then((m) => ({ default: memo(m.Profile) })));
+const Clips = lazy(() => loadClips().then((m) => ({ default: memo(m.Clips) })));
 
 /** One screen crashing never takes the others down; the user can retry in place. */
 class TabBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -59,7 +61,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'chat', 'pesquisa', 'notas', 'perfil'];
+const ORDER: TabId[] = ['home', 'treino', 'chat', 'clips', 'pesquisa', 'notas', 'perfil'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -131,7 +133,7 @@ export default function App() {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    idle(() => { loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); });
+    idle(() => { loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); });
   }, []);
 
   const go = useCallback((t: TabId) => {
@@ -194,6 +196,7 @@ export default function App() {
                     {id === 'perfil' && <Profile active={on} />}
                     {id === 'pesquisa' && <Research active={on} />}
                     {id === 'notas' && <Notes active={on} />}
+                    {id === 'clips' && <Clips active={on} />}
                   </Suspense>
                 </TabBoundary>
               </motion.section>
@@ -201,8 +204,8 @@ export default function App() {
           })}
         </main>
         {/* the chat draws its own header fade and keeps its composer above everything */}
-        <div className="edge-top" style={{ opacity: tab === 'chat' ? 0 : 1 }} />
-        <div className="edge-bottom" style={{ opacity: tab === 'chat' ? 0 : 1 }} />
+        <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
+        <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <TabBar tab={tab} onChange={go} onFab={fab} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />

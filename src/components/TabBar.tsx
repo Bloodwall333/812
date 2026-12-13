@@ -1,16 +1,17 @@
 import { animate, AnimatePresence, motion, useMotionValue, useTransform, useVelocity } from 'motion/react';
-import { House, MessageCircle, NotebookPen, Plus, ScanFace, Swords, UserRound } from 'lucide-react';
+import { Clapperboard, House, MessageCircle, NotebookPen, Plus, ScanFace, Swords, UserRound } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Glass } from '../glass/Glass';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { setDock, useDockCollapsed } from '../lib/dock';
 
-export type TabId = 'home' | 'treino' | 'chat' | 'pesquisa' | 'notas' | 'perfil';
+export type TabId = 'home' | 'treino' | 'chat' | 'clips' | 'pesquisa' | 'notas' | 'perfil';
 export const TABS: { id: TabId; label: string; Icon: typeof House }[] = [
   { id: 'home', label: 'Hoje', Icon: House },
   { id: 'treino', label: 'Treino', Icon: Swords },
   { id: 'chat', label: 'Chat', Icon: MessageCircle },
+  { id: 'clips', label: 'Clipes', Icon: Clapperboard },
   { id: 'pesquisa', label: 'Looksmax', Icon: ScanFace },
   { id: 'notas', label: 'Notas', Icon: NotebookPen },
   { id: 'perfil', label: 'Perfil', Icon: UserRound },
@@ -29,7 +30,7 @@ function useFace() {
   return face;
 }
 
-const TAB_COLORS: Record<TabId, string> = { home: '#64D2FF', treino: '#30D158', chat: '#5AA2FF', pesquisa: '#BF5AF2', notas: '#FFFFFF', perfil: '#FF7AE0' };
+const TAB_COLORS: Record<TabId, string> = { home: '#64D2FF', treino: '#30D158', chat: '#5AA2FF', clips: '#FFFFFF', pesquisa: '#BF5AF2', notas: '#FFFFFF', perfil: '#F2F2F7' };
 
 export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: TabId) => void; onFab: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -45,6 +46,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
   const scaleX = useTransform(vx, [-3000, 0, 3000], [1.16, 1, 1.16], { clamp: true });
   const scaleY = useTransform(vx, [-3000, 0, 3000], [0.93, 1, 0.93], { clamp: true });
   const [dragging, setDragging] = useState(false);
+  const [peek, setPeek] = useState<number | null>(null);
   const hover = useRef(index);
   const press = useRef<{ x: number; id: number } | null>(null);
   const pad = 4;
@@ -73,8 +75,11 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const placed = useRef(false);
   useEffect(() => {
     if (!slot || dragging) return;
+    // first layout (and rotations): put the lens in place instead of sliding in from the left edge
+    if (!placed.current) { placed.current = true; x.set(pad + index * slot); return; }
     const c = animate(x, pad + index * slot, spring);
     return () => c.stop();
   }, [index, slot, dragging, x]);
@@ -89,6 +94,14 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
     <div ref={outer} className="tabbar" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '0 12px calc(var(--sab) + 12px)', display: 'flex', gap: 8, alignItems: 'center', pointerEvents: 'none' }}>
       <motion.div initial={false} animate={{ width: collapsed ? 58 : full || '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.9 }}
         style={{ height: 58, pointerEvents: 'auto', flexShrink: 0 }}>
+      <AnimatePresence>
+        {peek !== null && slot > 0 && (
+          <motion.span key="peek" className="dock-peek" initial={{ opacity: 0, y: 6, scale: 0.9, x: '-50%' }} animate={{ opacity: 1, y: 0, scale: 1, x: '-50%' }} exit={{ opacity: 0, y: 4, scale: 0.95, x: '-50%' }}
+            transition={spring} style={{ left: 12 + pad + peek * slot + slot / 2 }}>
+            {TABS[peek].label}
+          </motion.span>
+        )}
+      </AnimatePresence>
       <Glass float borderRadius="999px" width="100%" height="58px">
         <motion.div initial={false} animate={{ opacity: collapsed ? 0 : 1, scale: collapsed ? 0.92 : 1, filter: collapsed ? 'blur(4px)' : 'blur(0px)' }}
           transition={{ duration: 0.22 }} style={{ width: full || '100%', height: '100%', pointerEvents: collapsed ? 'none' : 'auto', transformOrigin: `${((index + 0.5) / TABS.length) * 100}% 50%` }}>
@@ -111,6 +124,7 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
             const { i, pos } = pick(e.clientX);
             x.set(pos);
             if (i !== hover.current) { hover.current = i; haptic.select(); }
+            if (narrow) setPeek(i);
           }}
           onPointerUp={(e) => {
             const p = press.current;
@@ -118,11 +132,12 @@ export function TabBar({ tab, onChange, onFab }: { tab: TabId; onChange: (t: Tab
             if (!p) return;
             const i = dragging ? hover.current : pick(e.clientX).i;
             setDragging(false);
+            setPeek(null);
             const t = TABS[i];
             if (t && t.id !== sel) choose(t.id);
             else animate(x, pad + index * slot, spring);
           }}
-          onPointerCancel={() => { press.current = null; setDragging(false); }}
+          onPointerCancel={() => { press.current = null; setDragging(false); setPeek(null); }}
           style={{ position: 'relative', zIndex: 2, height: '100%', display: 'grid', gridTemplateColumns: `repeat(${TABS.length}, 1fr)`, padding: pad, touchAction: 'none' }}
         >
           {slot > 0 && (

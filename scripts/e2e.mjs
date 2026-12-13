@@ -35,7 +35,7 @@ try {
   await p.getByRole('button', { name: 'Desfazer' }).first().click();
   await p.waitForTimeout(250);
   check('desfazer funciona', (await p.locator('.hero-pct').innerText()) === '0%');
-  for (const t of ['Treino', 'Chat', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) {
+  for (const t of ['Treino', 'Chat', 'Clipes', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) {
     await p.getByRole('tab', { name: t, exact: true }).click();
     await p.waitForTimeout(350);
   }

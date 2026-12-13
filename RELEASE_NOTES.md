@@ -1,3 +1,10 @@
+- **Nova aba Clipes**: feed vertical de vídeos de looksmax no estilo TikTok, com temas (Para você, Comunidade, Rosto, Mewing, Pele, Cabelo, Corpo, Blackpill, Estilo e Salvos)
+- **Player próprio, sem a interface feia do Android**: o vídeo abre direto ao deslizar, toque para pausar, toque duas vezes para salvar, barra de progresso arrastável e som global
+- **Comentários por vídeo** entre os membros, com regras da comunidade (ofensas e incentivo a se machucar são bloqueados antes de enviar)
+- **Comunidade**: toque em + e cole um link do YouTube, TikTok ou Instagram para publicar; quem publicou pode remover
+- **Mande qualquer vídeo para o Chat público** com um toque, e abra no app oficial quando quiser
+- **Leve no servidor**: os vídeos vêm direto do YouTube pelo celular e ficam guardados no aparelho por 6 horas; os contadores de comentários chegam em uma chamada só por tela
+- **Dock**: lugar para a nova aba, nome da aba aparece acima da lente ao arrastar o dedo, a lente não desliza mais da esquerda ao abrir o app e a cor do Perfil deixou de ser rosa
 - **Mensagens dos outros em cinza**: balões neutros, sem rosa; nomes em tons suaves e legíveis, menções em azul
 - **Fotos e vídeos no estilo Telegram**: a imagem ocupa toda a largura do balão, o nome não quebra mais em duas linhas e imagens largas não são cortadas
 - **Pesquisa Looksmax muito mais profunda**: termos em português são traduzidos para o inglês da comunidade ("secar rosto" → "lose face fat", "queda de cabelo" → "hair loss", mais de 120 termos de pele, cabelo, rosto, olhos, barba, corpo e substâncias) e cada fonte pesquisa nas duas línguas ao mesmo tempo
