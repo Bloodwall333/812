@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Bookmark, Check, ClipboardPaste, ExternalLink, Link2, Loader2, MessageCircle, Play, Plus, RefreshCw, Search, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
+import { BrandIcon } from '../components/BrandIcon';
 import { useFab } from '../components/Screen';
 import { Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import {
@@ -239,7 +240,7 @@ const Slide = memo(function Slide({ c, on, play, muted, onSound, onComments, onC
       <div className="clip-shade" />
       <div className="clip-info">
         <div className="clip-src">
-          <span className={'clip-badge ' + c.platform}>{PLATFORM_NAME[c.platform]}</span>
+          <span className={'clip-badge ' + c.platform}><BrandIcon id={c.platform} size={11} />{PLATFORM_NAME[c.platform]}</span>
           {c.author && <span className="clip-author" translate="no">{c.author}</span>}
           {c.by && <span className="clip-by">· da comunidade</span>}
         </div>
@@ -403,6 +404,8 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
       )}
       {mounted && !failed && c.platform !== 'rd' && (
         <iframe ref={frame} className={'clip-frame ' + c.platform + (FRAMED.has(c.platform) ? ' ig' : '') + (playing ? ' on' : '')} src={src} onLoad={onLoad} title={c.title}
+          // a light embed inside our dark page gets an opaque white canvas from Chromium: matching its scheme keeps it transparent
+          style={FRAMED.has(c.platform) ? { colorScheme: 'light' } : undefined}
           allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" loading="eager" />
       )}
       {mounted && !playing && !failed && <span className="clip-loading"><Loader2 className="spin" size={26} /></span>}
@@ -568,7 +571,7 @@ function Pipeline({ q, p }: { q: string; p: SearchProgress }) {
         <div className="pipe-srcs">
           {srcs.map((k) => (
             <motion.span key={k} className={'clip-badge ' + (k === 'comunidade' ? 'cm' : k)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-              {k === 'comunidade' ? 'Comunidade' : PLATFORM_NAME[k]} {p.counts[k]}
+              {k !== 'comunidade' && <BrandIcon id={k} size={11} />}{k === 'comunidade' ? 'Comunidade' : PLATFORM_NAME[k]} {p.counts[k]}
             </motion.span>
           ))}
         </div>
@@ -616,7 +619,7 @@ function SubmitSheet({ open, onClose, onPosted }: { open: boolean; onClose: () =
       {clip && (
         <motion.div className="sb-preview" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
           {clip.thumb ? <img src={clip.thumb} alt="" /> : <div className="sb-ph">{PLATFORM_NAME[clip.platform]}</div>}
-          <div><span className={'clip-badge ' + clip.platform}>{PLATFORM_NAME[clip.platform]}</span><b>{clip.title}</b>{clip.author && <small>{clip.author}</small>}</div>
+          <div><span className={'clip-badge ' + clip.platform}><BrandIcon id={clip.platform} size={11} />{PLATFORM_NAME[clip.platform]}</span><b>{clip.title}</b>{clip.author && <small>{clip.author}</small>}</div>
         </motion.div>
       )}
       {clip && (

@@ -31,6 +31,9 @@ const SB_HOST = 'cugkqkzoohwwyrfooysh.supabase.co';
 const SB_KEY = 'sb_publishable_X_paTpaB79udk2sg47d9Sw_Lms7LC4V';
 const STORE = 'misanthropy.errors.v1';
 const SLOW_MS = 6000;
+// a phone back from the background reopens its sockets (TLS on 4G): calls in that window are not the server being slow
+let wokeAt = 0;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wokeAt = performance.now(); });
 const FREEZE_MS = 700;
 
 const EXPLAIN: Record<ErrKind, { title: string; explain: string }> = {
@@ -135,7 +138,7 @@ function watchFetch() {
     try {
       const res = await orig(input, init);
       const ms = Math.round(performance.now() - t0);
-      if (ms > SLOW_MS) report('latency', `${method} ${path} levou ${(ms / 1000).toFixed(1)} s`, { ms, status: res.status, path, method });
+      if (ms > SLOW_MS && !document.hidden && t0 - wokeAt > 10000) report('latency', `${method} ${path} levou ${(ms / 1000).toFixed(1)} s`, { ms, status: res.status, path, method });
       if (res.status >= 500) report('network', `${method} ${path} respondeu ${res.status}`, { ms, status: res.status, path, method });
       return res;
     } catch (err) {

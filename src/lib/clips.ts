@@ -310,9 +310,12 @@ function sourcesFor(topic: TopicId): Src[] {
   const [e1, e2, e3] = pickN(YT_EN, 3, o * 3);
   const [sp, se] = [SOC_PT[o % SOC_PT.length], SOC_EN[o % SOC_EN.length]];
   // PT and EN alternate source by source, so both languages show up in the same proportion
+  const [sp2, se2] = [SOC_PT[(o + 1) % SOC_PT.length], SOC_EN[(o + 1) % SOC_EN.length]];
+  // TikTok leads: it opens the feed and has the most sources
   return [
-    () => youtube(p1, 'foryou', true), () => youtube(e1, 'foryou', true),
     () => tiktok(sp, 'foryou'), () => tiktok(se, 'foryou'),
+    () => youtube(p1, 'foryou', true), () => youtube(e1, 'foryou', true),
+    () => tiktok(sp2, 'foryou'), () => tiktok(se2, 'foryou'),
     community, () => reddit(RD_SUBS, 'foryou'),
     () => youtube(p2, 'foryou', false), () => youtube(e2, 'foryou', false),
     () => instagram(sp, 'foryou'), () => instagram(se, 'foryou'),

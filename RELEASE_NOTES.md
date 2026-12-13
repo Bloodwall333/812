@@ -1,23 +1,26 @@
-# Misanthropy v1.0.20
+# Misanthropy v1.0.21
 
-## Dois espaços: Casa e Social
-- O app abre num launcher no fundo preto, com os dois espaços empilhados como os apps recentes do iOS. É só tocar num deles.
-- O dock agora tem só dois botões, Casa e Social, em vidro líquido com uma lente que desliza com mola. Tocar no espaço ativo (ou segurar) abre o menu de categorias com animação. O menu também traz a ação rápida da tela atual.
-- Casa: Hoje (água), Treino, Looksmax e Notas.
-- Social: um painel novo com Clipes, Chat, Conexões UX e Perfil.
-- Voltar na tela inicial de um espaço leva ao launcher.
+## Liquid Glass de verdade no dock
+- O dock agora refrata o que passa por baixo dele em vez de só desfocar. A borda é calculada como vidro de verdade: o desvio da luz segue a lei de Snell (índice 1.48), o brilho da borda segue Fresnel e as cores se separam de leve na lateral.
+- Apertar o dock afunda o vidro, e ele volta com mola.
+- Em aparelho fraco, ou no modo leve, o app volta sozinho pro vidro simples.
 
-## Conexões UX (novo)
-- Escreva uma vez e publique no Bluesky, no Mastodon e no Reddit. As respostas chegam como conversa dentro do app, e você responde por lá.
-- Na aba Descobrir aparecem discussões de UX do Reddit, Mastodon, Bluesky, Lemmy e Hacker News.
-- As contas ficam salvas só no seu celular. As respostas são buscadas a cada 3 minutos enquanto o app está aberto.
+## Launcher
+- O dock some na tela dos espaços: lá os próprios cartões são a navegação.
+- Toque abre o espaço. Segure o cartão de trás e ele vem pra frente com animação em profundidade. O app lembra qual ficou na frente.
 
-## Clipes
-- O topo agora tem só "Para você" e "Pesquisar".
-- O feed mistura metade conteúdo brasileiro e metade gringo, de YouTube, TikTok, Reddit, Instagram, Pinterest, X e da Comunidade. As buscas mudam a cada atualização.
-- Pesquisar varre todos os catálogos. Você acompanha cada etapa na tela, com a contagem por fonte. Os Salvos ficam dentro da Pesquisa.
-- Botões em vidro. Agora dá para postar links do Pinterest e do X.
+## Contas com login oficial
+- Mastodon: login pela página oficial do seu servidor. Não precisa mais copiar token.
+- Reddit: login oficial (OAuth), sem senha no app. Precisa criar uma vez um app tipo "installed app".
+- X: novo. Login oficial com PKCE, publica seus posts e mostra seu perfil.
+- Bluesky: continua com senha de app.
+- Cada conta conectada vira um cartão de identidade com foto, nome, usuário, bio, seguidores e o estado real da conexão.
+- Dá pra arrastar e reordenar os cartões. Enquanto se movem, eles soltam um rastro de pontos que volta pro cartão quando ele para.
+- Desconectar revoga o acesso na própria rede.
+- Corrigido: a tela de Contas vazava pra direita.
 
-## Geral
-- O app fica em português por padrão. Inglês só se você escolher em Ajustes.
-- Telas escondidas deixam de ser renderizadas, para menos travadas.
+## Clipes e geral
+- O TikTok abre o feed e tem mais fontes.
+- Os selos das plataformas agora usam os ícones oficiais de cada marca.
+- Corrigido: o fundo branco embaixo de posts do X e do Instagram.
+- Os avisos de "lentidão no servidor" não aparecem mais quando o app acabou de voltar do segundo plano: aquela demora era o 4G reconectando. A conexão com o servidor também já fica aquecida quando o app abre.

@@ -1,3 +1,4 @@
+import { LiquidGlass } from '../glass/LiquidGlass';
 import { animate, AnimatePresence, motion, useMotionValue, useTransform, useVelocity } from 'motion/react';
 import {
   Clapperboard, House, LayoutGrid, MessageCircle, MessagesSquare, NotebookPen, Plus, ScanFace, Swords, UserRound, Users,
@@ -51,7 +52,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
     const c = animate(x, PAD + idx * BTN, { type: 'spring', stiffness: 420, damping: 26, mass: 0.8 });
     return () => c.stop();
   }, [idx, x]);
-  useEffect(() => { setDock(false); setMenu(null); }, [tab]);
+  useEffect(() => { setDock(false); setMenu(null); }, [tab, launcher]);
   useBackHandler(!!menu, () => setMenu(null));
 
   const hold = useRef(0);
@@ -112,11 +113,13 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
         )}
       </AnimatePresence>
 
-      <div className="tabbar">
+      {/* the launcher is its own navigation: the dock steps away until a space is open */}
+      <div className={'tabbar' + (launcher ? ' away' : '')} aria-hidden={launcher || undefined}>
         <motion.div className="lg dock" initial={false}
           animate={{ width: collapsed ? 62 : BTN * 2 + PAD * 2 }}
           transition={{ type: 'spring', stiffness: 380, damping: 32 }}
           onContextMenu={(e) => { e.preventDefault(); onLauncher(); }}>
+          <LiquidGlass bevel={0.24} refraction={1.15} frost={1.6} edgeHighlight={0.85} />
           {!launcher && (
             <motion.span aria-hidden className="lg-lens" style={{ x, scaleX: sx, scaleY: sy, width: BTN }}
               animate={{ opacity: collapsed ? 0 : 1 }} />

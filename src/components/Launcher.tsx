@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { House, MessagesSquare } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
 import { useStore } from '../lib/store';
@@ -18,6 +18,8 @@ export function socialPreview() {
 }
 
 const fly = { type: 'spring', stiffness: 260, damping: 26, mass: 0.9 } as const;
+const FRONT_KEY = 'misanthropy.launcher.front';
+const POS = { front: { x: '9vw', scale: 1, rotateY: -6, zIndex: 3 }, back: { x: '-17vw', scale: 0.93, rotateY: 8, zIndex: 1 } };
 
 /**
  * The app opens on the two spaces stacked like iOS's recent apps over true black.
@@ -25,6 +27,21 @@ const fly = { type: 'spring', stiffness: 260, damping: 26, mass: 0.9 } as const;
  */
 export function Launcher({ onOpen }: { onOpen: (s: Space) => void }) {
   const [leaving, setLeaving] = useState<Space | null>(null);
+  const [front, setFront] = useState<Space>(() => (localStorage.getItem(FRONT_KEY) === 'casa' ? 'casa' : 'social'));
+  const [swapping, setSwapping] = useState(false);
+  const hold = useRef(0);
+  const held = useRef(false);
+  // hold the back card: it slides out from behind and settles in front
+  const press = (s: Space) => {
+    held.current = false;
+    clearTimeout(hold.current);
+    if (s === front) return;
+    hold.current = window.setTimeout(() => {
+      held.current = true; haptic.medium();
+      setSwapping(true); setFront(s); localStorage.setItem(FRONT_KEY, s);
+      setTimeout(() => setSwapping(false), 680);
+    }, 420);
+  };
   const water = useStore((s) => s.water);
   const goal = useStore((s) => s.settings.waterGoal);
   const sessions = useStore((s) => s.sessions);
@@ -39,17 +56,23 @@ export function Launcher({ onOpen }: { onOpen: (s: Space) => void }) {
   const unread = unreadCount(ux);
 
   const card = (s: Space, i: number) => {
-    const front = s === 'social';
+    const isFront = s === front;
     const going = leaving === s;
     const other = leaving && !going;
     return (
       <motion.div key={s} className={'ln-card ' + s}
         initial={{ y: 420, opacity: 0, rotateX: 18, scale: 0.9 }}
         animate={going ? { x: 0, y: 0, scale: 1.18, opacity: 0, rotateY: 0, borderRadius: 0 }
-          : other ? { opacity: 0, scale: 0.86, x: front ? '24vw' : '-30vw' }
-          : { y: 0, opacity: 1, rotateX: 0, scale: front ? 1 : 0.93, x: front ? '9vw' : '-17vw', rotateY: front ? -6 : 8 }}
-        transition={going ? { duration: 0.34, ease: [0.4, 0, 0.2, 1] } : { ...fly, delay: leaving ? 0 : 0.08 + i * 0.09 }}
-        style={{ zIndex: front ? 2 : 1, transformPerspective: 1100 }} onClick={() => open(s)}
+          : other ? { opacity: 0, scale: 0.86, x: isFront ? '24vw' : '-30vw' }
+          : swapping ? (isFront
+            ? { x: ['-17vw', '-46vw', '9vw'], scale: [0.93, 0.9, 1], rotateY: [8, 16, -6], zIndex: [1, 1, 4], y: 0, opacity: 1, rotateX: 0 }
+            : { x: ['9vw', '24vw', '-17vw'], scale: [1, 0.96, 0.93], rotateY: [-6, -10, 8], zIndex: [3, 3, 1], y: 0, opacity: [1, 1, 0.92], rotateX: 0 })
+          : { y: 0, opacity: 1, rotateX: 0, ...POS[isFront ? 'front' : 'back'] }}
+        transition={going ? { duration: 0.34, ease: [0.4, 0, 0.2, 1] } : swapping ? { duration: 0.64, times: [0, 0.42, 1], ease: [0.32, 0.72, 0, 1] } : { ...fly, delay: leaving ? 0 : 0.08 + i * 0.09 }}
+        style={{ transformPerspective: 1100 }}
+        onPointerDown={() => press(s)} onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={() => { if (held.current) { held.current = false; return; } open(s); }}
         role="button" aria-label={s === 'casa' ? 'Abrir Casa' : 'Abrir Social'} tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter') open(s); }}>
         <div className="ln-head">{s === 'casa' ? <House size={16} /> : <MessagesSquare size={16} />}<span>{s === 'casa' ? 'Casa' : 'Social'}</span></div>
@@ -84,7 +107,7 @@ export function Launcher({ onOpen }: { onOpen: (s: Space) => void }) {
   return (
     <motion.div className="launcher" initial={{ opacity: 1 }} animate={{ opacity: leaving ? 0 : 1 }} transition={{ duration: 0.3, delay: leaving ? 0.12 : 0 }}>
       <motion.p className="ln-hint" initial={{ opacity: 0, y: -6 }} animate={{ opacity: leaving ? 0 : 1, y: 0 }} transition={{ delay: 0.35 }}>
-        Toque em um espaço
+        Toque para abrir · segure o de trás para trazer à frente
       </motion.p>
       <div className="ln-stack">{card('casa', 0)}{card('social', 1)}</div>
     </motion.div>

@@ -1,16 +1,18 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, Reorder, useReducedMotion, type PanInfo } from 'motion/react';
 import { ExternalLink, KeyRound, Loader2, MessageSquareReply, RefreshCw, Send, Unplug } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BrandIcon } from '../components/BrandIcon';
+import { createTrail } from '../glass/ditherTrail';
 import { Screen, useFab } from '../components/Screen';
 import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import { haptic, openUrl } from '../lib/native';
 import { relTime } from '../lib/date';
 import {
-  canReply, connect, disconnect, discover, markRead, NET_NAME, publish, reply, replyTopic, sync, unreadCount, useUx,
+  canReply, connectBsky, connectMasto, connectReddit, connectX, disconnect, discover, getUx, refreshProfiles, markRead, NET_NAME, publish, reply, replyTopic, sync, unreadCount, useUx,
   type Net, type Reply, type Thread, type Topic,
 } from '../lib/ux';
 
-const NETS: Net[] = ['bsky', 'masto', 'reddit'];
+const NETS: Net[] = ['bsky', 'masto', 'reddit', 'x'];
 const SUBS = ['UXDesign', 'userexperience', 'UI_Design', 'UXResearch', 'web_design'];
 type Tab = 'conversas' | 'descobrir' | 'contas';
 
@@ -41,7 +43,7 @@ export function Ux({ active }: { active: boolean }) {
 }
 
 function NetBadge({ net }: { net: Net | Topic['src'] }) {
-  return <span className={'ux-badge ' + net}>{NET_NAME[net]}</span>;
+  return <span className={'ux-badge ' + net}><BrandIcon id={net} size={12} />{NET_NAME[net]}</span>;
 }
 
 /* ───────── inbox ───────── */
@@ -266,63 +268,165 @@ function QuickReply({ topic, onClose }: { topic: Topic | null; onClose: () => vo
   );
 }
 
-/* ───────── accounts ───────── */
-const HOW: Record<Net, string> = {
-  bsky: 'No app do Bluesky: Configurações → Privacidade e segurança → Senhas de app → Adicionar. Use essa senha aqui, nunca a principal.',
-  masto: 'No seu servidor: Preferências → Desenvolvimento → Novo aplicativo, marque read e write, salve e copie "Seu token de acesso".',
-  reddit: 'Em reddit.com/prefs/apps crie um app do tipo "script" (redirect: http://localhost). O client id fica embaixo do nome; o secret aparece ao lado.',
-};
+/* ───────── accounts: identity cards ───────── */
+const RGB: Record<Net, string> = { bsky: '17,133,254', masto: '99,100,255', reddit: '255,69,0', x: '235,235,245' };
+const ORDER_KEY = 'misanthropy.ux.order';
+const fmtK = (n?: number) => (n === undefined ? '' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + ' mil' : String(n));
+
 function AccountsView() {
   const acc = useUx((s) => s.acc);
   const [form, setForm] = useState<Net | null>(null);
-  const confirm = useConfirm();
+  const [order, setOrder] = useState<Net[]>(() => {
+    try { const o = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]') as Net[]; return [...o.filter((n) => NETS.includes(n)), ...NETS.filter((n) => !o.includes(n))]; } catch { return NETS; }
+  });
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const trail = useRef<ReturnType<typeof createTrail> | null>(null);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (!canvas.current || reduced) return;
+    trail.current = createTrail(canvas.current, document.documentElement.dataset.tier === 'lite');
+    return () => trail.current?.dispose();
+  }, [reduced]);
+  useEffect(() => { refreshProfiles().catch(() => {}); }, []);
+  const connected = order.filter((n) => acc[n]);
+  const free = order.filter((n) => !acc[n]);
+  const reorder = (l: Net[]) => { const next = [...l, ...free]; setOrder(next); localStorage.setItem(ORDER_KEY, JSON.stringify(next)); };
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      <p className="ux-note" style={{ textAlign: 'left', margin: 0 }}>
-        <KeyRound size={14} style={{ verticalAlign: -2 }} /> As credenciais ficam só neste celular. O app fala direto com cada rede, sem servidor no meio.
-      </p>
-      {NETS.map((n) => {
-        const a = acc[n];
-        const who = n === 'bsky' ? acc.bsky?.handle : n === 'masto' ? (acc.masto?.acct ? `@${acc.masto.acct}@${acc.masto.instance}` : acc.masto?.instance) : acc.reddit ? 'u/' + acc.reddit.username : '';
-        return (
-          <div key={n} className="ux-acc">
-            <NetBadge net={n} />
-            <div style={{ flex: 1, minWidth: 0 }}><b>{a ? who : 'Não conectado'}</b><span>{a ? 'Conectado' : HOW[n].split('.')[0]}</span></div>
-            {a ? <button className="pill" aria-label={`Desconectar ${NET_NAME[n]}`} onClick={async () => {
-              if (await confirm({ title: `Desconectar ${NET_NAME[n]}?`, message: 'As conversas continuam salvas; só param de atualizar.', confirm: 'Desconectar', destructive: true })) disconnect(n);
-            }}><Unplug size={15} /></button>
-              : <button className="pill on" onClick={() => setForm(n)}>Conectar</button>}
-          </div>
-        );
-      })}
+    <div className="ux-accs" ref={box}>
+      <p className="ux-note ux-lead"><KeyRound size={14} /> Login oficial de cada rede. Os tokens ficam só neste celular, e o app fala direto com cada API.</p>
+      <canvas ref={canvas} className="ux-trail" aria-hidden />
+      {connected.length > 0 && (
+        <Reorder.Group axis="y" values={connected} onReorder={reorder} className="ux-ids">
+          {connected.map((n) => <IdentityCard key={n} net={n} bounds={box} trail={trail} />)}
+        </Reorder.Group>
+      )}
+      {free.map((n) => (
+        <div key={n} className="ux-acc">
+          <NetBadge net={n} />
+          <div className="ux-acc-t"><b>Não conectado</b><span>{HOW[n].title}</span></div>
+          <button className="pill on" onClick={() => setForm(n)}>Conectar</button>
+        </div>
+      ))}
+      <div className="ux-limits">
+        <b>Outras plataformas</b>
+        <p><BrandIcon id="tt" /> TikTok: o Login Kit só funciona com um app aprovado pelo TikTok e um servidor guardando o segredo do app. Os vídeos do TikTok continuam pelo player oficial de incorporação.</p>
+        <p>Google: nenhuma função do app usa dados da sua conta Google, então pedir esse login seria só coleta de dados.</p>
+        <p>Brave: não oferece login nem API pública de contas.</p>
+      </div>
       <ConnectSheet net={form} onClose={() => setForm(null)} />
     </div>
   );
 }
+
+function IdentityCard({ net, bounds, trail }: { net: Net; bounds: React.RefObject<HTMLDivElement | null>; trail: React.RefObject<ReturnType<typeof createTrail> | null> }) {
+  const a = useUx((s) => s.acc[net]);
+  const p = a?.profile;
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const el = useRef<HTMLLIElement>(null);
+  const expired = (net === 'reddit' || net === 'x') && a && 'exp' in a && (a.exp ?? 0) < Date.now() && !('refresh' in a && a.refresh);
+  // trailing edge dissolves into dots while the card moves, proportional to its speed
+  const onDrag = (_: unknown, info: PanInfo) => {
+    const c = el.current, b = bounds.current;
+    if (!c || !b) return;
+    const r = c.getBoundingClientRect(), o = b.getBoundingClientRect();
+    trail.current?.emit({ x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2, w: r.width, h: r.height }, info.velocity.x, info.velocity.y, RGB[net]);
+    const v = Math.hypot(info.velocity.x, info.velocity.y);
+    const k = Math.min(24, v / 60);
+    const ang = (Math.atan2(info.velocity.y, info.velocity.x) * 180) / Math.PI + 90;
+    // the mask also clips the card's shadow, so it is on only while the card is actually moving
+    c.classList.toggle('moving', k > 2);
+    c.style.setProperty('--fade', `${100 - k}%`);
+    c.style.setProperty('--ang', `${ang}deg`);
+  };
+  const end = () => {
+    const c = el.current, b = bounds.current;
+    if (c) c.classList.remove('moving');
+    if (!c || !b) return;
+    const r = c.getBoundingClientRect(), o = b.getBoundingClientRect();
+    trail.current?.settle({ x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2 });
+  };
+  return (
+    <Reorder.Item ref={el} value={net} className="ux-id" drag dragConstraints={bounds} dragElastic={0.12} dragSnapToOrigin
+      onDrag={onDrag} onDragEnd={end} whileDrag={{ scale: 1.03, zIndex: 5 }}
+      transition={spring} layout="position">
+      <div className="ux-id-top">
+        <span className={'ux-ava' + (loaded ? ' in' : '')}>
+          {p?.avatar ? <img src={p.avatar} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => setLoaded(true)} onError={() => setLoaded(false)} /> : null}
+          <i>{(p?.name ?? NET_NAME[net])[0]?.toUpperCase()}</i>
+        </span>
+        <div className="ux-id-who" translate="no">
+          <b>{p?.name ?? 'Carregando perfil…'}</b>
+          <span>{p?.handle ?? ''}</span>
+        </div>
+        <span className="ux-id-net" style={{ color: `rgb(${RGB[net]})` }}><BrandIcon id={net} size={20} /></span>
+      </div>
+      {p?.bio && <p className="ux-id-bio clamp3" translate="no">{p.bio}</p>}
+      <div className="ux-id-meta">
+        <span className={'ux-dot' + (expired ? ' off' : '')} />{expired ? 'Sessão expirada' : 'Conectado'}
+        {p?.followers !== undefined && <span>· {fmtK(p.followers)} seguidores</span>}
+        {p && <span>· atualizado {relTime(p.at)}</span>}
+      </div>
+      <div className="ux-id-act" onPointerDownCapture={(e) => e.stopPropagation()}>
+        {p?.url && <button className="pill" onClick={() => openUrl(p.url)}><ExternalLink size={15} /> Perfil</button>}
+        <button className="pill" disabled={busy} aria-label="Atualizar perfil" onClick={async () => {
+          setBusy(true);
+          try { await refreshProfiles(true); if (!getUx().acc[net]?.profile) throw new Error('Não deu para ler o perfil'); } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
+        }}>{busy ? <Loader2 className="spin" size={15} /> : <RefreshCw size={15} />}</button>
+        <button className="pill" aria-label={`Desconectar ${NET_NAME[net]}`} onClick={async () => {
+          if (await confirm({ title: `Desconectar ${NET_NAME[net]}?`, message: 'O acesso é revogado na rede e removido deste celular. As conversas continuam salvas.', confirm: 'Desconectar', destructive: true })) disconnect(net);
+        }}><Unplug size={15} /></button>
+      </div>
+    </Reorder.Item>
+  );
+}
+
+const HOW: Record<Net, { title: string; steps: string[]; link?: string }> = {
+  bsky: { title: 'Usuário e senha de app', steps: ['No app do Bluesky: Configurações → Privacidade e segurança → Senhas de app → Adicionar.', 'Use essa senha de app aqui, nunca a sua senha principal.'] },
+  masto: { title: 'Login oficial do seu servidor', steps: ['Digite o seu servidor (ex.: mastodon.social).', 'A página oficial dele abre para você autorizar. Depois você volta direto para o app.'] },
+  reddit: { title: 'Login oficial do Reddit', link: 'https://www.reddit.com/prefs/apps',
+    steps: ['Uma vez só: em reddit.com/prefs/apps toque em "create another app".', 'Escolha o tipo "installed app" e use o redirect uri: app812://oauth', 'Copie o código embaixo do nome do app (client ID) e cole aqui.'] },
+  x: { title: 'Login oficial do X', link: 'https://developer.x.com/en/portal/projects-and-apps',
+    steps: ['Uma vez só: no portal de desenvolvedor do X, abra o seu app → User authentication settings.', 'Ative OAuth 2.0, tipo "Native App", permissão "Read and write", callback: app812://oauth', 'Copie o OAuth 2.0 Client ID e cole aqui.', 'O acesso gratuito da API publica e lê o seu perfil, mas não lê respostas.'] },
+};
 function ConnectSheet({ net, onClose }: { net: Net | null; onClose: () => void }) {
   const [v, setV] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const toast = useToast();
-  useEffect(() => { setV(net === 'masto' ? { instance: 'mastodon.social' } : {}); setErr(''); }, [net]);
+  useEffect(() => { setV(net === 'masto' ? { instance: 'mastodon.social' } : {}); setErr(''); setBusy(false); }, [net]);
   const fields: [string, string, string?][] = net === 'bsky' ? [['handle', 'Usuário (ex.: voce.bsky.social)'], ['password', 'Senha de app', 'password']]
-    : net === 'masto' ? [['instance', 'Servidor'], ['token', 'Token de acesso', 'password']]
-    : [['clientId', 'Client id'], ['secret', 'Secret', 'password'], ['username', 'Usuário (sem u/)'], ['password', 'Senha', 'password']];
+    : net === 'masto' ? [['instance', 'Servidor']] : [['clientId', 'Client ID']];
   const ready = fields.every(([k]) => v[k]?.trim());
+  const go = async () => {
+    if (!net) return;
+    setBusy(true); setErr('');
+    try {
+      if (net === 'bsky') await connectBsky(v.handle, v.password);
+      else if (net === 'masto') await connectMasto(v.instance);
+      else if (net === 'reddit') await connectReddit(v.clientId);
+      else await connectX(v.clientId);
+      haptic.success(); toast(`${NET_NAME[net]} conectado`); onClose();
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const how = net ? HOW[net] : null;
   return (
     <Sheet open={!!net} onClose={onClose} title={net ? `Conectar ${NET_NAME[net]}` : ''} solid>
-      {net && <p className="ux-note" style={{ textAlign: 'left' }}>{HOW[net]}</p>}
+      {how && <ol className="ux-steps">{how.steps.map((t) => <li key={t}>{t}</li>)}</ol>}
+      {how?.link && <button className="pill" onClick={() => openUrl(how.link!)}><ExternalLink size={15} /> Abrir a página de apps</button>}
       {fields.map(([k, label, type]) => (
         <div key={k}><label className="lbl">{label}</label>
-          <input className="field" type={type ?? 'text'} autoCapitalize="off" autoCorrect="off" value={v[k] ?? ''} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></div>
+          <input className="field" type={type ?? 'text'} autoCapitalize="off" autoCorrect="off" spellCheck={false} value={v[k] ?? ''} onChange={(e) => setV({ ...v, [k]: e.target.value })}
+            onKeyDown={(e) => { if (e.key === 'Enter' && ready && !busy) go(); }} /></div>
       ))}
       {err && <p className="sb-err">{err}</p>}
-      <button className="pill big on wide" style={{ marginTop: 16 }} disabled={!ready || busy} onClick={async () => {
-        if (!net) return;
-        setBusy(true); setErr('');
-        try { await connect(net, v as never); haptic.success(); toast(`${NET_NAME[net]} conectado`); onClose(); }
-        catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-      }}>{busy ? <Loader2 className="spin" size={17} /> : null} Conectar</button>
+      <button className="pill big on wide" style={{ marginTop: 16 }} disabled={!ready || busy} onClick={go}>
+        {busy ? <Loader2 className="spin" size={17} /> : net && net !== 'bsky' ? <ExternalLink size={17} /> : null}
+        {busy && net !== 'bsky' ? 'Aguardando autorização…' : net === 'bsky' ? 'Conectar' : 'Continuar no ' + (net ? NET_NAME[net] : '')}
+      </button>
     </Sheet>
   );
 }

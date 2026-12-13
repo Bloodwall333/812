@@ -410,8 +410,9 @@ html[data-tier='lite'] .glow-layer { opacity: .7; }
 .viewer-btn.danger { color: #ff6961; }
 
 /* typing: the tab bar steps aside for the composer */
-html[data-kb] .tabbar { transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; }
-.tabbar { transition: transform .26s cubic-bezier(.25,.8,.25,1), opacity .2s; }
+html[data-kb] .tabbar, .tabbar.away { transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; }
+.tabbar { transition: transform .42s cubic-bezier(.32,.72,0,1), opacity .25s; }
+.tabbar.away * { pointer-events: none !important; }
 
 /* ───────── public chat ───────── */
 .chat-pane { position: absolute; inset: 0; display: flex; flex-direction: column; }
@@ -935,3 +936,54 @@ html[data-blur=off] :is(.clips-topic.lgb, .clips-q, .clip-rail-btn > svg), [data
 .pipe-bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
 .pipe-bar i { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
 .cm-compose div input { width: 100%; }
+
+/* ── liquid glass (src/glass/LiquidGlass.tsx): refraction replaces the CSS blur where it runs ── */
+.lq-layer, .lq-optic, .lq-rim { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.lq-layer { z-index: 0; }
+.lq-rim { z-index: 1; background-size: 100% 100%; }
+.lq-defs { position: absolute; }
+.lg.lq { -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.02) 50%, rgba(255,255,255,.06)), rgba(16,16,20,.3); }
+
+/* ── brand marks inside badges ── */
+.clip-badge, .ux-badge { display: inline-flex; align-items: center; gap: 5px; }
+.ux-badge.x { background: #000; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.4); }
+
+/* ── UX accounts: identity cards ── */
+.ux-accs { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ux-lead { text-align: left; margin: 0; display: flex; gap: 6px; align-items: flex-start; }
+.ux-lead svg { flex: none; margin-top: 2px; }
+.ux-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+.ux-acc-t { flex: 1; min-width: 0; }
+.ux-ids { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ux-id { --fade: 100%; --ang: 180deg; position: relative; padding: 16px; border-radius: 26px; touch-action: none; cursor: grab;
+  background: linear-gradient(180deg, rgba(255,255,255,.085), rgba(255,255,255,.03)), #0c0c0f;
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12), inset 0 1px 0 rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.35);
+}
+/* the trailing edge dithers away while dragged: a solid gradient OR a 4 px dot grid */
+.ux-id.moving {
+  -webkit-mask-image: linear-gradient(var(--ang), #000 var(--fade), transparent), radial-gradient(circle, #000 1.1px, transparent 1.4px);
+  mask-image: linear-gradient(var(--ang), #000 var(--fade), transparent), radial-gradient(circle, #000 1.1px, transparent 1.4px);
+  -webkit-mask-size: 100% 100%, 4px 4px; mask-size: 100% 100%, 4px 4px; -webkit-mask-composite: source-over; mask-composite: add; }
+.ux-id:active { cursor: grabbing; }
+.ux-id-top { display: flex; align-items: center; gap: 12px; }
+.ux-ava { position: relative; width: 54px; height: 54px; flex: none; border-radius: 50%; overflow: hidden; background: #1c1c20; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.18); }
+.ux-ava img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; }
+.ux-ava.in img { opacity: 1; }
+.ux-ava i { display: grid; place-items: center; height: 100%; font-style: normal; font-weight: 700; font-size: 20px; color: rgba(235,235,245,.6); }
+.ux-ava.in i { visibility: hidden; }
+.ux-id-who { flex: 1; min-width: 0; }
+.ux-id-who b { display: block; font-size: 17px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ux-id-who span { display: block; font-size: 13.5px; color: rgba(235,235,245,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ux-id-net { flex: none; align-self: flex-start; opacity: .9; }
+.ux-id-bio { margin: 12px 0 0; font-size: 14px; line-height: 1.4; color: rgba(235,235,245,.82); overflow-wrap: anywhere; }
+.ux-id-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 12px; font-size: 12.5px; color: rgba(235,235,245,.6); }
+.ux-dot { width: 7px; height: 7px; border-radius: 50%; background: #30d158; box-shadow: 0 0 8px rgba(48,209,88,.6); }
+.ux-dot.off { background: #ff9f0a; box-shadow: none; }
+.ux-id-act { display: flex; gap: 8px; margin-top: 14px; }
+.ux-id-act .pill:first-child { flex: 1; justify-content: center; }
+.ux-limits { padding: 14px 16px; border-radius: 20px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08); font-size: 13px; line-height: 1.45; color: rgba(235,235,245,.62); }
+.ux-limits b { color: rgba(235,235,245,.9); font-size: 13.5px; }
+.ux-limits p { margin: 8px 0 0; }
+.ux-limits svg { vertical-align: -2px; margin-right: 2px; }
+.ux-steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; color: rgba(235,235,245,.8); }

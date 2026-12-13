@@ -78,6 +78,14 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
     if (!isNative) return;
     const open = (url: string) => {
       const what = url.replace(/^app812:\/\/+/i, '').split(/[/?#]/)[0].toLowerCase();
+      // OAuth consent pages send the browser back here
+      if (what === 'oauth') {
+        import('./lib/ux').then((m) => {
+          m.onLateOAuth((r) => toast(r.error ?? `${m.NET_NAME[r.net]} conectado`));
+          m.completeOAuth(url);
+        }).catch(() => {});
+        return;
+      }
       if (what === 'agua') {
         const ml = getState().settings.cupSize;
         addWater(ml); go('home'); toast(`+${ml} ml registrado`);
