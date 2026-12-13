@@ -314,7 +314,7 @@ export default function App() {
                     {id === 'kit' && <Kit active={on} />}
                     {id === 'term' && <Term active={on} />}
                     {id === 'files' && <Files active={on} />}
-                    {id === 'studio' && <Studio active={on} />}
+                    {id === 'studio' && <Studio />}
                     {id === 'osint' && <Osint active={on} />}
                   </Suspense>
                 </TabBoundary>

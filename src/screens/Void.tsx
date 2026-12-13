@@ -1,14 +1,15 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowLeft, ChevronRight, Copy, Download, FolderPlus, Loader2, Pencil, Play, Plus, Rocket, Save,
+  ArrowLeft, ChevronRight, Copy, FolderPlus, Loader2, Pencil, Play, Plus, Rocket, Save,
   Search, Send, Share, Trash2, X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import { haptic, http } from '../lib/native';
 import { CATS, findTools, saveResult, toolById, TOOLS, type Result, type Tool } from '../lib/tools';
 import * as vfs from '../lib/vfs';
 import { FileIcon, ToolIcon } from '../components/ToolIcon';
+import { MindMap } from './MindMap';
 
 /* ───────── shell ───────── */
 function VoidScreen({ title, sub, right, children }: { title: string; sub?: string; right?: ReactNode; children: ReactNode }) {
@@ -255,15 +256,14 @@ export function Files({ active }: { active: boolean }) {
 }
 
 /* ───────── Estúdio: Docs, Mapa mental, Synth, Deploy ───────── */
-export function Studio({ active }: { active: boolean }) {
-  const [tab, setTab] = useState<'docs' | 'map' | 'synth' | 'deploy'>('docs');
+export function Studio() {
+  const [tab, setTab] = useState<'docs' | 'map' | 'deploy'>('docs');
   return (
-    <VoidScreen title="Estúdio" sub="Escrever, mapear, tocar e publicar">
-      <Segmented value={tab} onChange={setTab} label="Seção" options={[{ id: 'docs', label: 'Docs' }, { id: 'map', label: 'Mapa' }, { id: 'synth', label: 'Synth' }, { id: 'deploy', label: 'Deploy' }]} />
+    <VoidScreen title="Estúdio" sub="Escrever, mapear e publicar">
+      <Segmented value={tab} onChange={setTab} label="Seção" options={[{ id: 'docs', label: 'Docs' }, { id: 'map', label: 'Mapa' }, { id: 'deploy', label: 'Deploy' }]} />
       <div className="vd-studio">
         {tab === 'docs' && <Docs />}
         {tab === 'map' && <MindMap />}
-        {tab === 'synth' && <Synth active={active} />}
         {tab === 'deploy' && <Deploy />}
       </div>
     </VoidScreen>
@@ -322,141 +322,6 @@ function Docs() {
   );
 }
 
-interface MNode { t: string; kids: MNode[]; x: number; y: number }
-const MAP_KEY = 'misanthropy.void.map';
-function MindMap() {
-  const [src, setSrc] = useState(() => localStorage.getItem(MAP_KEY) ?? 'Projeto\n  Ideias\n    Música\n    Ferramentas\n  Tarefas\n    Lançar v1.0.26\n    Testar\n  Pessoas');
-  const toast = useToast();
-  useEffect(() => { localStorage.setItem(MAP_KEY, src); }, [src]);
-  // indentation = depth; leaves get stacked rows, parents center on their children
-  const { root, w, h } = useMemo(() => {
-    const root: MNode = { t: '', kids: [], x: 0, y: 0 };
-    const stack: [number, MNode][] = [[-1, root]];
-    for (const l of src.split('\n')) {
-      if (!l.trim()) continue;
-      const d = l.match(/^\s*/)![0].replace(/\t/g, '  ').length;
-      while (stack.length > 1 && stack[stack.length - 1][0] >= d) stack.pop();
-      const n: MNode = { t: l.trim(), kids: [], x: 0, y: 0 };
-      stack[stack.length - 1][1].kids.push(n); stack.push([d, n]);
-    }
-    let row = 0, maxX = 0;
-    const place = (n: MNode, depth: number): number => {
-      n.x = depth * 150;
-      maxX = Math.max(maxX, n.x);
-      if (!n.kids.length) { n.y = row++ * 44 + 30; return n.y; }
-      const ys = n.kids.map((k) => place(k, depth + 1));
-      n.y = (ys[0] + ys[ys.length - 1]) / 2;
-      return n.y;
-    };
-    root.kids.forEach((k) => place(k, 0));
-    return { root, w: maxX + 190, h: Math.max(row, 1) * 44 + 30 };
-  }, [src]);
-  const svg = useRef<SVGSVGElement>(null);
-  const draw = (n: MNode, depth: number): ReactNode[] => n.kids.flatMap((k, i) => [
-    n.t ? <path key={`e${k.x}-${k.y}-${i}`} d={`M${n.x + 130},${n.y} C${n.x + 145},${n.y} ${k.x - 15},${k.y} ${k.x},${k.y}`} className={'mm-e d' + Math.min(depth, 3)} /> : null,
-    <g key={`n${k.x}-${k.y}-${i}`} transform={`translate(${k.x},${k.y})`}><rect x={0} y={-15} rx={15} width={130} height={30} className={'mm-n d' + Math.min(depth, 3)} /><text x={65} y={5} textAnchor="middle">{k.t.length > 18 ? k.t.slice(0, 17) + '…' : k.t}</text></g>,
-    ...draw(k, depth + 1),
-  ]);
-  const exportSvg = async () => {
-    if (!svg.current) return;
-    const s = `<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="background:#000;font-family:system-ui"><style>.mm-e{fill:none;stroke:#3a3a3c;stroke-width:1.6}.mm-n{fill:#1c1c1e}.mm-n.d0{fill:#0a84ff}text{fill:#fff;font-size:12px}</style>${svg.current.innerHTML}</svg>`;
-    const name = await vfs.freeName('mapas', 'mapa.svg');
-    await vfs.writeText('mapas/' + name, s);
-    toast('Salvo em mapas/' + name);
-    void vfs.exportFile('mapas/' + name);
-  };
-  return (
-    <>
-      <div className="vd-map"><svg ref={svg} width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Mapa mental">{draw(root, 0)}</svg></div>
-      <label className="lbl">Estrutura (recue com espaços para criar galhos)</label>
-      <textarea className="field vd-mono" rows={8} value={src} onChange={(e) => setSrc(e.target.value)} spellCheck={false} />
-      <button className="vd-run" onClick={exportSvg}><Download size={17} /> Exportar SVG</button>
-    </>
-  );
-}
-
-const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-function Synth({ active }: { active: boolean }) {
-  const [wave, setWave] = useState<OscillatorType>('sawtooth');
-  const [oct, setOct] = useState(4);
-  const [cut, setCut] = useState(2400);
-  const [rel, setRel] = useState(0.4);
-  const [echo, setEcho] = useState(0.25);
-  const ctx = useRef<{ ac: AudioContext; out: GainNode; filt: BiquadFilterNode; dly: DelayNode; fb: GainNode; an: AnalyserNode } | null>(null);
-  const voices = useRef(new Map<number, { o: OscillatorNode; g: GainNode }>());
-  const cv = useRef<HTMLCanvasElement>(null);
-  const graph = () => {
-    if (ctx.current) return ctx.current;
-    const ac = new AudioContext();
-    const out = ac.createGain(); out.gain.value = 0.6;
-    const filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.Q.value = 6;
-    const dly = ac.createDelay(1); dly.delayTime.value = 0.28;
-    const fb = ac.createGain();
-    const an = ac.createAnalyser(); an.fftSize = 1024;
-    filt.connect(out); filt.connect(dly); dly.connect(fb); fb.connect(dly); fb.connect(out); out.connect(an); an.connect(ac.destination);
-    return (ctx.current = { ac, out, filt, dly, fb, an });
-  };
-  useEffect(() => { if (ctx.current) { ctx.current.filt.frequency.value = cut; ctx.current.fb.gain.value = echo; } }, [cut, echo]);
-  useEffect(() => { if (!active) { ctx.current?.ac.suspend(); } return undefined; }, [active]);
-  useEffect(() => () => { void ctx.current?.ac.close(); }, []);
-  // oscilloscope, only while visible
-  useEffect(() => {
-    if (!active) return;
-    let raf = 0;
-    const buf = new Uint8Array(1024);
-    const tick = () => {
-      const c = cv.current, g = ctx.current;
-      if (c && g) {
-        const x = c.getContext('2d')!;
-        g.an.getByteTimeDomainData(buf);
-        x.clearRect(0, 0, c.width, c.height); x.strokeStyle = '#0a84ff'; x.lineWidth = 2; x.beginPath();
-        for (let i = 0; i < buf.length; i++) { const px = (i / buf.length) * c.width, py = (buf[i] / 255) * c.height; if (i) x.lineTo(px, py); else x.moveTo(px, py); }
-        x.stroke();
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [active]);
-  const on = (id: number, semi: number) => {
-    const g = graph();
-    void g.ac.resume();
-    g.filt.frequency.value = cut; g.fb.gain.value = echo;
-    const o = g.ac.createOscillator(); o.type = wave; o.frequency.value = 440 * 2 ** ((semi + (oct - 4) * 12 - 9) / 12);
-    const v = g.ac.createGain(); v.gain.setValueAtTime(0, g.ac.currentTime); v.gain.linearRampToValueAtTime(0.35, g.ac.currentTime + 0.012);
-    o.connect(v); v.connect(g.filt); o.start();
-    voices.current.get(id)?.o.stop();
-    voices.current.set(id, { o, g: v });
-    haptic.light();
-  };
-  const off = (id: number) => {
-    const vc = voices.current.get(id), g = ctx.current;
-    if (!vc || !g) return;
-    vc.g.gain.cancelScheduledValues(g.ac.currentTime); vc.g.gain.setValueAtTime(vc.g.gain.value, g.ac.currentTime);
-    vc.g.gain.linearRampToValueAtTime(0, g.ac.currentTime + rel); vc.o.stop(g.ac.currentTime + rel + 0.02);
-    voices.current.delete(id);
-  };
-  const keys = Array.from({ length: 17 }, (_, i) => i);
-  return (
-    <div className="vd-synth">
-      <canvas ref={cv} width={600} height={90} className="vd-scope" />
-      <div className="vd-chips">{(['sine', 'triangle', 'sawtooth', 'square'] as OscillatorType[]).map((x) => <button key={x} className={'vd-chip' + (wave === x ? ' on' : '')} onClick={() => setWave(x)}>{{ sine: 'Seno', triangle: 'Triângulo', sawtooth: 'Serra', square: 'Quadrada' }[x as 'sine']}</button>)}</div>
-      <div className="vd-knobs">
-        <label>Filtro <input type="range" min={120} max={12000} value={cut} onChange={(e) => setCut(Number(e.target.value))} className="vd-range" /></label>
-        <label>Release <input type="range" min={0.05} max={2} step={0.05} value={rel} onChange={(e) => setRel(Number(e.target.value))} className="vd-range" /></label>
-        <label>Eco <input type="range" min={0} max={0.7} step={0.01} value={echo} onChange={(e) => setEcho(Number(e.target.value))} className="vd-range" /></label>
-        <div className="vd-oct"><button onClick={() => setOct(Math.max(1, oct - 1))}>−</button><span>Oitava {oct}</span><button onClick={() => setOct(Math.min(7, oct + 1))}>+</button></div>
-      </div>
-      <div className="vd-kb" onContextMenu={(e) => e.preventDefault()}>
-        {keys.map((k) => {
-          const black = NOTES[k % 12].includes('#');
-          return <button key={k} className={black ? 'blk' : 'wht'} aria-label={NOTES[k % 12]}
-            onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); on(e.pointerId, k); }} onPointerUp={(e) => off(e.pointerId)} onPointerCancel={(e) => off(e.pointerId)} />;
-        })}
-      </div>
-    </div>
-  );
-}
 
 const DEPLOY_KEY = 'misanthropy.void.deploy';
 function Deploy() {
