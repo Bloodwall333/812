@@ -1,0 +1,22 @@
+/* iOS-style icon tiles (Settings rows) and file glyphs. Shape: superellipse n=5, close to Apple's continuous corners. */
+.ti {
+  --ti-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M100 50L99.9 68.8L99.7 74.8L99.3 79.1L98.8 82.6L98.1 85.4L97.2 87.9L96.2 90L94.9 91.9L93.5 93.5L91.9 94.9L90 96.2L87.9 97.2L85.4 98.1L82.6 98.8L79.1 99.3L74.8 99.7L68.8 99.9L50 100L31.2 99.9L25.2 99.7L20.9 99.3L17.4 98.8L14.6 98.1L12.1 97.2L10 96.2L8.1 94.9L6.5 93.5L5.1 91.9L3.8 90L2.8 87.9L1.9 85.4L1.2 82.6L0.7 79.1L0.3 74.8L0.1 68.8L0 50L0.1 31.2L0.3 25.2L0.7 20.9L1.2 17.4L1.9 14.6L2.8 12.1L3.8 10L5.1 8.1L6.5 6.5L8.1 5.1L10 3.8L12.1 2.8L14.6 1.9L17.4 1.2L20.9 0.7L25.2 0.3L31.2 0.1L50 0L68.8 0.1L74.8 0.3L79.1 0.7L82.6 1.2L85.4 1.9L87.9 2.8L90 3.8L91.9 5.1L93.5 6.5L94.9 8.1L96.2 10L97.2 12.1L98.1 14.6L98.8 17.4L99.3 20.9L99.7 25.2L99.9 31.2Z'/%3E%3C/svg%3E");
+  position: relative; flex: none; display: grid; place-items: center; color: #fff;
+  background: var(--ti-bg, linear-gradient(180deg, #a8a8ad, #8e8e93));
+  -webkit-mask: var(--ti-mask) center / 100% 100% no-repeat; mask: var(--ti-mask) center / 100% 100% no-repeat;
+  box-shadow: inset 0 0.5px 0 rgba(255,255,255,.38), inset 0 -0.5px 0 rgba(0,0,0,.18);
+}
+/* soft top gloss, like the iOS 7+ tiles (flat but not dead) */
+.ti::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.06) 48%, rgba(0,0,0,0) 52%, rgba(0,0,0,.06) 100%); pointer-events: none; }
+.ti > svg { position: relative; filter: drop-shadow(0 0.5px 0.5px rgba(0,0,0,.18)); }
+.ti.t-rede       { --ti-bg: linear-gradient(180deg, #3aa3ff, #0a72f5); }
+.ti.t-web        { --ti-bg: linear-gradient(180deg, #7f7dff, #5352d1); }
+.ti.t-seguranca  { --ti-bg: linear-gradient(180deg, #ff6b62, #f02e25); }
+.ti.t-dados      { --ti-bg: linear-gradient(180deg, #ffbd3d, #ff8f00); }
+.ti.t-texto      { --ti-bg: linear-gradient(180deg, #4cd96f, #28b44a); }
+.ti.t-utilidades { --ti-bg: linear-gradient(180deg, #a9a9ae, #7d7d83); }
+.ti.t-osint      { --ti-bg: linear-gradient(180deg, #4bd0e0, #1ea5bd); }
+.ti.t-brand      { --ti-bg: var(--ti-brand); }
+.ti.t-brand::before { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 55%); }
+
+.fi { flex: none; display: block; }

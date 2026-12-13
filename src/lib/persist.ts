@@ -1,6 +1,6 @@
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { isNative } from './native';
-import { getState, hydrate, lastSavedAt, persistAll, setDurable } from './store';
+import { clearLoadIssue, getState, hydrate, lastSavedAt, persistAll, replaceState, setDurable, storeLoadIssue } from './store';
 import { todayKey } from './date';
 
 /** Durable state file + daily rolling backups in the app's private storage (device only). */
@@ -51,7 +51,9 @@ export interface BackupInfo { name: string; date: string; size: number }
 
 /** One snapshot per day, the last KEEP days. */
 export async function dailyBackup() {
-  if (!isNative) return;
+  // the local copy was unreadable and nothing has been restored yet: today's snapshot would be empty
+  // defaults and would push a real backup out of the rotation
+  if (!isNative || storeLoadIssue() === 'reset') return;
   const name = `812-${todayKey()}.json`;
   const list = await listBackups();
   if (!list.some((b) => b.name === name)) {
@@ -77,4 +79,36 @@ export async function listBackups(): Promise<BackupInfo[]> {
 export async function readBackup(name: string): Promise<unknown> {
   const r = await Filesystem.readFile({ path: `${BACKUPS}/${name}`, directory: DIR, encoding: Encoding.UTF8 });
   return JSON.parse(String(r.data));
+}
+
+const looksLikeState = (x: unknown): x is Record<string, unknown> =>
+  typeof x === 'object' && x !== null && !Array.isArray(x) && typeof (x as { settings?: unknown }).settings === 'object';
+
+/**
+ * Self-repair: put back the newest readable copy. Without `dailyOnly` the durable state file (and its
+ * temp twin) come first, as they are newer than any daily snapshot. Returns where it came from, or
+ * null when there was nothing readable (or not on a device).
+ */
+export async function restoreLatestBackup(opts: { dailyOnly?: boolean } = {}): Promise<{ from: string; date?: string } | null> {
+  if (!isNative) return null;
+  if (!opts.dailyOnly) {
+    for (const path of [FILE, TMP]) {
+      const f = await readFile(path);
+      if (f && looksLikeState(f.state)) {
+        replaceState(f.state);
+        clearLoadIssue();
+        return { from: 'arquivo de estado', date: new Date(f.savedAt).toISOString().slice(0, 10) };
+      }
+    }
+  }
+  for (const b of await listBackups()) {
+    try {
+      const raw = await readBackup(b.name);
+      if (!looksLikeState(raw)) continue;
+      replaceState(raw);
+      clearLoadIssue();
+      return { from: 'backup diário', date: b.date };
+    } catch { /* unreadable snapshot: try the day before */ }
+  }
+  return null;
 }

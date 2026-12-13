@@ -119,12 +119,12 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
             style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 0, fontSize: 17, height: '100%' }} />
           {q && (
             <button type="button" aria-label="Limpar" onClick={() => { if (ran) back(); else { setQ(''); inputRef.current?.focus(); } }}
-              style={{ position: 'relative', zIndex: 2, width: 34, height: 34, display: 'grid', placeItems: 'center', color: 'var(--label2)' }}>
+              style={{ position: 'relative', zIndex: 2, width: 40, height: 40, display: 'grid', placeItems: 'center', color: 'var(--label2)' }}>
               <X size={18} />
             </button>
           )}
           <button type="button" aria-label="Fontes" onClick={() => { haptic.select(); setShowSources((v) => !v); }}
-            style={{ position: 'relative', zIndex: 2, width: 34, height: 34, borderRadius: 99, display: 'grid', placeItems: 'center',
+            style={{ position: 'relative', zIndex: 2, width: 40, height: 40, borderRadius: 99, display: 'grid', placeItems: 'center',
               color: showSources ? '#000' : 'var(--label2)', background: showSources ? 'var(--glass-white)' : 'transparent', transition: 'all .2s' }}>
             <SlidersHorizontal size={17} />
           </button>

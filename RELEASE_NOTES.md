@@ -1,38 +1,22 @@
-# Misanthropy 1.0.26
+# Misanthropy 1.0.27
 
-## Void: o novo espaço
-Terceiro card no início, preto Ultra AMOLED e vidro no estilo iOS. No dock: Ferramentas, Música, Console, Arquivos e Estúdio.
+## Console estilo Termux
+Shell de verdade no celular (BusyBox arm64, 279 comandos), com as duas fileiras de teclas extras do Termux (ESC, CTRL, ALT, setas, TAB, PGUP/PGDN). Tem histórico, TAB para completar, CTRL+C, cores ANSI e tema personalizável. Os comandos de rede (curl, wget, dig, nslookup, myip) saem pela conexão do próprio aparelho, e cada ferramenta do Void roda pelo nome.
 
-### Ferramentas (35)
-- Pesquise pelo que precisa ("ip", "dns", "clonar", "senha") e o resultado aparece na hora, na própria tela.
-- **Rede:** meu IP, consulta de IP, DNS completo, DNS reverso, WHOIS/RDAP, subdomínios, latência e fabricante por MAC.
-- **Web:** cabeçalhos, raio-X da página, links, robots/sitemap, código-fonte, baixar arquivo, expandir link e o **clonador de HTML**, que gera um único .html offline com CSS e imagens embutidos.
-- **Segurança:** nota de segurança, certificados SSL, senha vazada (sem enviar a senha), hash, JWT e gerador de senha.
-- **Dados, texto e utilidades:** JSON, Base64, URL, timestamp, UUID, cores, regex, contador, CEP, CNPJ, câmbio e busca de repositórios no GitHub.
-- **Requisições:** cliente HTTP completo, com método, cabeçalhos, corpo, status, tempo e resposta formatada.
-- Cada resultado pode ser copiado ou salvo em arquivo.
+## OSINT de infraestrutura
+Nova aba OSINT no Void. Investiga IP, domínio, URL, hash, ASN e e-mail corporativo em dezenas de fontes públicas ao mesmo tempo, com nota de risco e um grafo de entidades no estilo Maltego (arrastar, dar zoom e expandir os nós). O relatório pode ser exportado em HTML e JSON.
 
-### Console
-- Todas as ferramentas viram comandos: `ip`, `dns`, `whois`, `clone`, `curl`, `ls`, `cd`, `cat` e outros.
-- Personalize a cor da fonte, o fundo, o tamanho da letra e um papel de parede com a sua foto.
+## Música
+Letra sincronizada (LRCLIB), equalizador e efeitos, crossfade, músicas do celular, downloads offline e playlists. O mini player só aparece dentro do Void: some puxando para baixo, segure para "Parar e fechar", e se esconde sozinho depois de 2 minutos pausado.
 
-### Arquivos
-- Gerenciador no estilo MT Manager, simplificado: pastas, editor de texto, prévia de HTML, renomear, apagar e exportar.
-- Tudo fica guardado no armazenamento do app, no seu celular.
+## Bot de atividade no Telegram
+Em Ajustes → Bot de atividade, cole o token do seu bot e ele passa a contar, em inglês, o que você faz no app: água, treino, notas, música, ferramentas e erros. Quem processa é o servidor, e o token nunca volta para o celular. Se for o mesmo bot das Conexões UX, o app reaproveita a conversa e não disputa as atualizações.
 
-### Estúdio
-- **Docs:** markdown com salvamento automático e visualização.
-- **Mapa mental:** desenhado a partir de texto recuado, exporta SVG.
-- **Synth:** 4 ondas, filtro, release, eco, osciloscópio e teclado multitoque.
-- **Deploy:** publica um clone ou um doc no GitHub Pages com o seu token.
+## Início
+Arraste os cards para trazer outro para a frente, ou toque na faixa de um card de trás, que fica bem maior. Também dá para usar as pílulas Casa / Social / Void.
 
-### Música
-- Busca de músicas e artistas, com capas reais e faixas completas (catálogo Audius).
-- Continua tocando com a tela desligada, com controles na tela de bloqueio e na notificação.
-- Mix do dia, "Para você", "Combina com esta", recentes, curtidas e "Em alta" por gênero.
-- O gosto é aprendido com o que você termina, pula e curte.
-- Mini-player sobre o dock e tela "Tocando agora" completa.
+## Autocura
+Se uma tela quebrar, ela se remonta sozinha. Depois de uma atualização, o app recarrega uma vez quando falta uma parte. Com o armazenamento cheio, limpa só os caches. Se os dados se corromperem, restaura do backup. As requisições repetem uma vez em caso de falha de rede.
 
-## Fluidez
-- O desfoque do dock ficou mais leve e vira sólido em aparelhos mais lentos.
-- As listas novas não redesenham a tela inteira a cada rolagem.
+## Visual e fluidez
+Ícones de verdade em cada ferramenta e nos arquivos, no estilo dos Ajustes do iOS (Phosphor). Revisão de layout em todas as telas: contraste, áreas de toque, nada escondido atrás do dock. O desfoque do vidro ficou mais leve, e partes fora da tela não são mais desenhadas.

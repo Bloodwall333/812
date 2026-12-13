@@ -23,15 +23,43 @@ export const UA =
 
 export interface HttpResult { status: number; data: unknown; url: string; headers?: Record<string, string> }
 
+type HttpOpts = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD'; headers?: Record<string, string>; body?: string; timeout?: number; json?: boolean };
+
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+/** Errors worth one more try: the network dropped, the call timed out, or a 5xx sent a non-JSON page. */
+export function isTransientHttpError(e: unknown): boolean {
+  const x = e as { name?: string; message?: string; status?: number } | null;
+  if (!x) return false;
+  if (typeof x.status === 'number') return x.status >= 500;
+  if (x.name === 'AbortError' || x.name === 'TimeoutError') return true; // our own timeout aborts fetch
+  if (x.name === 'SyntaxError') return false; // a 2xx/4xx with a bad body: retrying returns the same body
+  return /tempo esgotado|timed? ?out|failed to fetch|networkerror|network request failed|load failed|network connection was lost|socket|unknownhost|unable to resolve host|connect(ion)? ?(exception|refused|reset|abort)|econn|eai_again|err_(internet|network|connection|name)/i.test(x.message ?? '');
+}
+
 /**
- * Native HTTP (no CORS) on device, fetch in the browser. Always resolves or throws a clean Error,
- * and never hangs longer than `timeout`.
+ * Retry policy: only idempotent reads (GET/HEAD), only once, only for transient failures (network,
+ * timeout) or a 5xx answer (but not 501, which will never work). A POST is never repeated: the first
+ * one may have landed.
  */
-export async function http(
-  url: string,
-  opts: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD'; headers?: Record<string, string>; body?: string; timeout?: number; json?: boolean } = {},
-): Promise<HttpResult> {
-  const timeout = opts.timeout ?? 12000;
+export function shouldRetry(method: string, attempt: number, outcome: { status?: number; error?: unknown }): boolean {
+  if (attempt > 0 || (method !== 'GET' && method !== 'HEAD')) return false;
+  if (outcome.error !== undefined) return isTransientHttpError(outcome.error);
+  return typeof outcome.status === 'number' && outcome.status >= 500 && outcome.status !== 501;
+}
+
+/** 250–750 ms: two phones retrying the same dead server do not hit it in lockstep. */
+export const retryDelay = (rand = Math.random) => Math.round(250 + rand() * 500);
+
+const parseBody = (text: unknown, status: number) => {
+  if (typeof text !== 'string') return text;
+  try { return JSON.parse(text); } catch (e) {
+    if (status >= 500) Object.assign(e as object, { status }); // an HTML error page: let the retry policy see the 5xx
+    throw e;
+  }
+};
+
+async function httpOnce(url: string, opts: HttpOpts, timeout: number): Promise<HttpResult> {
   const headers: Record<string, string> = { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8', ...opts.headers };
   const work = (async (): Promise<HttpResult> => {
     if (isNative) {
@@ -44,8 +72,7 @@ export async function http(
         readTimeout: timeout,
         responseType: 'text',
       });
-      let data: unknown = r.data;
-      if (opts.json && typeof data === 'string') data = JSON.parse(data);
+      const data: unknown = opts.json ? parseBody(r.data, r.status) : r.data;
       return { status: r.status, data, url: r.url || url, headers: r.headers };
     }
     const ctrl = new AbortController();
@@ -61,13 +88,38 @@ export async function http(
       const text = await r.text();
       const hs: Record<string, string> = {};
       r.headers.forEach((v, k) => { hs[k] = v; });
-      return { status: r.status, data: opts.json ? JSON.parse(text) : text, url: r.url || url, headers: hs };
+      return { status: r.status, data: opts.json ? parseBody(text, r.status) : text, url: r.url || url, headers: hs };
     } finally {
       clearTimeout(t);
     }
   })();
-  const timer = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Tempo esgotado')), timeout + 1500));
-  return Promise.race([work, timer]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('Tempo esgotado')), timeout + 1500); });
+  try { return await Promise.race([work, limit]); } finally { clearTimeout(timer); }
+}
+
+/**
+ * Native HTTP (no CORS) on device, fetch in the browser. Always resolves or throws a clean Error,
+ * and never hangs longer than `timeout` per attempt. Offline it fails at once with "Sem conexão";
+ * a GET/HEAD that hits a network error, a timeout or a 5xx is tried once more after a short jitter.
+ */
+export async function http(url: string, opts: HttpOpts = {}): Promise<HttpResult> {
+  const timeout = opts.timeout ?? 12000;
+  const method = opts.method ?? 'GET';
+  for (let attempt = 0; ; attempt++) {
+    if (offline()) throw new Error('Sem conexão');
+    let res: HttpResult;
+    try {
+      res = await httpOnce(url, opts, timeout);
+    } catch (error) {
+      if (offline()) throw new Error('Sem conexão');
+      if (!shouldRetry(method, attempt, { error })) throw error;
+      await new Promise((r) => setTimeout(r, retryDelay()));
+      continue;
+    }
+    if (!shouldRetry(method, attempt, { status: res.status })) return res;
+    await new Promise((r) => setTimeout(r, retryDelay()));
+  }
 }
 
 export async function openUrl(url: string) {

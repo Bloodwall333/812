@@ -1,0 +1,23 @@
+import { chromium } from 'playwright';
+const D='/tmp/claude-0/s/951210754527/scratchpad/a4';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
+const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'pt-BR' })).newPage();
+const errs=[]; p.on('pageerror', e => errs.push(e.message));
+await p.goto('http://localhost:5214/'); await p.waitForTimeout(3500);
+await p.getByRole('button', { name: 'Abrir Void' }).click({ force: true }).catch(()=>p.mouse.click(42,300)); await p.waitForTimeout(1500); let tb = p.getByRole('tab', { name: 'Música', exact: true }); for (let i=0;i<3 && !(await tb.count());i++){ await p.locator('.dock-btn.swap').evaluate(e=>e.click()); await p.waitForTimeout(500);}
+await p.getByRole('tab', { name: 'Música', exact: true }).evaluate(e=>e.click()); await p.waitForTimeout(1500);
+await p.getByLabel('Pesquisar músicas').fill('odesza higher ground'); await p.waitForTimeout(4000);
+const row = p.locator('.mu-row-main', { hasText: 'Naomi Wild' }).first();
+await (await row.count() ? row : p.locator('.mu-row-main').first()).click(); await p.waitForTimeout(5000);
+console.log('mini visible', await p.locator('.mu-mini').count());
+await p.locator('.mu-mini .mu-row-t').click(); await p.waitForTimeout(1500);
+await p.getByRole('tab', { name: 'Letra' }).click(); await p.waitForTimeout(6000);
+console.log('lines', await p.locator('.ly-l').count(), 'active:', await p.locator('.ly-l.on').first().textContent().catch(()=>null), 'empty:', await p.locator('.ly-empty').textContent().catch(()=>null));
+console.log('time', await p.evaluate(() => document.querySelector('.mu-times span')?.textContent));
+await p.screenshot({ path: D+'/np-lyrics.png' });
+await p.getByRole('tab', { name: 'Efeitos' }).click(); await p.waitForTimeout(500);
+await p.getByRole('switch', { name: 'Efeitos' }).click(); await p.waitForTimeout(3000);
+console.log('note', await p.locator('.fx-note').textContent().catch(()=>'none'), 'time', await p.evaluate(() => document.querySelector('.mu-times span')?.textContent));
+await p.screenshot({ path: D+'/np-fx.png' });
+console.log('errors', errs);
+await b.close();

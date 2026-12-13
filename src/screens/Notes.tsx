@@ -50,7 +50,7 @@ export function Notes({ active }: { active: boolean }) {
     <Screen active={active} title="Notas" glow="#FFD9A0"
       subtitle={notes.length ? `${pl(notes.length, 'nota', 'notas')} · editada ${relTime(Math.max(...notes.map((n) => n.updatedAt)))} atrás`.replace('agora atrás', 'agora') : 'Geral e Treino, salvas no aparelho'}>
       <Segmented label="Bloco" value={book} onChange={setBook}
-        options={[{ id: 'geral', label: <>Geral <span style={{ opacity: 0.5 }}>{counts.geral}</span></> }, { id: 'treino', label: <>Treino <span style={{ opacity: 0.5 }}>{counts.treino}</span></> }]} />
+        options={[{ id: 'geral', label: <>Geral <span className="seg-n">{counts.geral}</span></> }, { id: 'treino', label: <>Treino <span className="seg-n">{counts.treino}</span></> }]} />
 
       <div style={{ position: 'relative', marginTop: 12 }}>
         <Search size={17} color="var(--label3)" style={{ position: 'absolute', left: 14, top: 15 }} />
@@ -74,7 +74,7 @@ export function Notes({ active }: { active: boolean }) {
             transition={spring} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 8, marginTop: 12 }}>
             {list.map((n) => (
               <motion.button key={n.id} onClick={() => setOpenId(n.id)} whileTap={{ scale: 1.04 }} transition={spring}
-                className="card" style={{ textAlign: 'left', minHeight: 128, minWidth: 0, marginTop: 0, padding: 12, display: 'flex', flexDirection: 'column', gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
+                className="card note-card" style={{ textAlign: 'left', minHeight: 128, minWidth: 0, marginTop: 0, padding: 12, display: 'flex', flexDirection: 'column', gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
                 <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                   <div className="clamp2 serif" style={{ fontWeight: 600, fontSize: 15.5, flex: 1 }}>{n.title || firstLine(n.body) || 'Sem título'}</div>

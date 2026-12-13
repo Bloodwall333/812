@@ -7,6 +7,8 @@
  */
 
 const TIER_KEY = '812.perf.tier';
+/** set when the user picked a tier by hand: the governor then never overrides it */
+const MANUAL_KEY = '812.perf.manual';
 const STATS_KEY = '812.perf.stats';
 export type Tier = 'full' | 'lite';
 
@@ -21,7 +23,10 @@ let last: PerfStats | null = (() => { try { return JSON.parse(localStorage.getIt
 export const perfStats = () => last;
 export const perfTier = () => tier;
 
-export function setTier(t: Tier, reason?: string) {
+const manual = () => { try { return localStorage.getItem(MANUAL_KEY) === '1'; } catch { return false; } };
+/** `byUser` pins the tier (Ajustes → Fluidez); `setTier(t, r, false)` hands control back to the governor. */
+export function setTier(t: Tier, reason?: string, byUser?: boolean) {
+  if (byUser !== undefined) save(MANUAL_KEY, byUser ? '1' : '0');
   tier = t;
   root.dataset.tier = t;
   save(TIER_KEY, t);
@@ -29,8 +34,10 @@ export function setTier(t: Tier, reason?: string) {
   if (last) { last = { ...last, tier: t, reason }; save(STATS_KEY, JSON.stringify(last)); }
 }
 
-let still = 0;
+let lastMove = 0;
 let moving = false;
+/** <html data-moving> while something scrolls or animates: perf.css drops big backdrop blurs meanwhile */
+const setMovingAttr = (on: boolean) => { if (on) root.dataset.moving = ''; else delete root.dataset.moving; };
 let frames: number[] = [];
 let raf = 0, prev = 0, strikes = 0;
 
@@ -40,7 +47,8 @@ function sample(t: number) {
     if (d < 250) frames.push(d); // ignore background pauses
   }
   prev = t;
-  if (frames.length >= 90) evaluate();
+  if (frames.length >= 60) evaluate();
+  if (moving && t - lastMove > 160) { moving = false; setMovingAttr(false); }
   raf = moving ? requestAnimationFrame(sample) : 0;
 }
 
@@ -53,21 +61,21 @@ function evaluate() {
   const vsync = Math.max(6.9, Math.min(16.7, f[Math.floor(f.length * 0.1)]));
   last = { p50: q(0.5), p75: q(0.75), p95: q(0.95), frames: f.length, at: Date.now(), tier };
   save(STATS_KEY, JSON.stringify(last));
-  if (tier === 'full' && last.p75 > vsync * 1.6 + 4) {
+  // slow device: p75 above ~1.4 frames, or p95 above ~3 frames (visible hitches), twice in a row
+  if (tier === 'full' && !manual() && (last.p75 > vsync * 1.4 + 2 || last.p95 > vsync * 3)) {
     if (++strikes >= 2) setTier('lite', `quadros lentos (p75 ${last.p75} ms)`);
   } else strikes = Math.max(0, strikes - 1);
 }
 
+/** Called per scroll event: only stamps the time; the rAF sampler ends the motion window itself (no timer churn). */
 export function markMoving() {
+  lastMove = performance.now();
   if (!moving) {
     moving = true;
     prev = 0;
+    setMovingAttr(true);
     if (!raf) raf = requestAnimationFrame(sample);
   }
-  clearTimeout(still);
-  still = window.setTimeout(() => {
-    moving = false;
-  }, 160);
 }
 
 /** Keep the motion flag up for a whole transition (tab switch, sheet). */
@@ -84,7 +92,7 @@ export function installPerfGovernor() {
   document.addEventListener('scroll', markMoving, { capture: true, passive: true });
   // a very weak device is lite from the first launch
   const nav = navigator as Navigator & { deviceMemory?: number };
-  if (!localStorage.getItem(TIER_KEY) && ((nav.deviceMemory ?? 8) <= 2 || ((navigator.hardwareConcurrency ?? 8) <= 4 && (nav.deviceMemory ?? 8) <= 4))) {
+  if (!localStorage.getItem(TIER_KEY) && ((nav.deviceMemory ?? 8) <= 3 || (navigator.hardwareConcurrency ?? 8) <= 4)) {
     setTier('lite', 'aparelho com pouca memória/CPU');
   }
 }

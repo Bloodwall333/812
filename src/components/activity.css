@@ -1,0 +1,82 @@
+/* Activity bot sheet (ActivityBot.tsx). Everything is scoped under .ab. */
+.ab { padding-bottom: 12px; }
+
+.ab-hero { display: flex; gap: 14px; align-items: flex-start; padding: 6px 2px 4px; }
+.ab-hero-icon {
+  flex-shrink: 0; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: #fff;
+  background: radial-gradient(120% 120% at 20% 0%, #5ac8fa, #0a84ff 55%, #2b3cff);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.45), 0 8px 24px rgba(10,132,255,.35);
+}
+.ab-hero-title { font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
+.ab-hero-sub { margin-top: 4px; font-size: 14px; line-height: 1.45; color: var(--label2); }
+
+.ab-card { margin-top: 16px; padding: 14px; border-radius: 22px; background: var(--glass); box-shadow: var(--glass-edge); }
+.ab-status-head { display: flex; align-items: center; gap: 10px; }
+.ab-status-title { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.ab-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.ab-dot.on { background: var(--green); box-shadow: 0 0 10px rgba(48,209,88,.7); }
+.ab-dot.warn { background: var(--orange); box-shadow: 0 0 10px rgba(255,159,10,.6); }
+.ab-dot.off { background: rgba(235,235,245,.35); }
+
+.ab-link { display: inline-flex; align-items: center; gap: 4px; color: var(--cyan); font-size: 14px; font-weight: 500; }
+.ab-father { margin: 2px 0 0 4px; }
+
+.ab-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 12px 0 0; font-size: 13.5px; }
+.ab-facts dt { color: var(--label3); }
+.ab-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ab-err-text { color: var(--orange); }
+
+.ab-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.ab-btn {
+  height: 38px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px;
+  font-weight: 600; font-size: 14px; color: #fff; background: var(--fill2); box-shadow: var(--glass-edge);
+}
+.ab-btn:disabled { opacity: .55; }
+.ab-btn.danger { color: var(--red); margin-left: auto; }
+.ab-spin { animation: ab-spin .9s linear infinite; }
+@keyframes ab-spin { to { transform: rotate(360deg); } }
+
+.ab-steps { list-style: none; margin: 18px 0 6px; padding: 0; display: grid; gap: 12px; counter-reset: none; }
+.ab-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.ab-steps b { font-size: 15px; }
+.ab-steps p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--label2); }
+.ab-step-n {
+  flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; font-size: 13px; color: #24190a; background: var(--beige);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.6);
+}
+
+.ab-token { position: relative; }
+.ab-token .field { padding-right: 46px; letter-spacing: .02em; }
+.ab-eye { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; display: grid; place-items: center; color: var(--label2); border-radius: 10px; }
+
+.ab-note { margin: 8px 4px 0; font-size: 12.5px; line-height: 1.45; color: var(--label3); }
+.ab-adv { margin-top: 12px; }
+.ab-adv summary { cursor: pointer; font-size: 13.5px; color: var(--label2); margin: 0 4px 8px; }
+.ab-go { width: 100%; margin-top: 16px; }
+
+.ab-error {
+  margin-top: 14px; padding: 11px 14px; border-radius: 14px; font-size: 14px; line-height: 1.4;
+  color: #ffd9d6; background: rgba(255,69,58,.14); box-shadow: inset 0 0 0 1px rgba(255,69,58,.35);
+}
+
+/* a Telegram-ish dark chat bubble */
+.ab-tg {
+  padding: 14px 12px 10px; border-radius: 22px;
+  background: radial-gradient(120% 80% at 80% 0%, rgba(43,82,120,.45), rgba(14,22,33,.9) 70%), #0e1621;
+  box-shadow: var(--glass-edge);
+}
+.ab-tg-bubble {
+  max-width: 94%; padding: 9px 12px 10px; border-radius: 16px 16px 16px 6px; background: #182533;
+  font-size: 13.5px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; color: #f5f5f5;
+}
+.ab-tg-bubble b { font-weight: 650; }
+.ab-tg-bubble i { color: #8fa3b8; font-style: normal; font-size: 12.5px; }
+.ab-tg-bubble code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; color: #7cc4ff; }
+.ab-tg-bubble pre {
+  margin: 4px 0 0; padding: 7px 9px; border-radius: 8px; background: rgba(0,0,0,.35); color: #ffb4ad;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; white-space: pre-wrap;
+}
+.ab-tg-meta { margin: 8px 4px 0; font-size: 11.5px; color: #6c8196; }
+
+.ab-foot { margin: 14px 4px 0; font-size: 12.5px; line-height: 1.5; color: var(--label3); }

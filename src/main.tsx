@@ -6,10 +6,15 @@ import App from './App';
 import { flush } from './lib/store';
 import { installErrorCapture, report } from './lib/errors';
 import { startTranslator } from './lib/i18n';
+import { installHeal } from './lib/heal';
+import { installActivity } from './lib/activity';
 
 installErrorCapture();
+installHeal();
+installActivity();
 startTranslator();
 import './styles.css';
+import './styles/perf.css';
 
 /** Last line of defence: a render crash shows a recovery screen instead of a black void. Data stays intact. */
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {

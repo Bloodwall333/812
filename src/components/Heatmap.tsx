@@ -20,7 +20,7 @@ export function Heatmap({ counts, color = '#30D158', weeks = 18, onPick }: {
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${weeks}, 1fr)`, gap: 3, marginBottom: 4 }}>
-        {months.map((m, i) => <span key={i} className="caption" style={{ fontSize: 10, whiteSpace: 'nowrap' }}>{m}</span>)}
+        {months.map((m, i) => <span key={i} className="caption" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{m}</span>)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${weeks}, 1fr)`, gap: 3 }}>
         {cols.map((col, i) => (

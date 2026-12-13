@@ -1,11 +1,12 @@
-import { motion } from 'motion/react';
+import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
 import { House, MessagesSquare, Music2, Orbit, SquareTerminal, Wrench } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
 import { useStore } from '../lib/store';
 import { unreadCount, useUx } from '../lib/ux';
 import type { Space } from './TabBar';
+import './launcher.css';
 
 /** what the caches already know about the social side: no network on launch */
 export function socialPreview() {
@@ -17,15 +18,8 @@ export function socialPreview() {
   return { msgs, thumbs };
 }
 
-const fly = { type: 'spring', stiffness: 260, damping: 26, mass: 0.9 } as const;
 const ORDER_KEY = 'misanthropy.launcher.order';
 const ALL: Space[] = ['casa', 'social', 'void'];
-// recents-style fan: index 0 is the front card
-const POS = [
-  { x: '12vw', y: 0, scale: 1, rotateY: -7, zIndex: 3, opacity: 1 },
-  { x: '-3vw', y: -12, scale: 0.92, rotateY: 6, zIndex: 2, opacity: 0.96 },
-  { x: '-15vw', y: -24, scale: 0.84, rotateY: 12, zIndex: 1, opacity: 0.9 },
-];
 const LABEL: Record<Space, string> = { casa: 'Casa', social: 'Social', void: 'Void' };
 /** what the Void card shows without loading the Void */
 function voidPreview() {
@@ -38,31 +32,212 @@ function voidPreview() {
   return { arts: (mix.tracks ?? []).filter((t) => t.art).slice(0, 4).map((t) => t.art!), last, recentTools };
 }
 
+/* ───────── deck geometry ─────────
+ * Every card sits on one closed path, parametrised by t ∈ [0, 3): 0 front, 1 middle, 2 back, and
+ * (2, 3) the "pull" lane between back and front. The whole deck is driven by ONE motion value `p`
+ * (deck position, in cards): card t = (slot − p) mod 3. Dragging right raises p: the front card
+ * follows the finger out to the right and tucks behind; dragging left lowers it: the back card
+ * slides out to the left and swings in on top. Nothing here touches React state per frame. */
+type G = { x: number; y: number; s: number; ry: number; rz: number; sh: number };
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const mix = (a: G, b: G, k: number): G => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), s: lerp(a.s, b.s, k), ry: lerp(a.ry, b.ry, k), rz: lerp(a.rz, b.rz, k), sh: lerp(a.sh, b.sh, k) });
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const mod3 = (v: number) => ((v % 3) + 3) % 3;
+/** finger travel (px) for one card step: the pulled card tracks the finger 1:1 */
+const stepOf = (W: number) => 1.8 * W;
+
+function keys(W: number, H: number) {
+  // back cards fan up-left: each shows a 0.25W × 0.15H L-shaped strip (≈ 57 × 68 px on a phone)
+  const ox = 0.12 * W, oy = 0.08 * H;
+  const front: G = { x: 0.13 * W + ox, y: 0.07 * H + oy, s: 1, ry: 3, rz: 0, sh: 0 };
+  const mid: G = { x: -0.17 * W + ox, y: -0.13 * H + oy, s: 0.9, ry: 6, rz: 0, sh: 0.34 };
+  const back: G = { x: -0.47 * W + ox, y: -0.33 * H + oy, s: 0.8, ry: 9, rz: 0, sh: 0.56 };
+  const outR: G = { x: front.x + 0.9 * W, y: front.y - 0.08 * H, s: 0.92, ry: -34, rz: 6, sh: 0.08 };
+  const outL: G = { x: back.x - 0.86 * W, y: back.y + 0.16 * H, s: 0.9, ry: 38, rz: -6, sh: 0.2 };
+  return { front, mid, back, outR, outL };
+}
+type Keys = ReturnType<typeof keys>;
+function geo(t: number, dir: number, k: Keys): G {
+  if (t < 1) return mix(k.front, k.mid, t);
+  if (t < 2) return mix(k.mid, k.back, t - 1);
+  const out = dir >= 0 ? k.outR : k.outL;
+  return t < 2.5 ? mix(k.back, out, (t - 2) / 0.5) : mix(out, k.front, (t - 2.5) / 0.5);
+}
+
+type Deck = { p: MotionValue<number>; rest: MotionValue<number>; zoom: MotionValue<number> };
+type Dims = { W: number; H: number; zx: number; zy: number; zs: number; vh: number };
+
+function useCardMotion(slot: number, deck: Deck, dims: Dims, going: boolean, other: boolean, entry: number, reduced: boolean) {
+  const x = useMotionValue(0), y = useMotionValue(0), scale = useMotionValue(1), rotateY = useMotionValue(0), rotate = useMotionValue(0);
+  const rotateX = useMotionValue(0), opacity = useMotionValue(reduced ? 1 : 0), zIndex = useMotionValue(1), shade = useMotionValue(0);
+  const e = useMotionValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (reduced) { e.set(1); return; }
+    const c = animate(e, 1, { type: 'spring', stiffness: 170, damping: 19, mass: 1, delay: entry });
+    return () => c.stop();
+  }, [e, entry, reduced]);
+  useEffect(() => {
+    const k = keys(dims.W, dims.H);
+    const upd = () => {
+      const p = deck.p.get(), d = p - deck.rest.get(), dir = d >= 0 ? 1 : -1;
+      const t = mod3(slot - p);
+      const g = geo(t, dir, k);
+      // the deck fans out in 3D while it is between two rests
+      const u = Math.abs(d) % 1, fan = 4 * u * (1 - u);
+      g.ry += -dir * 10 * fan; g.s *= 1 - 0.035 * fan;
+      const z = deck.zoom.get(), en = e.get();
+      let op = clamp01(en * 2.2), zi = t >= 2.5 ? 20 : 10 - Math.floor(t);
+      if (going) {
+        const f = mix(g, { x: dims.zx, y: dims.zy, s: dims.zs, ry: 0, rz: 0, sh: 0 }, z);
+        Object.assign(g, f); zi = 30;
+      } else if (other) { g.s *= 1 - 0.1 * z; op *= clamp01(1 - z * 1.8); }
+      x.set(g.x); y.set(g.y + (1 - en) * 0.8 * dims.vh); scale.set(g.s * (0.86 + 0.14 * en));
+      rotateY.set(g.ry); rotate.set(g.rz); rotateX.set((1 - en) * 26); opacity.set(op); zIndex.set(zi); shade.set(g.sh);
+    };
+    upd();
+    const subs = [deck.p.on('change', upd), deck.rest.on('change', upd), deck.zoom.on('change', upd), e.on('change', upd)];
+    return () => subs.forEach((u) => u());
+  }, [slot, deck, dims, going, other, e, x, y, scale, rotateY, rotate, rotateX, opacity, zIndex, shade]);
+  return { style: { x, y, scale, rotateY, rotate, rotateX, opacity, zIndex, transformPerspective: 1100 }, shade };
+}
+
+function Pill({ s, slot, p, onPick, on }: { s: Space; slot: number; p: MotionValue<number>; onPick: () => void; on: boolean }) {
+  // brightness follows the drag continuously: 1 when this card is in front
+  const a = useTransform(p, (v) => { const t = mod3(slot - v); return clamp01(1 - Math.min(t, 3 - t)); });
+  return (
+    <button type="button" className="ln-pill" aria-label={'Mostrar ' + LABEL[s]} aria-pressed={on} onClick={onPick}>
+      <span className="ln-pill-t">{LABEL[s]}</span>
+      <motion.span className="ln-pill-on" aria-hidden style={{ opacity: a }}>{LABEL[s]}</motion.span>
+    </button>
+  );
+}
+
 /**
- * The app opens on the two spaces stacked like iOS's recent apps over true black.
- * Tap a card and it grows into the app.
+ * The app opens on the three spaces stacked like iOS's recent apps over true black.
+ * Pull the deck sideways (or tap a back card) to bring a space to the front; tap the front card and it
+ * zooms into the app.
  */
 export function Launcher({ onOpen }: { onOpen: (s: Space) => void }) {
+  const reduced = !!useReducedMotion();
   const [leaving, setLeaving] = useState<Space | null>(null);
-  const [order, setOrder] = useState<Space[]>(() => { try { const o = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]') as Space[]; return o.length === 3 && ALL.every((x) => o.includes(x)) ? o : ['social', 'casa', 'void']; } catch { return ['social', 'casa', 'void']; } });
-  const front = order[0];
-  const [swapping, setSwapping] = useState(false);
-  const hold = useRef(0);
-  const held = useRef(false);
-  // hold the back card: it slides out from behind and settles in front
-  const press = (s: Space) => {
-    held.current = false;
-    clearTimeout(hold.current);
-    if (s === front) return;
-    hold.current = window.setTimeout(() => {
-      held.current = true; haptic.medium();
-      const o = [s, ...order.filter((x) => x !== s)];
-      setSwapping(true); setOrder(o); localStorage.setItem(ORDER_KEY, JSON.stringify(o));
-      setTimeout(() => setSwapping(false), 680);
-    }, 420);
+  // slots are fixed for the life of the launcher; only the deck position moves
+  const [base] = useState<Space[]>(() => { try { const o = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]') as Space[]; return o.length === 3 && ALL.every((x) => o.includes(x)) ? o : ['social', 'casa', 'void']; } catch { return ['social', 'casa', 'void']; } });
+  const p = useMotionValue(0), rest = useMotionValue(0), zoom = useMotionValue(0);
+  const deck = useMemo<Deck>(() => ({ p, rest, zoom }), [p, rest, zoom]);
+  const [front, setFront] = useState<Space>(base[0]);
+  const goal = useRef(0);
+  const anim = useRef<AnimationPlaybackControls | null>(null);
+  const leavingRef = useRef(false);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const [dims, setDims] = useState<Dims>({ W: 0, H: 0, zx: 0, zy: 0, zs: 1, vh: 800 });
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = stackRef.current; if (!el) return;
+      const r = el.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+      setDims({ W: r.width, H: r.height, zx: vw / 2 - (r.left + r.width / 2), zy: vh / 2 - (r.top + r.height / 2), zs: Math.max(vw / r.width, vh / r.height), vh });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+
+  const tOf = (s: Space, at = goal.current) => Math.round(mod3(base.indexOf(s) - at)) % 3;
+  const settle = useCallback((target: number) => {
+    rest.set(target);
+    const order = [...ALL].sort((a, b) => mod3(base.indexOf(a) - target) - mod3(base.indexOf(b) - target));
+    setFront(order[0]);
+    try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)); } catch { /* full storage: order just isn't kept */ }
+  }, [base, rest]);
+  /** move the deck by `delta` cards (+1: next card to the front, −1: previous) */
+  const step = useCallback((delta: number, velocity = 0) => {
+    const target = goal.current + delta;
+    goal.current = target;
+    anim.current?.stop();
+    if (delta) haptic.light();
+    if (reduced) { p.set(target); settle(target); return; }
+    anim.current = animate(p, target, { type: 'spring', stiffness: 290, damping: 30, mass: 0.9, velocity, restDelta: 0.0005, onComplete: () => { if (goal.current === target) { p.set(target); settle(target); } } });
+  }, [p, reduced, settle]);
+
+  const open = useCallback((s: Space) => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    haptic.medium(); setLeaving(s);
+    if (reduced) { setTimeout(() => onOpen(s), 60); return; }
+    // iOS app-switcher zoom: the card grows from wherever it is to cover the screen, the rest sinks away
+    animate(zoom, 1, { duration: 0.34, ease: [0.32, 0.72, 0, 1] });
+    setTimeout(() => onOpen(s), 330);
+  }, [onOpen, reduced, zoom]);
+  /** a tap on a card: the front one opens; a back one comes forward, then opens */
+  const activate = (s: Space) => {
+    if (leavingRef.current) return;
+    const t = tOf(s);
+    if (t === 0) { open(s); return; }
+    step(t === 1 ? 1 : -1);
+    leavingRef.current = true;
+    setTimeout(() => { leavingRef.current = false; open(s); }, reduced ? 0 : 260);
   };
+  const jump = (s: Space) => { if (leavingRef.current) return; const t = tOf(s); if (t) step(t === 1 ? 1 : -1); };
+
+  // ── drag: the whole deck follows the finger, 1:1, rubber-band past one card ──
+  const drag = useRef<{ id: number; x0: number; y0: number; p0: number; on: boolean; xs: { x: number; t: number }[]; armed: boolean } | null>(null);
+  const swallow = useRef(false);
+  const onDown = (e: React.PointerEvent) => {
+    swallow.current = false;
+    if (leavingRef.current || (e.pointerType === 'mouse' && e.button !== 0) || !dims.W) return;
+    if (anim.current) {
+      anim.current.stop(); anim.current = null;
+      // grab mid-flight: re-anchor only when the deck is (almost) at a rest, so no card jumps lanes
+      const r = Math.round(p.get());
+      goal.current = r;
+      if (Math.abs(p.get() - r) < 0.04) rest.set(r);
+    }
+    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: p.get(), on: false, xs: [{ x: e.clientX, t: e.timeStamp }], armed: false };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+    if (!d.on) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) { if (Math.abs(dy) > 14) drag.current = null; return; }
+      d.on = true;
+      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+    }
+    const g = goal.current;
+    let off = d.p0 + dx / stepOf(dims.W) - g;
+    if (Math.abs(off) > 1) { const ex = Math.abs(off) - 1; off = Math.sign(off) * (1 + ex / (1 + ex * 4)); }
+    p.set(g + off);
+    const armed = Math.abs(off) > 0.22;
+    if (armed !== d.armed) { d.armed = armed; haptic.select(); }
+    d.xs.push({ x: e.clientX, t: e.timeStamp });
+    if (d.xs.length > 8) d.xs.shift();
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    if (!d.on) return;
+    swallow.current = true;
+    const xs = d.xs.filter((s) => e.timeStamp - s.t < 110);
+    const v = xs.length > 1 ? ((xs[xs.length - 1].x - xs[0].x) / Math.max(1, xs[xs.length - 1].t - xs[0].t)) * 1000 : 0;
+    const S = stepOf(dims.W), vs = v / S, off = p.get() - goal.current;
+    const proj = off + vs * 0.18;
+    const delta = Math.abs(v) > 420 ? Math.sign(v) : proj > 0.22 ? 1 : proj < -0.22 ? -1 : 0;
+    step(delta, vs);
+  };
+
+  // keyboard: arrows cycle, Enter opens the front card
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    if (leavingRef.current) return;
+    const tgt = e.target as HTMLElement | null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+    else if ((e.key === 'Enter' || e.key === ' ') && !tgt?.closest?.('.ln-card, button, input, textarea')) { e.preventDefault(); open(ALL.find((s) => tOf(s) === 0)!); }
+  };
+  useEffect(() => { const h = (e: KeyboardEvent) => keyRef.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
+
   const water = useStore((s) => s.water);
-  const goal = useStore((s) => s.settings.waterGoal);
+  const goalMl = useStore((s) => s.settings.waterGoal);
   const sessions = useStore((s) => s.sessions);
   const protocols = useStore((s) => s.protocols);
   const ux = useUx((s) => s);
@@ -71,76 +246,86 @@ export function Launcher({ onOpen }: { onOpen: (s: Space) => void }) {
   const days = useMemo(() => new Set(sessions.map((s) => s.date)), [sessions]);
   const soc = useMemo(socialPreview, []);
   const vd = useMemo(voidPreview, []);
-  const open = (s: Space) => { if (leaving) return; haptic.medium(); setLeaving(s); setTimeout(() => onOpen(s), 320); };
   const L = (ml / 1000).toFixed(2).replace('.', ',');
   const unread = unreadCount(ux);
+  const chrome = useTransform(zoom, [0, 0.35], [1, 0]);
+  const fade = useTransform(zoom, [0.78, 1], [1, 0]);
 
-  const card = (s: Space, i: number) => {
-    const at = order.indexOf(s);
-    const going = leaving === s;
-    const other = leaving && !going;
-    const pos = POS[at];
-    return (
-      <motion.div key={s} className={'ln-card ' + s}
-        initial={{ y: 520, opacity: 0, rotateX: 24, scale: 0.86 }}
-        animate={going ? { x: 0, y: 0, scale: 1.2, opacity: 0, rotateY: 0, rotateX: 0, borderRadius: 0, filter: 'blur(6px)' }
-          : other ? { opacity: 0, scale: 0.8, x: at === 0 ? '30vw' : '-36vw', filter: 'blur(8px)' }
-          : swapping && at === 0 ? { x: ['-15vw', '-52vw', '12vw'], y: [-24, -36, 0], scale: [0.84, 0.82, 1], rotateY: [12, 22, -7], zIndex: [1, 1, 4], opacity: 1, rotateX: 0, filter: 'blur(0px)' }
-          : { rotateX: 0, filter: 'blur(0px)', ...pos }}
-        transition={going ? { duration: 0.36, ease: [0.4, 0, 0.2, 1] } : swapping && at === 0 ? { duration: 0.66, times: [0, 0.42, 1], ease: [0.32, 0.72, 0, 1] } : { ...fly, delay: leaving || swapping ? 0 : 0.06 + i * 0.08 }}
-        whileTap={at === 0 ? { scale: 0.97 } : undefined}
-        style={{ transformPerspective: 1100 }}
-        onPointerDown={() => press(s)} onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
-        onContextMenu={(e) => e.preventDefault()}
-        onClick={() => { if (held.current) { held.current = false; return; } open(s); }}
-        role="button" aria-label={'Abrir ' + LABEL[s]} tabIndex={0}
-        onKeyDown={(e) => { if (e.key === 'Enter') open(s); }}>
-        <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <MessagesSquare size={16} /> : <Orbit size={16} />}<span>{LABEL[s]}</span></div>
-        <div className="ln-body">
-          {s === 'casa' ? (
-            <>
-              <span className="ln-k">Água hoje</span>
-              <span className="ln-big">{L}<small> L</small></span>
-              <div className="ln-bar"><i style={{ transform: `scaleX(${Math.min(1, ml / goal)})` }} /></div>
-              <div className="ln-rows">
-                <div><span>Treino hoje</span><b>{days.has(today) ? 'feito' : '—'}</b></div>
-                <div><span>Sequência</span><b>{streak(days)} {streak(days) === 1 ? 'dia' : 'dias'}</b></div>
-                <div><span>Protocolos</span><b>{protocols.filter((p) => p.active).length}</b></div>
-              </div>
-            </>
-          ) : s === 'void' ? (
-            <>
-              <div className="ln-thumbs ln-void">{vd.arts.length ? vd.arts.map((t, j) => <img key={j} src={t} alt="" decoding="async" />) : <span><Music2 size={22} /></span>}</div>
-              <div className="ln-chat" translate="no">
-                <p><b>Tocando</b> {vd.last ? `${vd.last.title} · ${vd.last.artist}` : 'Mix do dia esperando'}</p>
-              </div>
-              <div className="ln-rows">
-                <div><span><Wrench size={13} /> Ferramentas</span><b>35</b></div>
-                <div><span><SquareTerminal size={13} /> Console</span><b>pronto</b></div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="ln-thumbs">{soc.thumbs.length ? soc.thumbs.map((t, j) => <img key={j} src={t} alt="" decoding="async" />) : <span>Clipes</span>}</div>
-              <div className="ln-chat" translate="no">
-                {soc.msgs.length ? soc.msgs.map((m, j) => <p key={j}><b>{m.who}</b> {m.text}</p>) : <p>Chat público</p>}
-              </div>
-              <div className="ln-rows">
-                <div><span>Conexões UX</span><b>{unread ? `${unread} novas` : ux.threads.length ? `${ux.threads.length} conversas` : '—'}</b></div>
-              </div>
-            </>
-          )}
-        </div>
-      </motion.div>
-    );
-  };
+  const body = (s: Space) => (
+    <>
+      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <MessagesSquare size={16} /> : <Orbit size={16} />}<span>{LABEL[s]}</span></div>
+      <div className="ln-body">
+        {s === 'casa' ? (
+          <>
+            <span className="ln-k">Água hoje</span>
+            <span className="ln-big">{L}<small> L</small></span>
+            <div className="ln-bar"><i style={{ transform: `scaleX(${Math.min(1, ml / goalMl)})` }} /></div>
+            <div className="ln-rows">
+              <div><span>Treino hoje</span><b>{days.has(today) ? 'feito' : '—'}</b></div>
+              <div><span>Sequência</span><b>{streak(days)} {streak(days) === 1 ? 'dia' : 'dias'}</b></div>
+              <div><span>Protocolos</span><b>{protocols.filter((x) => x.active).length}</b></div>
+            </div>
+          </>
+        ) : s === 'void' ? (
+          <>
+            <div className="ln-thumbs ln-void">{vd.arts.length ? vd.arts.map((t, j) => <img key={j} src={t} alt="" decoding="async" />) : <span><Music2 size={22} /></span>}</div>
+            <div className="ln-chat" translate="no">
+              <p><b>Tocando</b> {vd.last ? `${vd.last.title} · ${vd.last.artist}` : 'Mix do dia esperando'}</p>
+            </div>
+            <div className="ln-rows">
+              <div><span><Wrench size={13} /> Ferramentas</span><b>35</b></div>
+              <div><span><SquareTerminal size={13} /> Console</span><b>pronto</b></div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="ln-thumbs">{soc.thumbs.length ? soc.thumbs.map((t, j) => <img key={j} src={t} alt="" decoding="async" />) : <span>Clipes</span>}</div>
+            <div className="ln-chat" translate="no">
+              {soc.msgs.length ? soc.msgs.map((m, j) => <p key={j}><b>{m.who}</b> {m.text}</p>) : <p>Chat público</p>}
+            </div>
+            <div className="ln-rows">
+              <div><span>Conexões UX</span><b>{unread ? `${unread} novas` : ux.threads.length ? `${ux.threads.length} conversas` : '—'}</b></div>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
 
   return (
-    <motion.div className="launcher" initial={{ opacity: 1 }} animate={{ opacity: leaving ? 0 : 1 }} transition={{ duration: 0.3, delay: leaving ? 0.12 : 0 }}>
-      <motion.p className="ln-hint" initial={{ opacity: 0, y: -6 }} animate={{ opacity: leaving ? 0 : 1, y: 0 }} transition={{ delay: 0.35 }}>
-        Toque para abrir · segure um card de trás para trazer à frente
-      </motion.p>
-      <div className="ln-stack">{ALL.map((s, i) => card(s, i))}</div>
+    <motion.div className={'launcher' + (reduced ? ' ln-still' : '')} style={{ opacity: fade }}
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+      onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); } }}>
+      <motion.p className="ln-hint" style={{ opacity: chrome }}>Arraste para trocar · toque para abrir</motion.p>
+      <div className="ln-stack" ref={stackRef}>
+        {dims.W > 0 && ALL.map((s) => (
+          <Card key={s} s={s} slot={base.indexOf(s)} deck={deck} dims={dims} reduced={reduced}
+            going={leaving === s} other={!!leaving && leaving !== s}
+            // back card lands first, the front one last and on top
+            entry={0.05 + (2 - base.indexOf(s)) * 0.075}
+            onActivate={() => activate(s)}>
+            {body(s)}
+          </Card>
+        ))}
+      </div>
+      <motion.div className="ln-pills" style={{ opacity: chrome }} role="group" aria-label="Espaços">
+        {ALL.map((s) => <Pill key={s} s={s} slot={base.indexOf(s)} p={p} on={front === s} onPick={() => jump(s)} />)}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function Card({ s, slot, deck, dims, going, other, entry, reduced, onActivate, children }: {
+  s: Space; slot: number; deck: Deck; dims: Dims; going: boolean; other: boolean; entry: number; reduced: boolean; onActivate: () => void; children: React.ReactNode;
+}) {
+  const { style, shade } = useCardMotion(slot, deck, dims, going, other, entry, reduced);
+  return (
+    <motion.div className={'ln-card ' + s + (reduced ? '' : ' ln-in')} style={{ ...style, animationDelay: `${Math.round(entry * 1000)}ms` }}
+      onClick={onActivate} onContextMenu={(e) => e.preventDefault()}
+      role="button" aria-label={'Abrir ' + LABEL[s]} tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onActivate(); } }}>
+      {children}
+      <motion.i className="ln-shade" aria-hidden style={{ opacity: shade }} />
     </motion.div>
   );
 }

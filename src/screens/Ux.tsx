@@ -142,7 +142,7 @@ function ThreadSheet({ thread, onClose }: { thread: Thread | null; onClose: () =
           <button className="cm-attach" aria-label="Anexar foto ou vídeo" onClick={() => pick.current?.click()} style={file ? { color: '#fff' } : undefined}><ImagePlus size={20} /></button>
           <input ref={pick} type="file" accept="image/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f && f.size > 80e6) toast('Só arquivos até 80 MB'); else setFile(f ?? null); e.target.value = ''; }} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="ux-to">{NET_NAME[target.net]} · respondendo a {target.who}{to && <button onClick={() => setTo(null)}>×</button>}{file && <> · {file.type.startsWith('video/') ? 'vídeo' : 'foto'} anexado<button onClick={() => setFile(null)}>×</button></>}</div>
+            <div className="ux-to">{NET_NAME[target.net]} · respondendo a {target.who}{to && <button aria-label="Cancelar resposta" onClick={() => setTo(null)}><X size={14} /></button>}{file && <> · {file.type.startsWith('video/') ? 'vídeo' : 'foto'} anexado<button aria-label="Remover anexo" onClick={() => setFile(null)}><X size={14} /></button></>}</div>
             <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva sua resposta…" enterKeyHint="send"
               onKeyDown={(e) => { if (e.key === 'Enter') send(); }} aria-label="Resposta" />
           </div>
@@ -323,8 +323,7 @@ function AccountsView() {
       )}
       {free.map((n) => (
         <div key={n} className="ux-acc">
-          <NetBadge net={n} />
-          <div className="ux-acc-t"><b>Não conectado</b><span>{HOW[n].title}</span></div>
+          <div className="ux-acc-t"><NetBadge net={n} /><span>{HOW[n].title}</span></div>
           <button className="pill on" onClick={() => setForm(n)}>Conectar</button>
         </div>
       ))}

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowLeft, Braces, ChevronRight, Code2, Globe, Shield, Type, Wrench, Copy, Download, File, FileCode2, FileText, Folder, FolderPlus, Image as ImageIcon, Loader2, Pencil, Play, Plus, Rocket, Save,
+  ArrowLeft, ChevronRight, Copy, Download, FolderPlus, Loader2, Pencil, Play, Plus, Rocket, Save,
   Search, Send, Share, Trash2, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -8,6 +8,7 @@ import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import { haptic, http } from '../lib/native';
 import { CATS, findTools, saveResult, toolById, TOOLS, type Result, type Tool } from '../lib/tools';
 import * as vfs from '../lib/vfs';
+import { FileIcon, ToolIcon } from '../components/ToolIcon';
 
 /* ───────── shell ───────── */
 function VoidScreen({ title, sub, right, children }: { title: string; sub?: string; right?: ReactNode; children: ReactNode }) {
@@ -22,8 +23,6 @@ const copy = async (t: string, toast: (m: string) => void) => { try { await navi
 const resultText = (r: Result) => (r.kind === 'rows' ? r.rows.map(([k, v]) => `${k}: ${v}`).join('\n') : r.kind === 'text' ? r.text : r.path);
 
 /* ───────── Ferramentas ───────── */
-const CAT_ICON = { Rede: Globe, Web: Code2, Segurança: Shield, Dados: Braces, Texto: Type, Utilidades: Wrench } as const;
-const CatIcon = ({ cat }: { cat: Tool['cat'] }) => { const I = CAT_ICON[cat]; return <span className={'vd-dot c-' + cat.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()}><I size={14} strokeWidth={2.4} /></span>; };
 export function Kit({ active }: { active: boolean }) {
   const [mode, setMode] = useState<'tools' | 'req'>('tools');
   const [q, setQ] = useState('');
@@ -57,7 +56,7 @@ export function Kit({ active }: { active: boolean }) {
                 <div className="vd-list">
                   {items.map((t, i) => (
                     <motion.button key={t.id} className="vd-row" onClick={() => open(t)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: Math.min(i, 8) * 0.02 }}>
-                      <CatIcon cat={t.cat} />
+                      <ToolIcon id={t.id} cat={t.cat} />
                       <span className="vd-row-t"><b>{t.name}</b><small>{t.desc}</small></span>
                       <ChevronRight size={17} className="vd-chev" />
                     </motion.button>
@@ -131,7 +130,7 @@ function ResultView({ r }: { r: Result }) {
   if (r.kind === 'text') return <pre className="vd-pre" translate="no">{r.text}</pre>;
   return (
     <div className="vd-file">
-      <FileCode2 size={26} />
+      <FileIcon name={r.path} size={32} />
       <div><b>{r.path.split('/').pop()}</b><small>{vfs.fmtSize(r.size)}{r.note ? ' · ' + r.note : ''}</small></div>
       <button onClick={() => vfs.exportFile(r.path)} aria-label="Exportar"><Share size={18} /></button>
     </div>
@@ -185,141 +184,7 @@ function Requests() {
   );
 }
 
-/* ───────── Console ───────── */
-interface Line { k: 'in' | 'out' | 'err' | 'ok'; t: string }
-interface Theme { fg: string; bg: string; size: number; wall?: string; dim: number }
-const THEME_KEY = 'misanthropy.void.term';
-const DEF: Theme = { fg: '#30d158', bg: '#000000', size: 13, dim: 0.6 };
-const PRESETS: [string, string][] = [['#30d158', 'Verde'], ['#ffffff', 'Branco'], ['#64d2ff', 'Ciano'], ['#ff9f0a', 'Âmbar'], ['#bf5af2', 'Roxo'], ['#ff375f', 'Rosa']];
-const ALIAS: Record<string, string> = { ip: 'ip', myip: 'myip', dns: 'dns', rdns: 'rdns', whois: 'whois', subs: 'subs', ping: 'latency', headers: 'headers', sec: 'sechead', meta: 'meta', links: 'links', robots: 'robots', ssl: 'ssl', clone: 'clone', wget: 'download', mac: 'mac', cep: 'cep', cnpj: 'cnpj', hash: 'hash', jwt: 'jwt', uuid: 'uuid', pass: 'pass', b64: 'b64', gh: 'gh', unshort: 'unshort', time: 'time' };
-
-export function Term({ active }: { active: boolean }) {
-  const [lines, setLines] = useState<Line[]>([{ k: 'ok', t: 'Void shell · digite help' }]);
-  const [inp, setInp] = useState('');
-  const [cwd, setCwd] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [theme, setTheme] = useState<Theme>(() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(THEME_KEY) || '{}') }; } catch { return DEF; } });
-  const [edit, setEdit] = useState(false);
-  const hist = useRef<string[]>([]);
-  const hi = useRef(-1);
-  const box = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
-  const toast = useToast();
-  useEffect(() => { try { localStorage.setItem(THEME_KEY, JSON.stringify(theme)); } catch { toast('Papel de parede grande demais'); } }, [theme]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [lines]);
-  const out = (t: string, k: Line['k'] = 'out') => setLines((l) => [...l, ...t.split('\n').map((x) => ({ k, t: x }))].slice(-2000));
-  const path = (p?: string) => { if (!p) return cwd; const parts = (p.startsWith('/') ? '' : cwd).split('/').filter(Boolean); for (const s of p.split('/')) { if (s === '..') parts.pop(); else if (s && s !== '.') parts.push(s); } return parts.join('/'); };
-
-  const exec = async (raw: string) => {
-    const line = raw.trim();
-    out(`${cwd || '~'} $ ${line}`, 'in');
-    if (!line) return;
-    hist.current = [line, ...hist.current.filter((x) => x !== line)].slice(0, 100); hi.current = -1;
-    const [cmd, ...args] = line.match(/"[^"]*"|\S+/g)!.map((x) => x.replace(/^"|"$/g, ''));
-    const rest = args.join(' ');
-    try {
-      switch (cmd) {
-        case 'help': out([
-          'arquivos   ls [dir] · cd <dir> · cat <arq> · rm <arq> · mkdir <dir> · mv <de> <para> · pwd · du',
-          'rede       ' + Object.keys(ALIAS).join(' '),
-          'http       curl [-X MÉTODO] [-H "K: V"] [-d corpo] <url>',
-          'outros     echo · date · clear · history · tools · theme',
-        ].join('\n')); break;
-        case 'clear': setLines([]); break;
-        case 'echo': out(rest); break;
-        case 'date': out(new Date().toString()); break;
-        case 'pwd': out('/' + cwd); break;
-        case 'history': out(hist.current.slice().reverse().map((h, i) => `${i + 1}  ${h}`).join('\n')); break;
-        case 'tools': out(TOOLS.map((t) => `${t.id.padEnd(9)} ${t.name}`).join('\n')); break;
-        case 'theme': setEdit(true); break;
-        case 'ls': { const l = await vfs.list(path(args[0])); out(l.length ? l.map((e) => (e.dir ? e.name + '/' : `${e.name}  ${vfs.fmtSize(e.size)}`)).join('\n') : '(vazio)'); break; }
-        case 'cd': { const p = path(args[0] ?? '/'); await vfs.list(p); setCwd(p); break; }
-        case 'cat': out((await vfs.readText(path(args[0]))).slice(0, 100000)); break;
-        case 'rm': await vfs.remove(path(args[0]), args.includes('-r')); out('removido', 'ok'); break;
-        case 'mkdir': await vfs.mkdir(path(args[0])); out('criado', 'ok'); break;
-        case 'mv': await vfs.rename(path(args[0]), path(args[1])); out('movido', 'ok'); break;
-        case 'du': { const u = await vfs.usage(); out(`${u.files} arquivos · ${vfs.fmtSize(u.bytes)}`); break; }
-        case 'curl': {
-          let method = 'GET', data: string | undefined, target = '';
-          const headers: Record<string, string> = {};
-          for (let i = 0; i < args.length; i++) {
-            if (args[i] === '-X') method = args[++i].toUpperCase();
-            else if (args[i] === '-H') { const [k, ...v] = args[++i].split(':'); headers[k.trim()] = v.join(':').trim(); }
-            else if (args[i] === '-d') { data = args[++i]; if (method === 'GET') method = 'POST'; }
-            else target = args[i];
-          }
-          const r = await http(/^https?:/.test(target) ? target : 'https://' + target, { method: method as 'GET', headers, body: data, timeout: 30000 });
-          out(`HTTP ${r.status}`, r.status < 400 ? 'ok' : 'err');
-          out((typeof r.data === 'string' ? r.data : JSON.stringify(r.data, null, 2)).slice(0, 60000));
-          break;
-        }
-        default: {
-          const t = toolById(ALIAS[cmd] ?? cmd);
-          if (!t) { out(`comando não encontrado: ${cmd} (digite help)`, 'err'); break; }
-          const v: Record<string, string> = {};
-          t.fields.forEach((f, i) => { v[f.key] = i === t.fields.length - 1 ? args.slice(i).join(' ') : args[i] ?? ''; if (f.options && !v[f.key]) v[f.key] = f.options[0]; });
-          setBusy(true);
-          const r = await t.run(v);
-          out(r.kind === 'rows' ? r.rows.map(([k, x]) => `${k.padEnd(14)} ${x}`).join('\n') : r.kind === 'text' ? r.text : `salvo em ${r.path} (${vfs.fmtSize(r.size)})${r.note ? ' · ' + r.note : ''}`, r.kind === 'file' ? 'ok' : 'out');
-        }
-      }
-    } catch (e) { out((e as Error).message || 'erro', 'err'); } finally { setBusy(false); }
-  };
-
-  return (
-    <div className="vd-term" style={{ '--fg': theme.fg, '--tbg': theme.bg, fontSize: theme.size } as React.CSSProperties} onClick={() => field.current?.focus()}>
-      {theme.wall && <div className="vd-wall" style={{ backgroundImage: `url(${theme.wall})`, opacity: 1 - theme.dim }} />}
-      <div className="vd-term-top"><span>{cwd ? '/' + cwd : '~'}</span><button onClick={(e) => { e.stopPropagation(); setEdit(true); }} aria-label="Personalizar console"><Pencil size={15} /></button></div>
-      <div className="vd-term-out" ref={box} translate="no">
-        {lines.map((l, i) => <div key={i} className={'vd-l ' + l.k}>{l.t || ' '}</div>)}
-        <div className="vd-l in vd-prompt">
-          <span>{cwd || '~'} $</span>
-          <input ref={field} value={inp} onChange={(e) => setInp(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="send" aria-label="Comando" disabled={busy} autoFocus={active}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') { const c = inp; setInp(''); void exec(c); }
-              else if (e.key === 'ArrowUp') { hi.current = Math.min(hist.current.length - 1, hi.current + 1); setInp(hist.current[hi.current] ?? ''); e.preventDefault(); }
-              else if (e.key === 'ArrowDown') { hi.current = Math.max(-1, hi.current - 1); setInp(hist.current[hi.current] ?? ''); }
-            }} />
-          {busy && <Loader2 className="spin" size={14} />}
-        </div>
-      </div>
-      <div className="vd-keys" onClick={(e) => e.stopPropagation()}>
-        {['ls', 'cd ..', 'myip', 'help', 'clear', '↑'].map((k) => (
-          <button key={k} onClick={() => { if (k === '↑') { hi.current = Math.min(hist.current.length - 1, hi.current + 1); setInp(hist.current[hi.current] ?? ''); } else void exec(k); field.current?.focus(); }}>{k}</button>
-        ))}
-      </div>
-      <Sheet open={edit} onClose={() => setEdit(false)} title="Personalizar console" solid>
-        <label className="lbl">Cor da fonte</label>
-        <div className="vd-swatches">{PRESETS.map(([c, n]) => <button key={c} aria-label={n} className={theme.fg === c ? 'on' : ''} style={{ background: c }} onClick={() => setTheme({ ...theme, fg: c })} />)}
-          <input type="color" value={theme.fg} onChange={(e) => setTheme({ ...theme, fg: e.target.value })} aria-label="Outra cor" /></div>
-        <label className="lbl">Fundo</label>
-        <div className="vd-swatches">{['#000000', '#0b0b0f', '#0a1a10', '#10081c', '#1a0a0a'].map((c) => <button key={c} className={theme.bg === c ? 'on' : ''} style={{ background: c }} onClick={() => setTheme({ ...theme, bg: c })} aria-label={c} />)}</div>
-        <label className="lbl">Tamanho da fonte · {theme.size}px</label>
-        <input type="range" min={10} max={20} value={theme.size} onChange={(e) => setTheme({ ...theme, size: Number(e.target.value) })} className="vd-range" />
-        <label className="lbl">Papel de parede</label>
-        <div className="vd-chips">
-          <label className="vd-chip"><ImageIcon size={15} /> Escolher foto
-            <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; setTheme({ ...theme, wall: await shrink(f) }); }} /></label>
-          {theme.wall && <button className="vd-chip" onClick={() => setTheme({ ...theme, wall: undefined })}>Remover</button>}
-        </div>
-        {theme.wall && <><label className="lbl">Escurecer · {Math.round(theme.dim * 100)}%</label><input type="range" min={0} max={95} value={theme.dim * 100} onChange={(e) => setTheme({ ...theme, dim: Number(e.target.value) / 100 })} className="vd-range" /></>}
-        <button className="vd-chip" style={{ marginTop: 16 }} onClick={() => setTheme(DEF)}>Restaurar padrão</button>
-      </Sheet>
-    </div>
-  );
-}
-/** wallpapers are stored in localStorage: scale to 900px JPEG so they fit */
-async function shrink(f: File): Promise<string> {
-  const img = await createImageBitmap(f);
-  const s = Math.min(1, 900 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.78);
-}
-
 /* ───────── Arquivos (MT Manager, simplificado) ───────── */
-const icon = (n: string) => (/\.(png|jpe?g|gif|webp|svg)$/i.test(n) ? ImageIcon : /\.(html?|css|js|ts|json|xml|py|sh)$/i.test(n) ? FileCode2 : /\.(txt|md)$/i.test(n) ? FileText : File);
 export function Files({ active }: { active: boolean }) {
   const [cwd, setCwd] = useState('');
   const [list, setList] = useState<vfs.Entry[] | null>(null);
@@ -359,10 +224,9 @@ export function Files({ active }: { active: boolean }) {
       {!list ? <p className="vd-empty"><Loader2 className="spin" size={20} /></p> : !list.length ? <p className="vd-empty">Pasta vazia.</p> : (
         <div className="vd-list">
           {list.map((e) => {
-            const I = e.dir ? Folder : icon(e.name);
             return (
               <button key={e.path} className="vd-row" onClick={() => tap(e)} onContextMenu={(ev) => { ev.preventDefault(); haptic.medium(); setMenu(e); }}>
-                <I size={21} className={e.dir ? 'vd-folder' : 'vd-fileic'} />
+                <FileIcon name={e.name} dir={e.dir} size={30} />
                 <span className="vd-row-t"><b translate="no">{e.name}</b><small>{e.dir ? 'Pasta' : vfs.fmtSize(e.size)}{e.mtime ? ' · ' + new Date(e.mtime).toLocaleDateString('pt-BR') : ''}</small></span>
                 <span className="vd-more" onClick={(ev) => { ev.stopPropagation(); setMenu(e); }} role="button" aria-label="Opções">···</span>
               </button>
@@ -451,7 +315,7 @@ function Docs() {
       {!docs.length ? <p className="vd-empty">Nenhum documento ainda.</p> : (
         <div className="vd-list">{docs.map((d) => (
           <button key={d.path} className="vd-row" onClick={async () => { try { setCur({ name: d.name, text: await vfs.readText(d.path) }); } catch (e) { toast((e as Error).message); } }}>
-            <FileText size={20} className="vd-fileic" /><span className="vd-row-t"><b>{d.name.replace(/\.md$/, '')}</b><small>{vfs.fmtSize(d.size)}</small></span><ChevronRight size={17} className="vd-chev" />
+            <FileIcon name={d.name} size={30} /><span className="vd-row-t"><b>{d.name.replace(/\.md$/, '')}</b><small>{vfs.fmtSize(d.size)}</small></span><ChevronRight size={17} className="vd-chev" />
           </button>))}</div>
       )}
     </>

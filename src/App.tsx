@@ -23,25 +23,93 @@ const Dashboard = lazy(() => loadDash().then((m) => ({ default: memo(m.Dashboard
 const loadVoid = () => import('./screens/Void');
 const loadMusic = () => import('./screens/Music');
 const Kit = lazy(() => loadVoid().then((m) => ({ default: memo(m.Kit) })));
-const Term = lazy(() => loadVoid().then((m) => ({ default: memo(m.Term) })));
+const Osint = lazy(() => import('./screens/Osint').then((m) => ({ default: memo(m.Osint) })));
+const Term = lazy(() => import('./screens/Terminal').then((m) => ({ default: memo(m.Terminal) })));
 const Files = lazy(() => loadVoid().then((m) => ({ default: memo(m.Files) })));
 const Studio = lazy(() => loadVoid().then((m) => ({ default: memo(m.Studio) })));
 const MusicScreen = lazy(() => loadMusic().then((m) => ({ default: memo(m.Music) })));
 const MiniPlayer = lazy(() => loadMusic().then((m) => ({ default: m.MiniPlayer })));
 
-/** One screen crashing never takes the others down; the user can retry in place. */
-class TabBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
+/**
+ * One screen crashing never takes the others down, and it heals by itself: the error is reported, a
+ * calm placeholder shows for at most 1 s, then the subtree is remounted (up to 3 times, 200/500/1000 ms
+ * backoff). Only if it keeps failing does the section offer "Recarregar seção" / "Restaurar dados".
+ * Never a blank pane. Talks to lib/heal.ts through window events (heal:render/recovered/restore).
+ */
+type TabBoundaryState = { error: Error | null; tries: number; gen: number; gaveUp: boolean; confirm: boolean; note: string };
+class TabBoundary extends Component<{ children: ReactNode }, TabBoundaryState> {
+  state: TabBoundaryState = { error: null, tries: 0, gen: 0, gaveUp: false, confirm: false, note: '' };
+  private incident: ReturnType<typeof report> = null;
+  private retryTimer = 0;
+  private healthyTimer = 0;
   static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch(e: Error, info: { componentStack?: string | null }) { flush(); report('render', e, { componentStack: info.componentStack?.slice(0, 3000) }); }
+  /** dev-only fault injection (?heal-test=render), see lib/heal.ts */
+  static Bomb = () => { if (import.meta.env.DEV) (window as unknown as { __healBomb?: () => void }).__healBomb?.(); return null; };
+  componentDidCatch(e: Error, info: { componentStack?: string | null }) {
+    window.clearTimeout(this.healthyTimer);
+    try { flush(); } catch { /* storage full: the report still goes out */ }
+    const r = report('render', e, { componentStack: info.componentStack?.slice(0, 3000), attempt: this.state.tries + 1 }, 'minor');
+    this.incident ??= r;
+    window.dispatchEvent(new CustomEvent('heal:render', { detail: e })); // a missing lazy chunk → one guarded reload
+    if (this.state.tries >= 3) { this.setState({ gaveUp: true }); return; }
+    this.arm();
+  }
+  /** schedule the next remount (also re-armed on mount: StrictMode unmounts/remounts once in dev) */
+  private arm() {
+    window.clearTimeout(this.retryTimer);
+    this.retryTimer = window.setTimeout(() => { this.retryTimer = 0; this.setState((s) => ({ error: null, tries: s.tries + 1, gen: s.gen + 1 })); }, [200, 500, 1000][this.state.tries] ?? 1000);
+  }
+  componentDidMount() { if (this.state.error && !this.state.gaveUp && !this.retryTimer) this.arm(); }
+  componentDidUpdate(_: unknown, prev: TabBoundaryState) {
+    if (!prev.error || this.state.error) return;
+    // back on screen: if it stays up, the incident counts as fixed and the retry budget refills
+    window.clearTimeout(this.healthyTimer);
+    this.healthyTimer = window.setTimeout(() => {
+      if (this.state.error) return;
+      window.dispatchEvent(new CustomEvent('heal:recovered', { detail: { incident: this.incident, tries: this.state.tries } }));
+      this.incident = null;
+      this.setState({ tries: 0, gaveUp: false, confirm: false, note: '' });
+    }, 1500);
+  }
+  componentWillUnmount() { window.clearTimeout(this.retryTimer); window.clearTimeout(this.healthyTimer); this.retryTimer = 0; }
+  private reloadSection = () => this.setState((s) => ({ error: null, tries: 0, gaveUp: false, confirm: false, note: '', gen: s.gen + 1 }));
+  private restore = () => {
+    if (!this.state.confirm) { this.setState({ confirm: true, note: 'Toque de novo para trocar os dados atuais pelo último backup diário.' }); return; }
+    this.setState({ confirm: false, note: 'Restaurando…' });
+    const done = (ok: boolean, msg: string) => { this.setState({ note: msg }); if (ok) this.reloadSection(); };
+    window.dispatchEvent(new CustomEvent('heal:restore', { detail: { done } }));
+  };
   render() {
-    if (!this.state.error) return this.props.children;
+    if (!this.state.error) {
+      return (
+        <Suspense key={this.state.gen} fallback={null}>
+          {this.props.children}
+          {import.meta.env.DEV && <TabBoundary.Bomb />}
+        </Suspense>
+      );
+    }
+    const card = { padding: '22px 22px 20px', borderRadius: 28, maxWidth: 320, margin: '0 auto', textAlign: 'center' as const };
+    if (!this.state.gaveUp) {
+      return (
+        <div className="screen" style={{ display: 'grid', placeItems: 'center' }} role="status" aria-live="polite">
+          <div className="glass" style={{ ...card, opacity: 0.85 }}>
+            <div style={{ fontSize: 16, fontWeight: 600 }}>Recuperando esta tela…</div>
+            <p className="footnote" style={{ margin: '6px 0 0' }}>Seus dados estão salvos.</p>
+          </div>
+        </div>
+      );
+    }
     return (
-      <div className="screen" style={{ display: 'grid', placeItems: 'center', textAlign: 'center' }}>
-        <div>
-          <div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>Esta tela falhou.</div>
-          <p className="footnote" style={{ maxWidth: 280, margin: '8px auto 16px' }}>Seus dados estão salvos. {this.state.error.message}</p>
-          <button className="pill big on" onClick={() => this.setState({ error: null })}>Tentar de novo</button>
+      <div className="screen" style={{ display: 'grid', placeItems: 'center' }}>
+        <div className="glass" style={card}>
+          <div className="serif" style={{ fontSize: 22, fontWeight: 600 }}>Esta seção não abriu.</div>
+          <p className="footnote" style={{ margin: '8px auto 16px' }}>Seus dados estão salvos. {this.state.error.message}</p>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <button className="pill big on" onClick={this.reloadSection}>Recarregar seção</button>
+            <button className={'pill big' + (this.state.confirm ? ' danger' : '')} onClick={this.restore}>Restaurar dados</button>
+            <button className="pill" style={{ justifySelf: 'center', background: 'none' }} onClick={() => { try { flush(); } catch { /* ignore */ } location.reload(); }}>Reiniciar o app</button>
+          </div>
+          {this.state.note && <p className="footnote" role="status" style={{ margin: '12px 0 0' }}>{this.state.note}</p>}
         </div>
       </div>
     );
@@ -51,6 +119,7 @@ import { runFab, runFabSoon } from './components/Screen';
 import { Intro } from './components/Intro';
 import { SPACES, spaceOf, TabBar, type Space, type TabId } from './components/TabBar';
 import { Launcher } from './components/Launcher';
+import { trackNav } from './lib/activity';
 import { UpdateCard } from './components/UpdateCard';
 import { handleBack, OverlayProvider, useToast } from './glass/ui';
 import { isNative } from './lib/native';
@@ -74,7 +143,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'music', 'term', 'files', 'studio'];
+const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'music', 'term', 'osint', 'files', 'studio'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -167,14 +236,17 @@ export default function App() {
   const go = useCallback((t: TabId) => {
     setLauncher(false);
     lastIn.current[spaceOf(t)] = t;
+    trackNav(t);
     if (t === tabRef.current) return;
     prevIndex.current = ORDER.indexOf(tabRef.current);
     holdMoving(300);
-    // the tab bar already moved its lens; the pane swap renders without blocking the touch
-    startTransition(() => {
+    const swap = () => {
       setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
       setTab(t);
-    });
+    };
+    // from the launcher the pane must swap in the same commit, or the old pane flashes under the zoom;
+    // from the tab bar the swap renders without blocking the touch
+    if (launcherRef.current) swap(); else startTransition(swap);
   }, []);
   const openSpace = useCallback((s: Space) => go(lastIn.current[s] ?? SPACES.find((x) => x.id === s)!.root), [go]);
   const showLauncher = useCallback(() => setLauncher(true), []);
@@ -247,6 +319,7 @@ export default function App() {
                     {id === 'term' && <Term active={on} />}
                     {id === 'files' && <Files active={on} />}
                     {id === 'studio' && <Studio active={on} />}
+                    {id === 'osint' && <Osint active={on} />}
                   </Suspense>
                 </TabBoundary>
               </motion.section>
@@ -257,7 +330,7 @@ export default function App() {
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         {launcher && !intro && <Launcher onOpen={openSpace} />}
-        <Suspense fallback={null}><MiniPlayer hidden={launcher || tab === 'clips' || tab === 'chat'} /></Suspense>
+        <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />

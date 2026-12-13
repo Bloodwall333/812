@@ -1,5 +1,5 @@
 import { getReports } from '../lib/errors';
-import { ArchiveRestore, BellRing, Languages, Bug, Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
+import { ArchiveRestore, BellRing, Send, Languages, Bug, Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToast } from '../glass/ui';
 import { exportBackup, haptic, isNative } from '../lib/native';
@@ -11,6 +11,7 @@ import { perfStats, perfTier, setTier } from '../lib/perf';
 import { currentVersion } from '../lib/updater';
 import { getState, replaceState, update, useSaveError, useStore } from '../lib/store';
 import { pl } from '../lib/text';
+import { ActivityBotSheet } from '../components/ActivityBot';
 import { LOC, langPref, setLang, type LangPref } from '../lib/i18n';
 
 declare const __APP_VERSION__: string;
@@ -43,8 +44,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <span className="footnote">Copo padrão (botão grande)</span>
           <Stepper value={s.cupSize} min={50} max={2000} step={50} suffix=" ml" onChange={(v) => update((x) => { x.settings.cupSize = v; })} />
         </div>
-        <div className="footnote" style={{ marginTop: 12 }}>Atalhos: {s.presets.join(' · ')} ml
-          <button className="pill" style={{ height: 28, marginLeft: 8, fontSize: 13 }} onClick={() => update((x) => { x.settings.presets = [150, 250, 350, 500]; })}>Restaurar</button>
+        <div className="footnote" style={{ marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><span>Atalhos: {s.presets.join(' · ')} ml</span>
+          <button className="pill" style={{ height: 30, fontSize: 13, flex: 'none' }} onClick={() => update((x) => { x.settings.presets = [150, 250, 350, 500]; })}>Restaurar</button>
         </div>
       </div>
 
@@ -52,7 +53,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <div className="group">
         <div className="row">
           <IconTile color="#30D158"><Swords size={18} color="#fff" /></IconTile>
-          <span className="grow title">Dias por semana</span>
+          <span className="grow title wrap">Dias por semana</span>
           <Stepper value={s.trainingGoalWeek} min={1} max={7} onChange={(v) => update((x) => { x.settings.trainingGoalWeek = v; })} />
         </div>
       </div>
@@ -86,6 +87,9 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         <PerfRow />
         <VersionRow />
       </div>
+
+      <label className="lbl">Bot de atividade</label>
+      <BotRow />
 
       <label className="lbl">Dados</label>
       <div className="group">
@@ -245,6 +249,19 @@ function AutoBackups({ open }: { open: boolean }) {
 }
 
 /** Automatic diagnosis: what the frame watchdog measured on this phone and which glass tier it picked. */
+function BotRow() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="group">
+      <button className="row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setOpen(true)}>
+        <IconTile color="#2AABEE"><Send size={18} color="#fff" /></IconTile>
+        <span className="grow"><div className="title">Telegram ao vivo</div><div className="sub">Seu bot conta o que você faz no app, em inglês</div></span>
+      </button>
+      <ActivityBotSheet open={open} onClose={() => setOpen(false)} />
+    </div>
+  );
+}
+
 function PerfRow() {
   const [, force] = useState(0);
   const st = perfStats();

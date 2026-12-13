@@ -245,18 +245,44 @@ export function setDurable(d: Durable) { durable = d; }
 let savedAt = (() => { try { return Number(localStorage.getItem(META) || 0); } catch { return 0; } })();
 export const lastSavedAt = () => savedAt;
 
+/**
+ * How the startup load went: null = clean (or first run); 'backup' = the main copy was unreadable and
+ * the local backup was used; 'reset' = no readable copy at all (heal.ts then restores from the file
+ * store / daily backups and tells the user).
+ */
+export type LoadIssue = null | 'backup' | 'reset';
+let loadIssue: LoadIssue = null;
+export const storeLoadIssue = () => loadIssue;
+export const clearLoadIssue = () => { loadIssue = null; };
+
 function load(): State {
+  let corrupt = false;
   for (const key of [KEY, BACKUP]) {
+    let raw = '';
+    let parsed: State;
     try {
-      const raw = localStorage.getItem(key);
+      raw = localStorage.getItem(key) ?? '';
       if (!raw) continue;
-      const parsed = sanitize(JSON.parse(raw));
-      // A good main copy becomes the backup, so a later corrupted write can be recovered.
-      if (key === KEY) localStorage.setItem(BACKUP, raw);
-      return parsed;
+      const json: unknown = JSON.parse(raw);
+      if (!isObj(json)) throw new Error('state is not an object');
+      parsed = sanitize(json);
     } catch {
-      /* try the next copy */
+      corrupt = true;
+      continue; // try the next copy
     }
+    // A good main copy becomes the backup, so a later corrupted write can be recovered. A full
+    // storage here must not make a perfectly good main copy look corrupt (it used to).
+    try {
+      if (key === KEY) localStorage.setItem(BACKUP, raw);
+      else localStorage.setItem(KEY, raw);
+    } catch { /* quota: the copy we read is still good */ }
+    if (corrupt) loadIssue = 'backup';
+    return parsed;
+  }
+  if (corrupt) {
+    loadIssue = 'reset';
+    // every durable copy (file store, daily backups) must now count as newer than these defaults
+    savedAt = 0;
   }
   return defaults();
 }

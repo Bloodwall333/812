@@ -1,10 +1,10 @@
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { AnimatePresence, motion } from 'motion/react';
-import { AlertOctagon, Bug, Copy, Download, Gauge, Hourglass, RadioTower, Snail, Trash2, WifiOff } from 'lucide-react';
+import { AlertOctagon, Bug, CheckCircle2, Copy, Database, Download, Gauge, HardDrive, Hourglass, PackageX, RadioTower, Smartphone, Snail, Trash2, WifiOff } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Sheet, spring, useToast } from '../glass/ui';
-import { clearReports, getReports, onReport, reportJson, type ErrKind, type ErrReport } from '../lib/errors';
+import { clearReports, getReports, reportJson, subscribeIncidents, type ErrKind, type ErrReport } from '../lib/errors';
 import { haptic, isNative } from '../lib/native';
 import { LOC } from '../lib/i18n';
 
@@ -16,9 +16,21 @@ const LOOK: Record<ErrKind, { icon: ReactNode; color: string }> = {
   network: { icon: <WifiOff size={18} />, color: '#FF9F0A' },
   freeze: { icon: <Gauge size={18} />, color: '#BF5AF2' },
   realtime: { icon: <RadioTower size={18} />, color: '#64D2FF' },
+  quota: { icon: <HardDrive size={18} />, color: '#FF9F0A' },
+  chunk: { icon: <PackageX size={18} />, color: '#64D2FF' },
+  native: { icon: <Smartphone size={18} />, color: '#FF9F0A' },
+  storage: { icon: <Database size={18} />, color: '#FF453A' },
 };
+const look = (k: ErrKind) => LOOK[k] ?? LOOK.crash; // reports saved by a newer build may carry a kind we do not know
+const HEALED = '#30D158';
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+/** time only for today, short date + time otherwise */
+const when = (iso: string) => {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString() ? hhmm(iso) : d.toLocaleString(LOC, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+};
+const plain = (list: ErrReport[]) => list.map((r) => `${r.at}  [${r.kind}${r.healed ? ' · corrigido' : ''}] ${r.title}: ${r.message}${r.healed ? `\n    → ${r.healed}` : ''}`).join('\n');
 
 /** Tiny JSON highlighter: keys, strings, numbers, literals. Escapes nothing because React does. */
 function Json({ text }: { text: string }) {
@@ -59,12 +71,20 @@ async function exportJson(name: string, json: string) {
 export function ErrorCenter() {
   const toast = useToast();
   const [pill, setPill] = useState<ErrReport | null>(null);
+  const [fixed, setFixed] = useState<ErrReport | null>(null);
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<ErrReport | null>(null);
   const [list, setList] = useState<ErrReport[]>(getReports);
 
-  useEffect(() => onReport((r) => {
-    setList(getReports());
+  // fixed during startup (store repaired, caches scrubbed) before this mounted: still say so
+  useEffect(() => {
+    const r = getReports().find((x) => x.healedAt && Date.now() - Date.parse(x.healedAt) < 10_000);
+    if (r) setFixed({ ...r });
+  }, []);
+  useEffect(() => subscribeIncidents((r) => {
+    setList([...getReports()]);
+    // fixed by the app itself: a short, calm confirmation instead of an error
+    if (r.healed) { setPill((p) => (p?.id === r.id ? null : p)); setFixed({ ...r }); return; }
     if (r.severity === 'fatal') { setSel(r); setOpen(true); haptic.warn(); }
     else setPill(r);
   }), []);
@@ -74,6 +94,11 @@ export function ErrorCenter() {
     return () => clearTimeout(t);
   }, [pill]);
   useEffect(() => {
+    if (!fixed) return;
+    const t = setTimeout(() => setFixed(null), 3800);
+    return () => clearTimeout(t);
+  }, [fixed]);
+  useEffect(() => {
     const show = () => { setList(getReports()); setSel(getReports()[0] ?? null); setOpen(true); };
     window.addEventListener('app:errors', show);
     return () => window.removeEventListener('app:errors', show);
@@ -81,17 +106,26 @@ export function ErrorCenter() {
 
   const cur = sel ?? list[0] ?? null;
   const json = cur ? reportJson(cur) : '';
-  const look = cur ? LOOK[cur.kind] : null;
+  const lk = cur ? (cur.healed ? { ...look(cur.kind), color: HEALED } : look(cur.kind)) : null;
   const run = (fn: () => Promise<unknown>, ok?: string) => fn().then(() => ok && toast(ok)).catch((e) => toast('Não deu: ' + ((e as Error).message || 'erro')));
 
   return (
     <>
       <AnimatePresence>
+        {fixed && !pill && (
+          <motion.button key={'ok' + fixed.id} className="err-pill glass-float" role="status" aria-live="polite"
+            style={{ left: '50%', right: 'auto', x: '-50%', maxWidth: 'calc(100vw - 24px)', padding: '7px 14px 7px 8px', gap: 8, borderRadius: 999 }}
+            initial={{ y: -40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -30, opacity: 0, scale: 0.94 }} transition={spring}
+            onClick={() => { setSel(fixed); setFixed(null); setOpen(true); }}>
+            <span className="err-ico" style={{ width: 28, height: 28, borderRadius: 99, color: HEALED, background: HEALED + '22' }}><CheckCircle2 size={17} /></span>
+            <span className="grow" style={{ minWidth: 0 }}><b>Corrigido automaticamente</b><small>{fixed.healed}</small></span>
+          </motion.button>
+        )}
         {pill && (
           <motion.button key={pill.id} className="err-pill glass-float" role="status"
             initial={{ y: -40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -30, opacity: 0, scale: 0.94 }} transition={spring}
             onClick={() => { setSel(pill); setPill(null); setOpen(true); }}>
-            <span className="err-ico" style={{ color: LOOK[pill.kind].color, background: LOOK[pill.kind].color + '22' }}>{LOOK[pill.kind].icon}</span>
+            <span className="err-ico" style={{ color: look(pill.kind).color, background: look(pill.kind).color + '22' }}>{look(pill.kind).icon}</span>
             <span className="grow"><b>{pill.title}</b><small>{pill.message}</small></span>
             <span className="err-see">Ver</span>
           </motion.button>
@@ -103,16 +137,21 @@ export function ErrorCenter() {
           <div className="empty"><Bug size={26} /><div>Nenhum erro registrado. Tudo limpo.</div></div>
         ) : (
           <div className="err-body">
-            <div className="err-card glass" style={{ ['--tint' as string]: look!.color }}>
+            <div className="err-card glass" style={{ ['--tint' as string]: lk!.color }}>
               <div className="err-head">
-                <span className="err-ico big" style={{ color: look!.color, background: look!.color + '22' }}>{look!.icon}</span>
+                <span className="err-ico big" style={{ color: lk!.color, background: lk!.color + '22' }}>{lk!.icon}</span>
                 <div className="grow">
                   <div className="err-title">{cur.title}</div>
-                  <div className="footnote">{hhmm(cur.at)} · {cur.severity === 'fatal' ? 'grave' : 'leve'} · enviado para correção</div>
+                  <div className="footnote">{when(cur.at)} · {cur.healed ? 'corrigido automaticamente' : cur.severity === 'fatal' ? 'grave' : 'leve'} · enviado para correção</div>
                 </div>
               </div>
               <p className="err-explain">{cur.explain}</p>
               <div className="err-msg mono">{cur.message}</div>
+              {cur.healed && (
+                <div className="err-msg" style={{ marginTop: 8, color: HEALED, display: 'flex', gap: 7, alignItems: 'center' }}>
+                  <CheckCircle2 size={15} /> {cur.healed}{cur.healedAt ? ` · ${when(cur.healedAt)}` : ''}
+                </div>
+              )}
             </div>
 
             <div className="err-actions">
@@ -123,23 +162,25 @@ export function ErrorCenter() {
             <div className="section-title" style={{ fontSize: 15 }}>Log em JSON</div>
             <Json text={json} />
 
-            {list.length > 1 && (
-              <>
-                <div className="section-title" style={{ fontSize: 15 }}>Histórico
-                  <small role="button" onClick={() => run(() => exportJson(`misanthropy-erros-${Date.now()}.json`, reportJson(list)))}>Exportar todos</small>
-                </div>
-                <div className="err-list">
-                  {list.map((r) => (
-                    <button key={r.id} className={'err-row' + (r.id === cur.id ? ' on' : '')} onClick={() => { haptic.select(); setSel(r); }}>
-                      <span className="err-ico" style={{ color: LOOK[r.kind].color, background: LOOK[r.kind].color + '1f' }}>{LOOK[r.kind].icon}</span>
-                      <span className="grow"><b>{r.title}</b><small>{r.message}</small></span>
-                      <span className="footnote mono">{hhmm(r.at)}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            <button className="pill wide" style={{ marginTop: 18 }} onClick={() => { clearReports(); setList([]); setSel(null); toast('Registro limpo'); }}><Trash2 size={15} /> Limpar registro</button>
+            <div className="section-title" style={{ fontSize: 15 }}>Últimos {list.length} incidentes
+              <small role="button" onClick={() => run(() => navigator.clipboard.writeText(plain(list) + '\n\n' + reportJson(list)), 'Histórico copiado')}>Copiar tudo</small>
+            </div>
+            <div className="err-list">
+              {list.map((r) => {
+                const l = look(r.kind);
+                return (
+                  <button key={r.id} className={'err-row' + (r.id === cur.id ? ' on' : '')} onClick={() => { haptic.select(); setSel(r); }}>
+                    <span className="err-ico" style={{ color: r.healed ? HEALED : l.color, background: (r.healed ? HEALED : l.color) + '1f' }}>{r.healed ? <CheckCircle2 size={18} /> : l.icon}</span>
+                    <span className="grow"><b>{r.title}</b><small>{r.healed ? '✓ ' + r.healed : r.message}</small></span>
+                    <span className="footnote mono">{when(r.at)}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="err-actions">
+              <button className="pill big" style={{ flex: 1 }} onClick={() => run(() => exportJson(`misanthropy-erros-${Date.now()}.json`, reportJson(list)))}><Download size={15} /> Exportar todos</button>
+              <button className="pill big danger" style={{ flex: 1 }} onClick={() => { clearReports(); setList([]); setSel(null); toast('Registro limpo'); }}><Trash2 size={15} /> Limpar</button>
+            </div>
           </div>
         )}
       </Sheet>

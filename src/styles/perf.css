@@ -1,0 +1,21 @@
+/* Performance layer (loaded after styles.css). */
+
+/* While something scrolls or a transition runs (<html data-moving>, set by lib/perf.ts), big backdrop
+   blurs would be recomputed every frame over moving content: swap them for an opaque body until it settles. */
+html[data-moving] .glass-float,
+html[data-moving] .err-pill {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background-color: rgba(30,30,34,.94) !important;
+}
+/* Sheets (glass/ui.tsx) only blur once they have settled: data-sheet-moving is set while they slide. */
+[data-sheet-moving] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* JS-driven transforms (motion springs) on non-promoted nodes repaint, and re-run the dock's
+   backdrop filter, on every frame: give them their own layer. */
+.xdock-lens, .dock-ico, .dock-fab, .inline-title { will-change: transform; }
+
+/* Off-screen rows of long lists skip layout/paint until they come near the viewport. */
+.vd-row { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+
+/* Lite tier: no expensive decorative filters at all. */
+html[data-tier='lite'] .glass-float, html[data-tier='lite'] .lg, html[data-tier='lite'] .blur-bg { box-shadow: none !important; }
+html[data-tier='lite'] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

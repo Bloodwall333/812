@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { AtSign, Camera, Copy, Check, Image as ImageIcon, PenLine, Play, Plus, RotateCw, Trash2, Type, X } from 'lucide-react';
+import { AtSign, Camera, Copy, Check, Image as ImageIcon, PenLine, Play, Plus, RotateCw, Trash2, Type, UserRound, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../assets/logo.webp';
@@ -58,7 +58,7 @@ function ProfileForm({ initial, onDone, submitLabel }: { initial: P | null; onDo
   return (
     <div className="pf-form">
       <button className="pf-avatar-pick" onClick={() => pick.current?.click()} aria-label="Escolher foto de perfil">
-        {preview ? <span className="avatar ring" style={{ width: 104, height: 104 }}><img src={preview} alt="" /></span> : <Avatar p={initial ? { ...initial, nickname: nick || initial.nickname } : { id: 'new', username: name, nickname: nick || '?', bio: '', avatar_path: null }} size={104} ring />}
+        {preview ? <span className="avatar ring" style={{ width: 104, height: 104 }}><img src={preview} alt="" /></span> : !initial && !nick && !name ? <span className="avatar ring pf-avatar-empty" style={{ width: 104, height: 104 }}><UserRound size={40} strokeWidth={1.6} /></span> : <Avatar p={initial ? { ...initial, nickname: nick || initial.nickname } : { id: 'new', username: name, nickname: nick, bio: '', avatar_path: null }} size={104} ring />}
         <span className="pf-avatar-badge"><Camera size={16} /></span>
       </button>
       <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => {

@@ -74,8 +74,11 @@ export function Sheet({
   const y = useMotionValue(0);
   const scrim = useTransform(y, [0, 400], [1, 0]);
   const reduced = useReducedMotion();
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetMoving = (on: boolean) => { const el = sheetRef.current; if (el) el.toggleAttribute('data-sheet-moving', on); };
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (info.offset.y > 120 || info.velocity.y > 700) onClose();
+    else sheetMoving(false);
   };
   return createPortal(
     <AnimatePresence>
@@ -95,6 +98,12 @@ export function Sheet({
             drag="y" dragControls={controls} dragListener={false}
             dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.04, bottom: 0.9 }}
             onDragEnd={onDragEnd}
+            // the backdrop blur is recomputed every frame while the sheet slides: blur only once settled
+            data-sheet-moving=""
+            onAnimationStart={() => sheetMoving(true)}
+            onAnimationComplete={() => sheetMoving(false)}
+            onDragStart={() => sheetMoving(true)}
+            ref={sheetRef}
             style={{
               y, position: 'absolute', left: 6, right: 6, bottom: 6,
               height: height === 'full' ? 'calc(100% - var(--sat) - 18px)' : height,
@@ -231,9 +240,10 @@ export function Segmented<T extends string>({
       <motion.div
         aria-hidden
         initial={false}
-        animate={{ left: `calc(${(index / n) * 100}% + ${4 - (index / n) * 8}px)` }}
+        animate={{ x: `${index * 100}%` }}
         transition={spring}
-        style={{ position: 'absolute', top: 4, bottom: 4, width: `calc(${100 / n}% - ${8 / n}px)` }}
+        // transform, not `left`: the lens slides on the compositor instead of a layout per frame
+        style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: `calc(${100 / n}% - ${8 / n}px)`, willChange: 'transform' }}
       >
         <div style={{ width: '100%', height: '100%', borderRadius: 999, background: 'radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.24), rgba(255,255,255,.1) 65%)', boxShadow: 'inset 0 1px 1px rgba(255,255,255,.2), 0 2px 10px rgba(0,0,0,.35)' }} />
       </motion.div>

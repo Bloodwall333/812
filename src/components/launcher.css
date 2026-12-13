@@ -1,0 +1,23 @@
+/* launcher deck: overrides the base .ln-* rules in styles.css (pull-to-cycle, zoom-to-open) */
+.launcher { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; will-change: opacity; }
+.launcher .ln-stack { width: min(58vw, 290px); height: min(56vh, 540px); margin: 0 0 18px; }
+.launcher .ln-card { transform-origin: 50% 50%; will-change: transform, opacity; backface-visibility: hidden; -webkit-backface-visibility: hidden; contain: layout paint; }
+.launcher .ln-card:focus-visible { outline: 2px solid rgba(255,255,255,.85); outline-offset: 3px; }
+/* entry: blur → sharp only for the first ~300 ms, as a CSS (compositor) animation; never re-runs */
+.launcher .ln-card.ln-in { animation: ln-focus .32s cubic-bezier(.2,.7,.3,1) backwards; }
+@keyframes ln-focus { from { filter: blur(12px); } to { filter: blur(0); } }
+.ln-shade { position: absolute; inset: 0; z-index: 3; display: block; background: #000; pointer-events: none; will-change: opacity; }
+
+.ln-pills { position: absolute; left: 0; right: 0; bottom: calc(var(--sab, 0px) + 34px); display: flex; justify-content: center; gap: 8px; }
+.ln-pill { position: relative; min-width: 76px; height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: rgba(255,255,255,.07);
+  color: rgba(235,235,245,.6); font: inherit; font-size: 13.5px; font-weight: 650; letter-spacing: -.005em; cursor: pointer; overflow: hidden;
+  -webkit-tap-highlight-color: transparent; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12); }
+.ln-pill-on { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: #fff; color: #000; will-change: opacity; }
+.ln-pill:focus-visible { outline: 2px solid rgba(255,255,255,.85); outline-offset: 2px; }
+.launcher .ln-hint { pointer-events: none; }
+
+/* chrome arrives once the deck has landed (CSS, so it never fights the zoom's inline opacity) */
+.launcher .ln-pill, .launcher .ln-hint { animation: ln-rise .45s .42s cubic-bezier(.2,.7,.3,1) backwards; }
+@keyframes ln-rise { from { opacity: 0; transform: translateY(8px); } }
+
+@media (prefers-reduced-motion: reduce) { .launcher .ln-card.ln-in, .launcher .ln-pill, .launcher .ln-hint { animation: none; } }

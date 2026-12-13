@@ -2,14 +2,14 @@
  * Error capture for everyone who runs the app. Catches crashes (window errors, unhandled promise
  * rejections, React render failures), freezes (long main-thread tasks, stalled frames) and slow or
  * failing calls to the Misanthropy backend. Each report:
- *  - is kept on the device (last 40, localStorage) so it can be read and exported as JSON;
+ *  - is kept on the device (last 50, localStorage) so it can be read and exported as JSON;
  *  - is shown on screen (ErrorCenter): fatal ones open the panel, minor ones show a small pill;
  *  - is sent to the backend table mz_errors (write-only from the app), so problems can be fixed
  *    without asking anyone to reproduce them.
  * No supabase-js here: plain fetch keeps this in the first chunk and working even if that fails.
  */
 
-export type ErrKind = 'crash' | 'promise' | 'render' | 'latency' | 'network' | 'freeze' | 'realtime';
+export type ErrKind = 'crash' | 'promise' | 'render' | 'latency' | 'network' | 'freeze' | 'realtime' | 'quota' | 'chunk' | 'native' | 'storage';
 export type Severity = 'minor' | 'fatal';
 export interface ErrReport {
   id: string;
@@ -22,6 +22,9 @@ export interface ErrReport {
   stack?: string;
   data?: Record<string, unknown>;
   app: Record<string, unknown>;
+  /** set when the app fixed it by itself (see heal.ts): what was done */
+  healed?: string;
+  healedAt?: string;
 }
 
 declare const __APP_VERSION__: string;
@@ -44,18 +47,28 @@ const EXPLAIN: Record<ErrKind, { title: string; explain: string }> = {
   network: { title: 'Falha de conexão', explain: 'Não deu para falar com o servidor. Verifique a internet; o app tenta de novo sozinho onde dá.' },
   freeze: { title: 'Travada na interface', explain: 'O app ficou sem responder por um instante (trabalho pesado na tela). Se acontecer sempre no mesmo lugar, o relatório mostra onde.' },
   realtime: { title: 'Chat ao vivo caiu', explain: 'A conexão em tempo real do chat público caiu. O app reconecta sozinho e busca o que você perdeu.' },
+  quota: { title: 'Armazenamento cheio', explain: 'O espaço do app no aparelho encheu. O app apaga só caches (feeds, prévias, listas baixadas) e tenta salvar de novo; seus dados nunca são apagados.' },
+  chunk: { title: 'Parte do app não carregou', explain: 'Um pedaço do app (normalmente logo depois de uma atualização) não foi encontrado. O app recarrega sozinho uma vez para pegar a versão nova.' },
+  native: { title: 'Recurso do aparelho falhou', explain: 'Um recurso do Android (arquivos, notificações, compartilhar…) recusou o pedido. O resto do app segue normal.' },
+  storage: { title: 'Dados corrompidos', explain: 'Uma cópia salva estava ilegível. O app recupera da cópia de segurança mais recente e avisa aqui.' },
 };
 
 let reports: ErrReport[] = (() => { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { return []; } })();
+const KEEP = 50;
 const listeners = new Set<(r: ErrReport) => void>();
+const byKey = new Map<string, ErrReport>();
 const recent = new Map<string, number>();
 let outbox: ErrReport[] = [];
 let sendTimer: ReturnType<typeof setTimeout> | undefined;
 let rawFetch: typeof fetch = (...a) => fetch(...a);
 
 export const getReports = () => reports;
-export const onReport = (fn: (r: ErrReport) => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
-export function clearReports() { reports = []; try { localStorage.removeItem(STORE); } catch { /* ignore */ } }
+/** Every incident as it happens, and again when it gets fixed (`r.healed` set). Returns the unsubscribe. */
+export const subscribeIncidents = (fn: (r: ErrReport) => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+export const onReport = subscribeIncidents;
+const emit = (r: ErrReport) => listeners.forEach((fn) => { try { fn(r); } catch { /* a listener must not break reporting */ } });
+const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(reports)); } catch { /* full: keep in memory */ } };
+export function clearReports() { reports = []; byKey.clear(); recent.clear(); try { localStorage.removeItem(STORE); } catch { /* ignore */ } }
 
 function appInfo(): Record<string, unknown> {
   const nav = navigator as Navigator & { connection?: { effectiveType?: string; downlink?: number; rtt?: number }; deviceMemory?: number };
@@ -106,7 +119,8 @@ export function report(kind: ErrKind, err: unknown, data?: Record<string, unknow
   const message = (e?.message ?? (typeof err === 'string' ? err : JSON.stringify(err ?? null))) || 'sem mensagem';
   const key = kind + '|' + message.slice(0, 120);
   const now = Date.now();
-  if ((recent.get(key) ?? 0) > now - 30_000) return null; // same thing twice in 30 s: one report
+  // same thing twice in 30 s: one report (the earlier one is returned so it can still be marked healed)
+  if ((recent.get(key) ?? 0) > now - 30_000) return byKey.get(key) ?? null;
   recent.set(key, now);
   const sev: Severity = severity ?? (kind === 'crash' || kind === 'render' ? 'fatal' : 'minor');
   const r: ErrReport = {
@@ -116,12 +130,42 @@ export function report(kind: ErrKind, err: unknown, data?: Record<string, unknow
     message: (e?.name && e.name !== 'Error' ? e.name + ': ' : '') + message,
     stack: e?.stack, data, app: appInfo(),
   };
-  reports = [r, ...reports].slice(0, 40);
-  try { localStorage.setItem(STORE, JSON.stringify(reports)); } catch { /* full: keep in memory */ }
-  listeners.forEach((fn) => fn(r));
+  byKey.set(key, r);
+  reports = [r, ...reports].slice(0, KEEP);
+  keep();
+  emit(r);
   outbox.push(r);
   sendTimer ??= setTimeout(ship, 1500);
   return r;
+}
+
+/** The app fixed this one by itself: recorded on the report (and in the copy still waiting to be sent). */
+export function markHealed(r: ErrReport | null | undefined, how: string) {
+  if (!r || r.healed) return r ?? null;
+  r.healed = how;
+  r.healedAt = new Date().toISOString();
+  r.severity = 'minor';
+  const i = reports.findIndex((x) => x.id === r.id);
+  if (i >= 0) reports[i] = r;
+  keep();
+  emit(r);
+  return r;
+}
+
+/** Report and mark fixed in one go. */
+export const reportHealed = (kind: ErrKind, err: unknown, how: string, data?: Record<string, unknown>) =>
+  markHealed(report(kind, err, data, 'minor'), how);
+
+/** heal.ts plugs in here: names what went wrong and, where it can, fixes it (sync or async). */
+export type HealHook = (err: unknown, source: 'error' | 'rejection') => { kind: ErrKind; severity?: Severity; heal?: () => string | null | Promise<string | null> } | null;
+let healHook: HealHook | null = null;
+export function setHealHook(h: HealHook | null) { healHook = h; }
+function capture(err: unknown, source: 'error' | 'rejection', fallback: ErrKind, data?: Record<string, unknown>) {
+  let h: ReturnType<HealHook> = null;
+  try { h = healHook?.(err, source) ?? null; } catch { /* classification is best effort */ }
+  const r = report(h?.kind ?? fallback, err, data, h?.severity);
+  if (!h?.heal) return;
+  Promise.resolve().then(h.heal).then((how) => { if (how) markHealed(r, how); }).catch(() => { /* healing must never cause more reports */ });
 }
 
 /** Wraps fetch: times every call to our backend, reports slow and failing ones. Other hosts (search
@@ -181,12 +225,12 @@ export function installErrorCapture() {
   window.addEventListener('error', (ev) => {
     if (!(ev instanceof ErrorEvent) || !ev.message) return; // resource load errors (img/video) are handled in place
     if (/ResizeObserver loop/.test(ev.message)) return; // benign browser noise
-    report('crash', ev.error ?? ev.message, { source: ev.filename, line: ev.lineno, col: ev.colno });
+    capture(ev.error ?? ev.message, 'error', 'crash', { source: ev.filename, line: ev.lineno, col: ev.colno });
   });
   window.addEventListener('unhandledrejection', (ev) => {
     const r = ev.reason as { name?: string } | undefined;
     if (r?.name === 'AbortError') return;
-    report('promise', ev.reason);
+    capture(ev.reason, 'rejection', 'promise');
   });
   watchFetch();
   watchFreezes();
