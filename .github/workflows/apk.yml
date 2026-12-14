@@ -172,6 +172,8 @@ jobs:
             exit 1
           fi
           echo "source=$SRC" >> "$GITHUB_OUTPUT"
+          CERT=$(LC_ALL=C keytool -J-Duser.language=en -list -v -keystore "$K/release.jks" -storepass:file "$K/pass" -alias app812 2>/dev/null | awk '/SHA256:/{gsub(":","",$2);print tolower($2)}')
+          test "$CERT" = "$SIGNING_CERT_SHA256" || { echo "::error::Chave divergente do certificado oficial. Compilação interrompida."; exit 1; }
           P="$(cat "$K/pass")"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=app812\nkeyPassword=%s\n' "$K/release.jks" "$P" "$P" > android/keystore.properties
 
@@ -248,6 +250,9 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Validar serviços e flags em produção
+        run: node scripts/check-edge.mjs
 
       - name: Tag ainda livre?
         id: tagfree

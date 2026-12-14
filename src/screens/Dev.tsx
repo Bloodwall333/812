@@ -1,3 +1,4 @@
+import {useJump} from '../lib/useJump';
 import {useState,useEffect,useRef} from 'react';
 import {motion,useReducedMotion} from 'motion/react';
 import {edge} from '../lib/edge';
@@ -25,7 +26,7 @@ export default function Dev(){
  const [tab,choose]=useState('Em alta'),[topic,filter]=useState(''),[language,lang]=useState(''),[days,period]=useState(7),[index,at]=useState(0),[seq,refresh]=useState(0),[busy,setBusy]=useState(true),[error,fail]=useState('');
  const [deck,fill]=useState<Repo[]>([]),[saved,fav]=useState<Repo[]>([]),[mine,own]=useState<Mine[]>([]),[releases,versions]=useState<Release[]>([]),[bots,monitor]=useState<Bot[]>([]),[usage,report]=useState(''),[notes,change]=useState<{id:string;payload:Prompt}[]>([]),[edit,write]=useState(blank),[q,search]=useState('');
  const reduce=useReducedMotion(),touch=useRef(0);
- useEffect(()=>{const id=sessionStorage.getItem('812.dev');if(id){choose(id==='repos'?'Salvos':'Prompts');sessionStorage.removeItem('812.dev')}},[]);
+ useJump(true,'dev',id=>choose(id==='repos'?'Salvos':'Prompts'));
  useEffect(()=>{
   const c=new AbortController(),s=c.signal;setBusy(true);fail('');at(0);
   async function run(){

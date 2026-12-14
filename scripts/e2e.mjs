@@ -338,6 +338,25 @@ try {
   check('reabre documento de projeto',await p.getByText('Energia solar: estudo',{exact:true}).isVisible());
   await p.context().close();
 
+  p=await page({hasTouch:true});
+  await p.addInitScript(()=>localStorage.setItem('812.features',JSON.stringify({cinema:true,kit_v2:true,calistenia:true,dev:true,busca_universal:true})));
+  await p.goto(url);await enter(p);
+  const target=p.locator('.tabbar .pf-row > button').first(),box=await target.boundingBox();
+  await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();await p.waitForTimeout(650);await p.mouse.up();
+  const field=p.getByLabel('Buscar no aparelho');
+  await field.waitFor({timeout:4000});
+  await field.fill('Gerador de senha');
+  await p.locator('.universal section button').first().waitFor();
+  check('segurar dock abre a busca e localiza o Kit',await p.locator('.universal mark').first().isVisible());
+  await p.getByRole('button',{name:'Fechar',exact:true}).last().click();
+  await field.waitFor({state:'hidden'});
+  const touch=await p.context().newCDPSession(p);
+  for(const [type,y] of [['touchStart',12],['touchMove',48],['touchMove',110],['touchEnd',0]])await touch.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:155,y}]:[]});
+  await field.waitFor({timeout:4000});check('gota de vidro na borda superior',await field.isVisible());
+  await field.fill('Diagnostico');
+  await p.locator('.universal section button').first().waitFor();
+  check('sem lupa no topo da busca',await p.locator('.universal svg').count()===0);
+  await p.context().close();
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));
 } catch (e) {
   console.error(e);

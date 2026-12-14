@@ -1,3 +1,4 @@
+import {useJump} from '../lib/useJump';
 import {useEffect,useState} from 'react';
 import {edge} from '../lib/edge';
 import {details,duration,label,picture,seconds,thumb,videoURL,videosFor,type Details,type Item,type Kind,type Video} from '../lib/catalogue';
@@ -13,6 +14,7 @@ const offers={flatrate:'Assinatura',rent:'Aluguel',buy:'Compra',free:'Grátis',a
 const key=(d:Item)=>d.media_type+':'+d.id;
 export default function Cinema(){
  const [tab,select]=useState('Cinema'),[shelf,setShelf]=useState<{name:string;items:Item[]}[]>([]),[query,type]=useState(''),[q,search]=useState(''),[busy,load]=useState(true),[error,fail]=useState(''),[current,show]=useState<Item>(),[detail,set]=useState<Details>(),[videos,watch]=useState<Video[]>([]),[list,save]=useState<Saved[]>([]),[retry,again]=useState(0);
+ useJump(true,'cinema',key=>{const [media_type,id]=key.split(':');if((media_type==='tv'||media_type==='movie')&&/^\d+$/.test(id)){select('Cinema');show({media_type,id:Number(id)})}});
  useEffect(()=>{const c=new AbortController(),signal=c.signal;fail('');load(true);set(undefined);
  async function run(){
   const saved=await movies.list({limit:100});if(signal.aborted)return;save(saved.map(r=>r.payload));

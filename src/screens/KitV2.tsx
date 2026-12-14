@@ -1,3 +1,4 @@
+import {useJump} from '../lib/useJump';
 import {useEffect,useRef,useState} from 'react';
 import {Wrench} from '@phosphor-icons/react/Wrench';
 import {SearchField,DesignState} from '../components/DesignSystem';
@@ -20,7 +21,8 @@ export default function KitV2({active}:{active:boolean}){
  const refresh=async()=>{try{remember((await db.list({limit:20})).map(r=>r.payload));star((await fav.list()).map(r=>r.id))}catch{fail('Histórico indisponível.')}};
  function reset(){controller.current?.abort();load(false);setResult(undefined);setOutput(undefined);fail('')}
  function open(t?:Tool,value?:string){reset();select(t);type(value??t?.exemplo??'');document.querySelector('#pane-kit .screen')?.scrollTo(0,0)}
- useEffect(()=>{if(active){void refresh();const id=sessionStorage.getItem('812.tool');if(id){sessionStorage.removeItem('812.tool');open(registry.find(t=>t.id===id))}}else open();return()=>controller.current?.abort()},[active]);
+ useEffect(()=>{if(active){void refresh();}else open();return()=>controller.current?.abort()},[active]);
+ useJump(active,'tool',id=>open(registry.find(t=>t.id===id)));
  const file=selected?.entrada==='arquivo'||selected?.entrada==='imagem';
  async function run(auto=false){
   if(!selected)return;

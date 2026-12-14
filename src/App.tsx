@@ -8,6 +8,8 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
+const Universal=lazy(()=>import('./components/Universal'));
+const ClassicKit=lazy(()=>loadVoid().then(m=>({default:m.Kit})));
 const Dev=lazy(()=>import('./screens/Dev'));
 const Cinema=lazy(()=>import('./screens/Cinema'));
 const Intelligence = lazy(() => import('./screens/Intelligence'));
@@ -314,7 +316,7 @@ export default function App() {
                     {id === 'pesquisa' && <Research active={on} />}
                     {id === 'notas' && <Notes active={on} />}
                     {id === 'dash' && <Dashboard active={on} goTo={go} />}
-                    {id === 'kit' && <Kit active={on} />}
+                    {id === 'kit' && (flags.kit_v2?<Kit active={on} />:<ClassicKit active={on}/> )}
                     {id === 'files' && <Files active={on} />}
                     {id === 'studio' && <Studio />}
                     {id === 'osint' && <Osint active={on} />}
@@ -338,6 +340,7 @@ export default function App() {
         <SaveErrorWatch />
         <SystemBridge go={go} />
         <SocialBridge go={go} />
+        {flags.busca_universal&&<Suspense fallback={null}><Universal go={go} settings={openSettings}/></Suspense>}
         <ErrorCenter />
         {intro && <Intro onDone={endIntro} />}
     </OverlayProvider>

@@ -61,7 +61,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   const space = spaceOf(tab);
   // the last button walks the spaces in order: Casa → Social → Void → Casa
   const other = SPACES[(SPACES.findIndex((s) => s.id === space) + 1) % SPACES.length];
-  const {cinema,dev}=useFlags();
+  const {cinema,dev,busca_universal}=useFlags();
   const items = TABS.filter((t) => t.space === space&&(t.id!=='dev'||dev)&&(t.id!=='cinema'||cinema));
   const scrolling = useDockCollapsed();
   const chat = tab === 'chat' && !launcher;
@@ -112,17 +112,22 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
     engine.current=dock;
     const swap=dock.el.querySelectorAll('button')[items.length];
     swap.classList.add('swap');
-    const stop=()=>clearTimeout(hold.current);
+    let start=0,top=0;const stop=()=>clearTimeout(hold.current);
     dock.el.addEventListener('pointerdown',e=>{
-      held.current=false;stop();
+      held.current=false;stop();start=e.clientX;top=e.clientY;
       if(swap.contains(e.target as Node)) hold.current=window.setTimeout(()=>{
         held.current=true;haptic.medium();onLauncher();
       },420);
+      else if(busca_universal) hold.current=window.setTimeout(()=>{
+        held.current=true;
+        dock.el.dispatchEvent(new PointerEvent('pointercancel',{pointerId:e.pointerId}));
+        window.dispatchEvent(new Event('812:find'))
+      },450);
     });
     for(const event of ['pointerup','pointercancel','lostpointercapture']) dock.el.addEventListener(event,stop);
-    dock.el.addEventListener('pointermove',e=>{if(e.clientX<swap.getBoundingClientRect().left)stop()});
+    dock.el.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-start,e.clientY-top)>12)stop()});
     return ()=>{stop();dock.destroy();engine.current=null};
-  },[space,launcher,cinema,dev]);
+  },[space,launcher,cinema,dev,busca_universal]);
   useLayoutEffect(()=>{engine.current?.select(idx)},[space,idx,launcher]);
 
   return (

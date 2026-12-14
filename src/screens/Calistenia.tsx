@@ -1,3 +1,4 @@
+import {useJump} from '../lib/useJump';
 import Workout,{History,Muscles} from './Workout';
 import {advance,workouts,plans,loads,pains,moves,nameOf,type Log} from '../lib/calistenia/work';
 import type {Block} from '../lib/calistenia/rotina';
@@ -31,7 +32,9 @@ export default function Calistenia(){
   const routine=(await plans.list()).find(r=>r.id==='week')?.payload.days;if(routine)setPlan(routine);
   exclude((await pains.list()).map(x=>x.payload).filter(p=>p.at>Date.now()-7*86400000).map(p=>p.region));
  }
- useEffect(()=>{void sync().catch(()=>setError('Falha ao ler treinos.'));const chosen=sessionStorage.getItem('812.exercise');if(chosen){setChosen(chosen);sessionStorage.removeItem('812.exercise')}},[]);
+ useEffect(()=>{void sync().catch(()=>setError('Falha ao ler treinos.'));},[]);
+ useJump(true,'exercise',id=>{setChosen(id);setTab('biblioteca')});
+ useJump(true,'skill',id=>{setNode(id);setTab('skills')});
  function allowed(id:string){return !loads(id).some(m=>blocked.includes(m))}
  function finish(items:Log[]){
   train(undefined);

@@ -1,3 +1,6 @@
+import {useJump} from '../lib/useJump';
+import {useEffect} from 'react';
+import {useFlags} from '../lib/flags';
 import { AnimatePresence, motion } from 'motion/react';
 import { CalendarDots } from '@phosphor-icons/react/CalendarDots';
 import { Check } from '@phosphor-icons/react/Check';
@@ -39,6 +42,9 @@ export function Training({ active }: { active: boolean }) {
   const [taskText, setTaskText] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [calisteniaOpen, setCalisteniaOpen] = useState(false);
+  const {calistenia}=useFlags();
+  useJump(active,'session',id=>{const edit=sessions.find(x=>x.id===id);if(edit)setSheet({edit})});
+  useEffect(()=>{if(!active)return;const show=()=>{if(sessionStorage.getItem('812.exercise')||sessionStorage.getItem('812.skill'))setCalisteniaOpen(true)};show();window.addEventListener('812:jump',show);return()=>window.removeEventListener('812:jump',show)},[active]);
   const confirm = useConfirm();
 
   useFab('treino', () => setSheet({}));
@@ -104,8 +110,8 @@ export function Training({ active }: { active: boolean }) {
   return (
     <Screen active={active} title="Treino" glow="#30D158"
       subtitle={sessions.length ? `${stats.streak > 0 ? pl(stats.streak, 'dia seguido', 'dias seguidos') : 'Sequência zerada'} · ${stats.week} de ${goal} nesta semana` : 'Registre o primeiro treino para começar a sequência'}>
-      <button className="card" style={{width:'100%',textAlign:'left'}} aria-expanded={calisteniaOpen} onClick={()=>setCalisteniaOpen(v=>!v)}><b>Calistenia</b><p className="footnote">Biblioteca, habilidades e rotina</p></button>
-      {calisteniaOpen && active && <Suspense fallback={<DesignState kind="loading" compact/>}><Calistenia /></Suspense>}
+      {calistenia&&<button className="card" style={{width:'100%',textAlign:'left'}} aria-expanded={calisteniaOpen} onClick={()=>setCalisteniaOpen(v=>!v)}><b>Calistenia</b><p className="footnote">Biblioteca, habilidades e rotina</p></button>}
+      {calistenia && calisteniaOpen && active && <Suspense fallback={<DesignState kind="loading" compact/>}><Calistenia /></Suspense>}
       {/* belt */}
       <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setBeltOpen(true)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>

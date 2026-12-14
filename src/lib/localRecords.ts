@@ -12,6 +12,8 @@ export interface RecordRepository<T extends RecordValue> {
   clear(): Promise<void>;
 }
 interface NativeRecords {
+  indexDocuments(o:{documents:unknown[];begin:boolean;end:boolean}):Promise<void>;
+  lookup(o:{query:string}):Promise<{ids:string[]}>;
   capabilities(): Promise<StorageCapabilities>;
   put(options: { collection: Collection; id: string; payload: string }): Promise<void>;
   list(options: { collection: Collection; limit: number; offset: number }): Promise<{rows: {id: string; payload: string; updated: number}[]}>;
@@ -23,7 +25,7 @@ interface NativeSecrets {
   get(options: { name: string }): Promise<{ found: boolean; value?: string }>;
   remove(options: { name: string }): Promise<void>;
 }
-const records = registerPlugin<NativeRecords>('LocalRecords');
+export const records = registerPlugin<NativeRecords>('LocalRecords');
 const secrets = registerPlugin<NativeSecrets>('Secrets');
 const native = () => Capacitor.getPlatform() === 'android';
 const memory = new Map<Collection, Map<string, {id: string; payload: string; updated: number}>>();
@@ -48,11 +50,12 @@ export async function storageCapabilities(): Promise<StorageCapabilities> {
 export function createRepository<T extends RecordValue>(collection: Collection): RecordRepository<T> {
   if (!memory.has(collection)) memory.set(collection, new Map());
   const local = memory.get(collection)!;
+  const notify=()=>{if(typeof window!=='undefined'&&['prompts','repos','cinema'].includes(collection))window.dispatchEvent(new Event('812:records'))};
   return {
     async put(id, value) {
       validId(id);
       const payload = encode(value);
-      if (native()) return records.put({collection,id,payload});
+      if (native()) {await records.put({collection,id,payload});notify();return}notify();
       local.set(id, {id,payload,updated:Date.now()});
     },
     async list(page) {
@@ -66,11 +69,11 @@ export function createRepository<T extends RecordValue>(collection: Collection):
     },
     async remove(id) {
       validId(id);
-      if (native()) return records.remove({collection,id});
+      if (native()) {await records.remove({collection,id});notify();return}notify();
       local.delete(id);
     },
     async clear() {
-      if (native()) return records.clear({collection});
+      if (native()) {await records.clear({collection});notify();return}notify();
       local.clear();
     }
   };
