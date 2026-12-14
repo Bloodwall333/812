@@ -22,7 +22,7 @@ export function Clips({active}:{active:boolean}){
   return <Screen active={active} title="Clipes" subtitle="Brasil · A partir de 12 minutos" glow="#584b75">
     <form style={{display:'flex',borderRadius:32,background:'#19191d',padding:12}} onSubmit={e=>{e.preventDefault();open(query)}}>
       <input aria-label="Buscar vídeos longos" placeholder="Pesquisar um tema" maxLength={100} value={query} onChange={e=>set(e.target.value)} style={{background:'transparent',border:0,color:'white',fontSize:16,flex:1,minWidth:0,paddingLeft:8}}/>
-      <button aria-label="Pesquisar" type="submit"><Search size={22}/></button>
+      <button aria-label="Pesquisar vídeos longos" type="submit"><Search size={22}/></button>
     </form>
     {error&&<p role="alert">Abra no aplicativo Android atualizado para reproduzir.</p>}
     <p style={{fontSize:13,color:'#aaaab4',lineHeight:1.5}}>Legendas em português quando disponíveis no player.</p>

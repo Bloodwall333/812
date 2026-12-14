@@ -83,12 +83,12 @@ try {
   // 2. Search survives switching sections
   await nav(p, 'Looksmax');
   await p.waitForTimeout(300);
-  await p.getByLabel('Pesquisar', { exact: true }).fill('minoxidil');
-  await p.getByLabel('Pesquisar', { exact: true }).press('Enter');
+  await p.getByRole('textbox', { name: 'Pesquisar', exact: true }).fill('minoxidil');
+  await p.getByRole('textbox', { name: 'Pesquisar', exact: true }).press('Enter');
   await p.waitForTimeout(400);
   await p.getByRole('tab', { name: 'Protocolos' }).click();
   await p.getByRole('tab', { name: 'Pesquisa', exact: true }).click();
-  check('busca sobrevive à troca de seção', (await p.getByLabel('Pesquisar', { exact: true }).inputValue()) === 'minoxidil');
+  check('busca sobrevive à troca de seção', (await p.getByRole('textbox', { name: 'Pesquisar', exact: true }).inputValue()) === 'minoxidil');
 
   // 3. Notes: create, type, persists after reload
   await nav(p, 'Notas');
@@ -231,6 +231,7 @@ try {
   await p.waitForTimeout(1300);
   await enter(p);
   await nav(p,'Clipes');
+  check('Clipes possui controles de pesquisa acessíveis', await p.getByRole('textbox', { name: 'Buscar vídeos longos', exact: true }).isVisible() && await p.getByRole('button', { name: 'Pesquisar vídeos longos', exact: true }).isVisible());
   check('Clipes longos sem redes sociais',await p.getByText('Filosofia',{exact:true}).isVisible() && !(await p.locator('iframe[src*="tiktok"],iframe[src*="instagram"]').count()));
   await p.context().close();
 
