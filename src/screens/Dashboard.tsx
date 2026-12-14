@@ -22,7 +22,7 @@ export function Dashboard({ active, goTo }: { active: boolean; goTo: (t: TabId) 
         <motion.button className="dash-tile dash-clips" {...tile(0)} whileTap={{ scale: 0.98 }} onClick={() => go('clips')}>
           <div className="dash-mosaic">{soc.thumbs.map((t, i) => <img key={i} src={t} alt="" decoding="async" />)}</div>
           <div className="dash-shade" />
-          <div className="dash-cap"><Clapperboard size={18} /><b>Clipes</b><span>Para você · Pesquisar</span><ArrowUpRight size={18} className="dash-go" /></div>
+          <div className="dash-cap"><Clapperboard size={18} /><b>Clipes</b><span>Vídeos longos · Brasil</span><ArrowUpRight size={18} className="dash-go" /></div>
         </motion.button>
         <motion.button className="dash-tile dash-chat" {...tile(1)} whileTap={{ scale: 0.98 }} onClick={() => go('chat')}>
           <div className="dash-cap"><MessageCircle size={18} /><b>Chat</b><ArrowUpRight size={18} className="dash-go" /></div>

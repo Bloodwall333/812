@@ -35,3 +35,6 @@
 -keep class androidx.work.impl.WorkDatabase_Impl$* { *; }
 -keep class * extends androidx.room.RoomDatabase { *; }
 -keepnames class dev.lelonio.square.ui.VideoActivity
+
+-keep class com.termux.terminal.JNI { *; }
+-keepnames class app.oitodoze.app812.ConsoleActivity

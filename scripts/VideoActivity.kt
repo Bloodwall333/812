@@ -156,7 +156,8 @@ class VideoActivity : ComponentActivity() {
         var login by remember {mutableStateOf(false)}
         var page by rememberSaveable {mutableIntStateOf(0)}
         var input by rememberSaveable {mutableStateOf("")}
-        var term by rememberSaveable {mutableStateOf("Em alta Brasil")}
+        val topic=intent.getStringExtra("topic")
+        var term by rememberSaveable {mutableStateOf(topic ?: "Em alta Brasil")}
         var retry by remember {mutableIntStateOf(0)}
         var busy by remember {mutableStateOf(false)}
         var titles by remember {mutableStateOf(emptyList<Film>())}
@@ -202,7 +203,10 @@ class VideoActivity : ComponentActivity() {
                                 val id=it.uri.substringAfterLast(':')
                                 if(!keyPattern.matches(id)) null else Film(id,it.name,it.artist,it.artworkUrl,it.durationMs/1000)
                             }.distinctBy {it.id}
-                            else -> runInterruptible {searchFilms(term)}
+                            else -> runInterruptible {
+                                if(topic==null) searchFilms(term)
+                                else searchFilms("$term Brasil português completo").filter{it.seconds>=720}
+                            }
                         }
                     }
                     busy=false
@@ -231,7 +235,7 @@ class VideoActivity : ComponentActivity() {
             }
             playing?.let { f ->
                 Box(if(full) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(16f/9).clip(RoundedCornerShape(18.dp))) {
-                    key(f.id){Viewer(f)}
+                    key(f.id){if(topic!=null && page==0)EmbeddedVideo(f.id) else Viewer(f)}
                 }
                 if(!full) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Text(f.title,Modifier.weight(1f),color=white,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
@@ -384,7 +388,7 @@ class VideoActivity : ComponentActivity() {
                 val html="""<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
                     <style>*{margin:0;border:0}iframe{position:fixed;inset:0;width:100%;height:100%}</style>
                     <iframe allow="autoplay; encrypted-media; fullscreen" allowfullscreen
-                    src="https://www.youtube.com/embed/$id?playsinline=1&amp;autoplay=1&amp;fs=0&amp;origin=$origin"></iframe>"""
+                    src="https://www.youtube.com/embed/$id?playsinline=1&amp;autoplay=1&amp;cc_load_policy=1&amp;cc_lang_pref=pt&amp;hl=pt-BR&amp;fs=0&amp;origin=$origin"></iframe>"""
                 loadDataWithBaseURL("$origin/",html,"text/html","UTF-8",null)
             }
         }

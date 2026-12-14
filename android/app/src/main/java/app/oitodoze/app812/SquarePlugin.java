@@ -10,6 +10,12 @@ import java.io.File;
 
 @CapacitorPlugin(name="SquareMusic")
 public class SquarePlugin extends Plugin {
+    @PluginMethod public void console(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            getActivity().startActivity(new Intent(getActivity(),ConsoleActivity.class));
+            call.resolve();
+        });
+    }
     @PluginMethod public void open(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             try {
@@ -30,6 +36,8 @@ public class SquarePlugin extends Plugin {
             try {
                 Intent intent = new Intent(getActivity(), dev.lelonio.square.ui.VideoActivity.class);
                 if (id != null) intent.putExtra("video", id);
+                String topic=call.getString("topic");
+                if(topic!=null && topic.length()<=160) intent.putExtra("topic",topic);
                 getActivity().startActivity(intent);
                 call.resolve();
             } catch (RuntimeException e) { call.reject("Não foi possível abrir Vídeos", e); }

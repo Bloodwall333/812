@@ -234,7 +234,6 @@ export default function App() {
       if (next) void next().catch(() => {}).finally(() => idle(warm));
     };
     idle(warm);
-    setTimeout(() => import('./lib/clips').then(m => m.prefetchFeed()).catch(() => {}), 6000);
   }, []);
 
   const go = useCallback((t: TabId) => {

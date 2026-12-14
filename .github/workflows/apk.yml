@@ -31,6 +31,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Termux • terminal-view e terminal-emulator
+        run: bash scripts/console.sh
 
       - name: Versão (package.json)
         id: ver
