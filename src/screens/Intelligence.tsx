@@ -5,6 +5,7 @@ import { catalogue } from '../lib/intelligenceCatalog';
 import { exportReport } from '../lib/intelligencePdf';
 import { lang } from '../lib/i18n';
 import './intelligence.css';
+import { SearchField, DesignState } from '../components/DesignSystem';
 
 const KEY='misanthropy.intelligence.v1';
 const ARCHIVE='misanthropy.intelligence.projects.v1';
@@ -81,9 +82,9 @@ export default function Intelligence({onClose}:{onClose:()=>void}){
     {details&&<div className="intel-source-status">{SOURCES.map(source=>{const s=report?.statuses.find(x=>x.source===source);return <div key={source}><span>{source}</span><span>{s?s.state==='ok'?s.count+' '+tr('registros','records'):tr('Indisponível','Unavailable'):busy?tr('Consultando','Searching'):tr('Não consultada','Not searched')}</span></div>;})}<p>{tr('Datas de publicação não são datas de eventos.','Publication dates are not event dates.')}</p></div>}
     {report&&<div className="intel-context"><h2>{report.query}</h2><small>{new Date(report.retrievedAt).toLocaleString(lang==='en'?'en-US':'pt-BR')}</small></div>}
     <div className="intel-controls"><select aria-label={tr('Filtrar fonte','Filter source')} value={filter} onChange={e=>setFilter(e.target.value as Source|'all')}><option value="all">{tr('Todas as fontes','All sources')}</option>{SOURCES.map(s=><option key={s}>{s}</option>)}</select><button onClick={()=>setAsc(v=>!v)}>{asc?tr('Mais antigos','Oldest first'):tr('Mais recentes','Newest first')}</button></div>
-    {report&&<input className="intel-filter" aria-label={tr('Filtrar resultados','Filter results')} placeholder={tr('Filtrar documentos','Filter documents')} value={resultFilter} onChange={e=>setResultFilter(e.target.value)}/>}
+    {report&&<SearchField label="Filtrar resultados" placeholder="Filtrar documentos" value={resultFilter} onChange={setResultFilter}/>}
     {tab==='timeline'&&<p className="intel-description">{tr('Cronologia por data de publicação, não por data de evento.','Timeline by publication date, not event date.')}</p>}
-    {!items.length&&<p className="intel-empty">{busy?tr('Aguardando fontes…','Waiting for sources…'):report?tr('Nenhum documento neste filtro.','No documents in this filter.'):empty}</p>}
+    {!items.length&&(busy?<DesignState kind="loading"/>:<DesignState kind="empty" title={report?'Nenhum documento neste filtro':empty} description="Os resultados aparecerão aqui."/>)}
     <div className={'intel-list'+(tab==='timeline'?' timeline':'')}>{items.slice(0,limit).map((e,i)=>{const key=e.references[0].url;return <article key={key}><div className="intel-meta"><small>{e.date||tr('Sem data','Undated')}</small><small>{e.references.map(r=>r.source).join(' · ')}</small></div><h3>{e.title}</h3><p>{e.summary||tr('Resumo não fornecido pela fonte.','No abstract supplied.')}</p><button className="intel-ref-toggle" onClick={()=>setExpanded(expanded===key?null:key)}>{tr('Referências','References')} ({e.references.length}) · {String(i+1).padStart(2,'0')} {expanded===key?<ChevronUp size={13}/>:<ChevronDown size={13}/>}</button>{expanded===key&&e.references.map(r=><p className="intel-url" key={r.source+r.url}>{r.source}: {r.url}</p>)}</article>})}</div>
     {items.length>limit&&<button className="intel-more" onClick={()=>setLimit(v=>v+20)}>{tr('Mostrar mais','Show more')} ({items.length-limit})</button>}
    </>}

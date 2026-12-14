@@ -3,6 +3,8 @@ import '@fontsource-variable/inter/opsz.css';
 import '@fontsource-variable/source-serif-4';
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MotionConfig } from 'motion/react';
+import { applyGlass, readGlass } from './lib/design';
 import App from './App';
 import { flush } from './lib/store';
 import { installErrorCapture, report } from './lib/errors';
@@ -15,9 +17,11 @@ startMonitor();
 installHeal();
 installActivity();
 startTranslator();
+applyGlass(readGlass());
 import './styles.css';
 import './styles/perf.css';
 import './styles/renaissance.css';
+import './styles/design-system.css';
 
 /** Last line of defence: a render crash shows a recovery screen instead of a black void. Data stays intact. */
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -39,7 +43,7 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Boundary>
-      <App />
+      <MotionConfig reducedMotion="user"><App /></MotionConfig>
     </Boundary>
   </StrictMode>,
 );

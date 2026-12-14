@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft, ChevronRight, Copy, FolderPlus, Loader2, Pencil, Play, Plus, Rocket, Save,
-  Search, Share, Trash2, X,
+  Share, Trash2, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
@@ -10,6 +10,7 @@ import { CATS, findTools, saveResult, toolById, TOOLS, type Result, type Tool } 
 import * as vfs from '../lib/vfs';
 import { FileIcon, ToolIcon } from '../components/ToolIcon';
 import { MindMap } from './MindMap';
+import { SearchField, DesignState } from '../components/DesignSystem';
 import { Requests } from './Requests';
 
 /* ───────── shell ───────── */
@@ -45,7 +46,7 @@ export function Kit({ active }: { active: boolean }) {
       <Segmented value={mode} onChange={setMode} label="Seção" options={[{ id: 'tools', label: 'Catálogo' }, { id: 'req', label: 'Requisições' }]} />
       {mode === 'tools' ? (
         <>
-          <label className="vd-search"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou função" enterKeyHint="search" aria-label="Pesquisar ferramentas" />{q && <button onClick={() => setQ('')} aria-label="Limpar"><X size={15} /></button>}</label>
+          <SearchField label="Pesquisar ferramentas" placeholder="Buscar por nome ou função" value={q} onChange={setQ} />
           {!q && recent.length > 0 && (
             <>
               <h2 className="vd-sec">Recentes</h2>
@@ -54,7 +55,7 @@ export function Kit({ active }: { active: boolean }) {
           )}
           <div className="void-categories" aria-label="Categorias">{['GitHub','Todas','Clássicas',...CATS].map(c=><button className={'vd-chip'+(category===c?' on':'')} key={c} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div>
           <div className="void-count">{list.length} ferramentas · {category==='GitHub'?'código open source incluído no APK':category}</div>
-          {!list.length&&<p className="vd-empty">Nenhuma ferramenta encontrada.</p>}
+          {!list.length&&<DesignState kind="empty" title="Nenhuma ferramenta encontrada" description="Tente outro termo ou categoria." action={()=>{setQ('');setCategory('Todas');}} />}
           <div className="vd-list">
             {list.slice(0,limit).map(t=><button key={t.id} className="vd-row" onClick={()=>open(t)}>
               <ToolIcon id={t.id} cat={t.cat}/>

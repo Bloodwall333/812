@@ -23,7 +23,7 @@ export function startOfWeek(k: string) {
   return todayKey(d);
 }
 export const time = (t: number) =>
-  new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+  new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 export function longDate(d = new Date()) {
   const s = d.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -33,7 +33,7 @@ export function shortDate(k: string) {
   const today = todayKey();
   if (k === today) return 'Hoje';
   if (k === addDays(today, -1)) return 'Ontem';
-  return keyToDate(k).toLocaleDateString(LOC, { day: '2-digit', month: 'short' }).replace('.', '');
+  return keyToDate(k).toLocaleDateString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 export function relTime(t: number) {
   const s = Math.round((Date.now() - t) / 1000);

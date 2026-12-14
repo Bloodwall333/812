@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeftRight, NotebookPen, Pin, PinOff, Search, Share2, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, NotebookPen, Pin, PinOff, Share2, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SearchField } from '../components/DesignSystem';
+import { coverAccent } from '../lib/design';
 import { Screen, useFab } from '../components/Screen';
 import { Glass } from '../glass/Glass';
 import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
@@ -52,11 +54,7 @@ export function Notes({ active }: { active: boolean }) {
       <Segmented label="Bloco" value={book} onChange={setBook}
         options={[{ id: 'geral', label: <>Geral <span className="seg-n">{counts.geral}</span></> }, { id: 'treino', label: <>Treino <span className="seg-n">{counts.treino}</span></> }]} />
 
-      <div style={{ position: 'relative', marginTop: 12 }}>
-        <Search size={17} color="var(--label3)" style={{ position: 'absolute', left: 14, top: 15 }} />
-        <input className="field" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar nas notas" style={{ paddingLeft: 40, borderRadius: 999 }} />
-        {query && <button aria-label="Limpar busca" onClick={() => setQuery('')} style={{ position: 'absolute', right: 12, top: 12, color: 'var(--label2)' }}><X size={20} /></button>}
-      </div>
+      <SearchField label="Buscar nas notas" value={query} onChange={setQuery} />
 
       <div className="chips" style={{ marginTop: 12 }}>
         {TEMPLATES[book].map((t) => <button key={t.label} className="pill" onClick={() => create(book, t)}>{t.label}</button>)}
@@ -74,7 +72,7 @@ export function Notes({ active }: { active: boolean }) {
             transition={spring} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 8, marginTop: 12 }}>
             {list.map((n) => (
               <motion.button key={n.id} onClick={() => setOpenId(n.id)} whileTap={{ scale: 1.04 }} transition={spring}
-                className="card note-card" style={{ textAlign: 'left', minHeight: 128, minWidth: 0, marginTop: 0, padding: 12, display: 'flex', flexDirection: 'column', gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
+                className="card note-card" style={{ background: `linear-gradient(155deg,${coverAccent(n.id)},#161618 62%,#0e0e10)`, textAlign: 'left', minHeight: 128, minWidth: 0, marginTop: 0, padding: 12, display: 'flex', flexDirection: 'column', gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
                 <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                   <div className="clamp2 serif" style={{ fontWeight: 600, fontSize: 15.5, flex: 1 }}>{n.title || firstLine(n.body) || 'Sem título'}</div>

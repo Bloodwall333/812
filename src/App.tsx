@@ -1,4 +1,5 @@
 import {metric,square} from './lib/monitor';
+import { DesignState, OfflineNotice } from './components/DesignSystem';
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -301,8 +302,8 @@ export default function App() {
 
   return (
     <OverlayProvider>
-        <main inert={launcher} aria-hidden={launcher} style={{ position: 'fixed', inset: 0, visibility: launcher ? 'hidden' : 'visible' }}>
-          <Suspense fallback={null}>
+        <main className="ds-main" inert={launcher} aria-hidden={launcher} style={{ position: 'fixed', inset: 0, visibility: launcher ? 'hidden' : 'visible' }}>
+          <Suspense fallback={<DesignState kind="loading" />}>
           {ORDER.map((id) => {
             if (!visited.has(id)) return null;
             const on = id === tab && !launcher;
@@ -334,6 +335,7 @@ export default function App() {
         {/* the chat draws its own header fade and keeps its composer above everything */}
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
+        {!launcher && !intelligence && <OfflineNotice />}
         {launcher && !intelligence && <Launcher onOpen={launchCard} />}
         {intelligence && <TabBoundary><Suspense fallback={<div className="r-loading" role="status">Carregando…</div>}><Intelligence onClose={closeIntelligence} /></Suspense></TabBoundary>}
         {visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
