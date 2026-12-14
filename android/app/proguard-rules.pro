@@ -28,3 +28,9 @@
 -keepnames class dev.lelonio.square.SquareApplication
 -keepnames class dev.lelonio.square.ui.MainActivity
 -keepnames class dev.lelonio.square.playback.PlaybackService
+
+# Room resolves WorkDatabase_Impl by name during WorkManager's startup provider.
+-keep class androidx.work.impl.WorkDatabase { *; }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class androidx.work.impl.WorkDatabase_Impl$* { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }
