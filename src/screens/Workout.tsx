@@ -17,6 +17,7 @@ export function History({logs}:{logs:Log[]}){
  return <Accordion title="Histórico e recordes">{!logs.length&&<DesignState kind="empty" title="Nenhum treino registrado" description="Adicione um exercício à rotina para começar."/>}<Heatmap counts={counts} color="var(--ds-accent)"/>{[...new Set(logs.map(l=>l.skill))].map(id=>{const seq=logs.filter(l=>l.skill===id).map(l=>Math.max(...l.values)).reverse();return <div key={id}><b>{nameOf(id)} · {Math.max(...seq)}</b><svg viewBox="0 0 260 40" width="100%">{seq.slice(-25).map((n,i)=><rect key={i} width="8" x={i*10} y={40-38*n/Math.max(1,...seq)} height={38*n/Math.max(1,...seq)} fill="var(--ds-accent)"/>)}</svg></div>})}</Accordion>
 }
 export default function Workout({blocks,finish}:{blocks:Block[];finish:(logs:Log[])=>void}){
+ const [summary,setSummary]=useState(false);
  const [i,next]=useState(0),[values,save]=useState<number[]>([]),[reps,set]=useState(blocks[0].min),[until,rest]=useState(0),[now,tick]=useState(Date.now),[hold,start]=useState(0),[mode,pick]=useState('Normal'),[pain,hurt]=useState(false),[cam,watch]=useState(false),[msg,say]=useState(''),[busy,lock]=useState(false);
  const b=blocks[i],exercise=exercises.find(e=>e.id===b.exercise),logs=useRef<Log[]>([]),began=useRef(Date.now()),failed=useRef(false);
  const remain=Math.max(0,Math.ceil((until-now)/1000));
@@ -36,7 +37,7 @@ export default function Workout({blocks,finish}:{blocks:Block[];finish:(logs:Log
     const log={skill:b.exercise,date:todayKey(),values:series,success:!failed.current,unit:b.unit};await workouts.put(crypto.randomUUID(),log);logs.current.unshift(log);failed.current=false;
     if(i+1===blocks.length){
      update(s=>{s.sessions.push({id:crypto.randomUUID(),type:'Calistenia',date:todayKey(),minutes:Math.max(1,Math.round((Date.now()-began.current)/60000)),intensity:5,createdAt:Date.now(),notes:logs.current.map(l=>nameOf(l.skill)).join(', ')})});
-     finish(logs.current);return
+     setSummary(true);start(0);watch(false);return
     }
     save([]);next(i+1);set(blocks[i+1].min)
    }else{save(series);set(b.min)}
@@ -48,6 +49,7 @@ export default function Workout({blocks,finish}:{blocks:Block[];finish:(logs:Log
    say(region+' em pausa por 7 dias.'+(repeated?' A dor se repetiu. Procure um profissional de saúde.':''));hurt(false);watch(false);start(0)
   }catch{say('Não foi possível registrar a pausa.')}
  }
+ if(summary)return <section className="card active052"><h2>Treino concluído</h2><p>{logs.current.length} exercícios · {Math.max(1,Math.round((Date.now()-began.current)/60000))} min</p><p>{logs.current.filter(l=>l.unit==='reps').flatMap(l=>l.values).reduce((a,b)=>a+b,0)} repetições · {logs.current.filter(l=>l.unit==='s').flatMap(l=>l.values).reduce((a,b)=>a+b,0)} s de isometria</p><button className="pill on" onClick={()=>finish(logs.current)}>Concluir</button></section>;
  return <section className="card active052"><strong>{nameOf(b.exercise)}</strong><p>Série {values.length+1} de {b.sets} · {b.min}–{b.max} {b.unit}</p>
  {msg?<p role="alert">{msg}</p>:pain?<><p>Interrompa o treino. Selecione a região.</p><Muscles active={[]} choose={exclude}/>{regions.map(r=><button key={r} onClick={()=>exclude(r)}>{r}</button>)}</>:remain?<><div className="training-timer" role="timer">{remain}s</div><h2>Descanso</h2><div className="camera-actions"><button onClick={()=>rest(v=>v+15000)}>+15 s</button><button onClick={()=>rest(0)}>Pular</button></div></>:<>
  {exercise&&<div className="trainingPhoto">{exercise.fotos.map((p,i)=><img key={p} src={photoURL(p)} alt={i?'Posição final':'Posição inicial'} referrerPolicy="no-referrer"/>)}</div>}{!exercise&&<Suspense fallback={null}><Figure id={b.exercise}/></Suspense>}<GlassSelect value={mode} onChange={pick} options={['Normal','EMOM','Tabata','Circuito'].map(m=>({value:m,label:m}))}/>

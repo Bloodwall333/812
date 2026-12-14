@@ -3,7 +3,7 @@ import {imageResponse} from './images.js';
 import {catalogue,catalogueRoute} from './catalogue.js';
 const SERVICE='812-edge';
 const ORIGINS=new Set(['https://localhost','capacitor://localhost']);
-const FLAGS={cinema:false,ai:false,dev:false,calistenia:true,kit_v2:true,busca_universal:true,remoteCrash:false};
+const FLAGS={cinema:false,ai:false,dev:true,calistenia:true,kit_v2:true,busca_universal:true,remoteCrash:false};
 const MAX_BODY=4096;
 const HEADERS={'Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Vary':'Origin'};
 function response(origin,status,data,extra={}){

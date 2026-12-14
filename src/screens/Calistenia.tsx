@@ -40,7 +40,7 @@ export default function Calistenia(){
  useJump(true,'skill',id=>{setNode(id);setTab('skills')});
  function allowed(id:string){return !loads(id).some(m=>blocked.includes(m))}
  function finish(items:Log[]){
-  if(program&&currentProgram&&active?.length&&active.length===items.length&&today?.blocks.length===active.length&&today.blocks.every((b,i)=>b.exercise===active[i]?.exercise)){const date=new Date().toLocaleDateString('sv-SE');const updated={...program,completed:[...new Set([...program.completed,date])]};setProgram(updated);void programDB.put('program',updated).catch(()=>setError('Não foi possível salvar o progresso do programa.'));}
+  if(program&&currentProgram&&active?.length&&active.length===items.length&&today?.blocks.length===active.length&&today.blocks.every((b,i)=>b.exercise===active[i]?.exercise)){const date=new Date().toLocaleDateString('sv-SE');const updated={...program,completed:[...new Set([...program.completed,date])]};setProgram(updated);void programDB.put('program',updated).then(()=>sync()).catch(()=>setError('Não foi possível salvar o progresso do programa.'));}
   train(undefined);
   if(items.length)persistPlan(plan.map(d=>({...d,blocks:d.blocks.map(b=>items.some(l=>l.skill===b.exercise)?advance(b,[...items,...history],['nenhum',...equipment]):b)})));
   void sync().catch(()=>setError('Não foi possível atualizar o histórico.'))

@@ -33,12 +33,14 @@ export type Video={id:string;snippet:{channelId:string;title:string;channelTitle
 export async function videosFor(query:string,signal?:AbortSignal){
  let path='/yt/trending';
  if(query){
-  const found=await edge<{items:{id:{videoId:string}}[]}>('/yt/search?q='+encodeURIComponent(query),signal);
+  const found=await edge<{items:{id:{videoId:string}}[];enabled?:boolean}>('/yt/search?q='+encodeURIComponent(query),signal);
+  if(found.enabled===false||!Array.isArray(found.items))throw Error('YouTube indisponível agora');
   const ids=found.items.map(x=>x.id.videoId).filter(videoURL).slice(0,50);
   if(!ids.length)return [];
   path='/yt/videos?ids='+ids.join(',');
  }
- const {items}=await edge<{items:Video[]}>(path,signal);
+ const {items,enabled}=await edge<{items:Video[];enabled?:boolean}>(path,signal);
+ if(enabled===false||!Array.isArray(items))throw Error('YouTube indisponível agora');
  const ids=[...new Set(items.map(v=>v.snippet.channelId))].slice(0,50);
  if(ids.length)try{
   const channels=await edge<{items:{id:string;snippet:{thumbnails:{default:{url:string}}}}[]}>('/yt/channels?ids='+ids.join(','),signal);

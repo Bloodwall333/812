@@ -42,7 +42,7 @@ export function Training({ active }: { active: boolean }) {
   const [dayFilter, setDayFilter] = useState<string | null>(null);
   const [taskText, setTaskText] = useState('');
   const [showAll, setShowAll] = useState(false);
-  const [calisteniaOpen, setCalisteniaOpen] = useState(false);
+  const [calisteniaOpen, setCalisteniaOpen] = useState(true);
   const {calistenia}=useFlags();
   useJump(active,'session',id=>{const edit=sessions.find(x=>x.id===id);if(edit)setSheet({edit})});
   useEffect(()=>{if(!active)return;const show=()=>{if(sessionStorage.getItem('812.exercise')||sessionStorage.getItem('812.skill')||sessionStorage.getItem('812.training')){setCalisteniaOpen(true);sessionStorage.removeItem('812.training')}};show();window.addEventListener('812:jump',show);return()=>window.removeEventListener('812:jump',show)},[active]);
