@@ -1,7 +1,7 @@
 import { Academic } from './Academic';
 import {
-  Archive, Binary, Bug, Copy, Cpu, ExternalLink, FileJson, FileText, Fingerprint, Globe, Loader2, Lock, Mail, MapPin, Maximize2, Network, Radar, Search,
-  Server, ShieldAlert, Square, X,
+  Archive, Binary, Bug, Copy, Cpu, ExternalLink, FileJson, FileText, Fingerprint, Globe, Loader2, Lock, Mail, MapPin, Maximize2, Network, Radar,
+  Server, ShieldAlert, Square,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import { Segmented, Sheet, useToast } from '../glass/ui';
@@ -12,6 +12,7 @@ import {
 } from '../lib/osint';
 import * as vfs from '../lib/vfs';
 import './osint.css';
+import { SearchField, DesignState } from '../components/DesignSystem';
 
 const HIST = 'misanthropy.osint.hist';
 interface Hist { q: string; type: EntityType; risk: number; at: number }
@@ -90,12 +91,7 @@ export function Osint({ active }: { active: boolean }) {
   return (
     <div className="vd screen os">
       <header className="vd-head"><div><h1>OSINT</h1><p>Infraestrutura e inteligência de ameaças · fontes públicas</p></div></header>
-      <label className="vd-search os-search">
-        <Search size={17} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="IP, domínio, URL, hash ou e-mail" aria-label="Alvo"
-          autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" onKeyDown={(e) => { if (e.key === 'Enter') void run(); }} />
-        {q && <button onClick={() => setQ('')} aria-label="Limpar"><X size={15} /></button>}
-      </label>
+      <SearchField label="Alvo" placeholder="IP, domínio, URL, hash ou e-mail" value={q} onChange={setQ} onEnter={()=>void run()}/>
       <div className="os-bar">
         <span className={'os-type' + (type ? ' on' : '')} style={type ? { color: TYPE_COLOR[type] } : undefined}>{type ? TYPE_LABEL[type] : q ? 'Não reconhecido' : 'Tipo automático'}</span>
         {busy ? <button className="vd-run os-go" onClick={stop}><Square size={15} fill="currentColor" /> Parar</button>
@@ -108,6 +104,7 @@ export function Osint({ active }: { active: boolean }) {
         <div className="vd-chips">{hist.map((h) => <button key={h.q} className="vd-chip" onClick={() => run(h.q)}><i className="os-dot" style={{ background: riskColor(h.risk) }} />{h.q}</button>)}</div>
       </>)}
 
+      {!navigator.onLine&&<DesignState kind="offline" description="As consultas de rede exigem conexão."/>}
       {!cur && <Academic />}
       {cur && (<>
         <div className="os-prog">

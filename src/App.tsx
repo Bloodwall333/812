@@ -123,7 +123,7 @@ import { trackNav } from './lib/activity';
 import { UpdateCard } from './components/UpdateCard';
 import { handleBack, OverlayProvider, useToast } from './glass/ui';
 import { isNative } from './lib/native';
-import { flush, useStore } from './lib/store';
+import { flush } from './lib/store';
 import { Home as HomeScreen } from './screens/Home';
 import { Training as TrainingScreen } from './screens/Training';
 import { holdMoving, installPerfGovernor } from './lib/perf';

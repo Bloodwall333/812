@@ -2,7 +2,7 @@ import { Catalogue } from './Catalogue';
 import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react';
 import {
   Check, ChevronDown, CloudOff, Download, GripVertical, Heart, HardDrive, ListMusic, ListPlus, Loader2, MoreHorizontal, Pause, Play, Plus, Repeat, Repeat1,
-  Search, Shuffle, SkipBack, SkipForward, Smartphone, Sparkles, Trash2, Upload, X,
+  Shuffle, SkipBack, SkipForward, Smartphone, Sparkles, Trash2, Upload, X,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { GlassSlider, GlassSwitch, Segmented, Sheet, spring, useToast } from '../glass/ui';
@@ -11,6 +11,7 @@ import * as M from '../lib/music';
 import type { Playlist, Track } from '../lib/music';
 import { lineAt, lyricsFor, type Lyrics } from '../lib/lyrics';
 import './music.css';
+import { SearchField, DesignState } from '../components/DesignSystem';
 
 /* ───────── shared bits ───────── */
 const Art = memo(({ t, size, className = '' }: { t?: Track; size: number; className?: string }) => (
@@ -138,11 +139,11 @@ export function Music({ active }: { active: boolean }) {
     <div className="vd screen mu">
       <header className="vd-head"><div><h1>Música</h1><p>YouTube · Audius · prévias · biblioteca local</p></div></header>
       <OfflineBanner />
-      <label className="vd-search"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Músicas, artistas, suas faixas…" enterKeyHint="search" aria-label="Pesquisar músicas" />
-        {busy ? <Loader2 className="spin" size={16} /> : q && <button onClick={() => setQ('')} aria-label="Limpar"><X size={15} /></button>}</label>
+      <SearchField label="Pesquisar músicas" placeholder="Músicas, artistas, suas faixas…" value={q} onChange={setQ}/>
+      {busy&&<DesignState kind="loading"/>}
       {localHits.length>0 && <section className="mu-sec"><h3><HardDrive size={14}/> No aparelho</h3><List tracks={localHits}/></section>}
       {q.trim() && <Catalogue key={q.trim()} query={q.trim()} active={active} />}
-      {err && <p className="vd-err">{err}</p>}
+      {err && <DesignState kind={online?'error':'offline'} description={err} action={()=>{setErr('');if(q.trim()){setBusy(true);void M.search(q.trim()).then(setRes).catch(()=>setErr('Audius indisponível.')).finally(()=>setBusy(false));}else{void M.dailyMix().then(m=>setMix(m.tracks)).catch(()=>setErr('Audius indisponível.'));}}}/>}
       {q ? (
         res && (
           <>

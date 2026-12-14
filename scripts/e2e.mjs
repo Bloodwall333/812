@@ -103,6 +103,14 @@ try {
   await nav(p, 'Notas');
   await p.waitForTimeout(400);
   check('nota salva e sobrevive ao reload', await p.getByText('Teste e2e').first().isVisible());
+  await p.getByRole('textbox',{name:'Buscar nas notas'}).fill('sem correspondencia xyz');
+  check('filtro de notas',await p.getByText('Nada encontrado.',{exact:true}).isVisible());
+  await p.getByRole('button',{name:'Limpar busca'}).click();
+  check('limpar filtro recupera nota',await p.getByText('Teste e2e').first().isVisible());
+  await p.context().setOffline(true);
+  await p.locator('.ds-offline').waitFor();
+  check('aviso offline',await p.locator('.ds-offline').isVisible());
+  await p.context().setOffline(false);
 
   // 4. Settings: version and reminders section
   await nav(p, 'Hoje');
@@ -118,6 +126,17 @@ try {
     log.events.events.every(e=>Object.keys(e).every(k=>['area','code','ms','at'].includes(k))) &&
     !JSON.stringify(log).includes('Teste e2e'));
   check('ajustes mostra versão', await p.getByText(/Misanthropy · v\d/).first().isVisible());
+  await p.locator('.ds-lab summary').click();
+  await p.locator('#ds-level').selectOption('solid');
+  check('vidro sem blur aplicado',await p.evaluate(()=>document.documentElement.dataset.glassLevel==='solid'));
+  await p.getByRole('radio',{name:'English',exact:true}).click();
+  await p.waitForLoadState('domcontentloaded');
+  await p.waitForTimeout(1300);
+  check('preferência de idioma após reload',await p.evaluate(()=>document.documentElement.lang==='en'&&localStorage.getItem('misanthropy.lang')==='en'));
+  check('persistência do laboratório após reload',await p.evaluate(()=>document.documentElement.dataset.glassLevel==='solid'));
+  await p.evaluate(()=>localStorage.setItem('misanthropy.lang','pt'));
+  await p.reload();await p.waitForTimeout(1300);
+  check('retorno ao português',await p.evaluate(()=>document.documentElement.lang==='pt-BR'));
   await p.context().close();
 
   // 5. Chat: text, photo and voice note are stored and survive a reload

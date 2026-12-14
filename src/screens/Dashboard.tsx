@@ -3,6 +3,7 @@ import { ArrowUpRight, Clapperboard, MessageCircle, UserRound, Users } from 'luc
 import { useMemo } from 'react';
 import { socialPreview } from '../components/Launcher';
 import { Screen } from '../components/Screen';
+import { DesignState } from '../components/DesignSystem';
 import type { TabId } from '../components/TabBar';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
@@ -18,6 +19,7 @@ export function Dashboard({ active, goTo }: { active: boolean; goTo: (t: TabId) 
 
   return (
     <Screen title="Social" active={active} glow="#7B61FF" subtitle="Clipes, chat e as suas conexões">
+      {!navigator.onLine&&<DesignState kind="offline" description="As prévias locais permanecem disponíveis."/>}
       <div className="dash">
         <motion.button className="dash-tile dash-clips" {...tile(0)} whileTap={{ scale: 0.98 }} onClick={() => go('clips')}>
           <div className="dash-mosaic">{soc.thumbs.map((t, i) => <img key={i} src={t} alt="" decoding="async" />)}</div>

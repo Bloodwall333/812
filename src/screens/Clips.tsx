@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Play, Search } from 'lucide-react';
 import { Screen } from '../components/Screen';
+import { SearchField, DesignState } from '../components/DesignSystem';
 import { square } from '../lib/monitor';
 import { isNative } from '../lib/native';
 
@@ -20,10 +21,10 @@ export function Clips({active}:{active:boolean}){
   };
   return <Screen active={active} title="Clipes" subtitle="Brasil · A partir de 12 minutos" glow="#584b75">
     <form style={{display:'flex',borderRadius:32,background:'#19191d',padding:12}} onSubmit={e=>{e.preventDefault();open(query)}}>
-      <input aria-label="Buscar vídeos longos" placeholder="Pesquisar um tema" maxLength={100} value={query} onChange={e=>set(e.target.value)} style={{background:'transparent',border:0,color:'white',fontSize:16,flex:1,minWidth:0,paddingLeft:8}}/>
+      <SearchField label="Buscar vídeos longos" placeholder="Pesquisar um tema" value={query} onChange={set} maxLength={100}/>
       <button aria-label="Pesquisar vídeos longos" type="submit"><Search size={22}/></button>
     </form>
-    {error&&<p role="alert">Abra no aplicativo Android atualizado para reproduzir.</p>}
+    {error&&<DesignState kind={navigator.onLine?'error':'offline'} description="Abra no aplicativo Android atualizado para reproduzir." action={()=>open(query)}/>}
     <p style={{fontSize:13,color:'#aaaab4',lineHeight:1.5}}>Legendas em português quando disponíveis no player.</p>
     {themes.map(([label,description,topic,color])=><button key={label} onClick={()=>open(topic)} style={{display:'flex',justifyContent:'space-between',alignItems:'center',width:'100%',padding:'26px 22px',marginBottom:12,textAlign:'left',borderRadius:26,color:'white',border:'1px solid #ffffff16',background:'linear-gradient(115deg,'+color+',#101013 95%)'}}>
       <span><b style={{display:'block',fontSize:21,marginBottom:5}}>{label}</b><span style={{opacity:.75,fontSize:13}}>{description}</span></span>
