@@ -1,3 +1,5 @@
+import {refreshFlags,useFlags} from './lib/flags';
+import {retiredRoute,restoreTab} from './lib/retiredRoutes';
 import { VersionNews } from './components/VersionNews';
 import {metric,square} from './lib/monitor';
 import { DesignState, OfflineNotice } from './components/DesignSystem';
@@ -6,27 +8,27 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
+const Universal=lazy(()=>import('./components/Universal'));
+const ClassicKit=lazy(()=>loadVoid().then(m=>({default:m.Kit})));
+const Dev=lazy(()=>import('./screens/Dev'));
+const Cinema=lazy(()=>import('./screens/Cinema'));
 const Intelligence = lazy(() => import('./screens/Intelligence'));
 const loadNotes = () => import('./screens/Notes');
 const loadResearch = () => import('./screens/Research');
 const loadSettings = () => import('./screens/Settings');
 const loadChat = () => import('./screens/Chat');
 const loadProfile = () => import('./screens/Profile');
-const loadClips = () => import('./screens/Clips');
 const Notes = lazy(() => loadNotes().then((m) => ({ default: memo(m.Notes) })));
 const Research = lazy(() => loadResearch().then((m) => ({ default: memo(m.Research) })));
 const Settings = lazy(() => loadSettings().then((m) => ({ default: m.Settings })));
 const Chat = lazy(() => loadChat().then((m) => ({ default: memo(m.Chat) })));
 const Profile = lazy(() => loadProfile().then((m) => ({ default: memo(m.Profile) })));
-const Clips = lazy(() => loadClips().then((m) => ({ default: memo(m.Clips) })));
-const loadUx = () => import('./screens/Ux');
 const loadDash = () => import('./screens/Dashboard');
-const Ux = lazy(() => loadUx().then((m) => ({ default: memo(m.Ux) })));
 const Dashboard = lazy(() => loadDash().then((m) => ({ default: memo(m.Dashboard) })));
 const loadVoid = () => import('./screens/Void');
 const Music = lazy(() => import('./screens/Music').then(m=>({default:memo(m.Music)})));
 const MiniPlayer = lazy(() => import('./screens/Music').then(m=>({default:m.MiniPlayer})));
-const Kit = lazy(() => loadVoid().then((m) => ({ default: memo(m.Kit) })));
+const Kit = lazy(() => import('./screens/KitV2').then((m) => ({ default: memo(m.default) })));
 const Osint = lazy(() => import('./screens/Osint').then((m) => ({ default: memo(m.Osint) })));
 const Files = lazy(() => loadVoid().then((m) => ({ default: memo(m.Files) })));
 const Studio = lazy(() => loadVoid().then((m) => ({ default: memo(m.Studio) })));
@@ -144,7 +146,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'music', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'osint', 'files', 'studio'];
+const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'music', 'cinema', 'dash', 'chat', 'perfil', 'kit', 'osint', 'files', 'dev', 'studio'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -156,15 +158,7 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
     if (!isNative) return;
     const open = (url: string) => {
       const what = url.replace(/^app812:\/\/+/i, '').split(/[/?#]/)[0].toLowerCase();
-      // OAuth consent pages send the browser back here
-      if (what === 'oauth') {
-        import('./lib/ux').then((m) => {
-          m.onLateOAuth((r) => toast(r.error ?? `${m.NET_NAME[r.net]} conectado`));
-          m.completeOAuth(url);
-        }).catch(() => {});
-        return;
-      }
-      if (what === 'miauth') { import('./lib/ux').then((m) => m.miauthReturned()).catch(() => {}); return; }
+      if (retiredRoute(what)) { go('home'); return; }
       if (what === 'agua') {
         const ml = getState().settings.cupSize;
         addWater(ml); go('home'); toast(`+${ml} ml registrado`);
@@ -187,8 +181,6 @@ function SocialBridge({ go }: { go: (t: TabId) => void }) {
   const toast = useToast();
   useEffect(() => {
     const start = () => { import('./lib/socialBoot').then((m) => m.bootSocial(toast, () => go('chat'))).catch(() => {}); };
-    // Conexões UX: new replies while the app is open
-    import('./lib/ux').then((m) => m.startUxWorker((n) => toast(`${n} resposta(s) nova(s) em Conexões UX`, { label: 'Ver', run: () => go('ux') }))).catch(() => {});
     const t = setTimeout(start, 1500);
     const onGo = (e: Event) => go((e as CustomEvent).detail as TabId);
     window.addEventListener('social:me', start);
@@ -215,6 +207,8 @@ function SaveErrorWatch() {
 }
 
 export default function App() {
+  const flags=useFlags();
+  useEffect(()=>{void refreshFlags();window.addEventListener('online',refreshFlags);return()=>window.removeEventListener('online',refreshFlags)},[]);
   const [tab, setTab] = useState<TabId>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [visited, setVisited] = useState<Set<TabId>>(() => new Set(['home']));
@@ -233,7 +227,7 @@ export default function App() {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    const queue = [loadDash, loadChat, loadResearch, loadNotes, loadProfile, loadClips, loadUx, loadVoid];
+    const queue = [loadDash, loadChat, loadResearch, loadNotes, loadProfile, loadVoid];
     const warm = () => {
       const next = queue.shift();
       if (next) void next().catch(() => {}).finally(() => idle(warm));
@@ -242,6 +236,7 @@ export default function App() {
   }, []);
 
   const go = useCallback((t: TabId) => {
+    if (retiredRoute(t)) t=restoreTab(t,ORDER,'home');
     if (!ORDER.includes(t)) return;
     setIntelligence(false);
     if(t==='music' && isNative){
@@ -313,15 +308,15 @@ export default function App() {
                 <TabBoundary>
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
+                    {id==='dev'&&flags.dev&&on&&<Dev/>}
+                    {id==='cinema'&&flags.cinema&&<Cinema/>}
                     {id === 'music' && <Music active={on} />}
                     {id === 'chat' && <Chat active={on} />}
                     {id === 'perfil' && <Profile active={on} />}
                     {id === 'pesquisa' && <Research active={on} />}
                     {id === 'notas' && <Notes active={on} />}
-                    {id === 'clips' && <Clips active={on && !launcher} />}
                     {id === 'dash' && <Dashboard active={on} goTo={go} />}
-                    {id === 'ux' && <Ux active={on} />}
-                    {id === 'kit' && <Kit active={on} />}
+                    {id === 'kit' && (flags.kit_v2?<Kit active={on} />:<ClassicKit active={on}/> )}
                     {id === 'files' && <Files active={on} />}
                     {id === 'studio' && <Studio />}
                     {id === 'osint' && <Osint active={on} />}
@@ -332,10 +327,10 @@ export default function App() {
           </Suspense>
         </main>
         {/* the chat draws its own header fade and keeps its composer above everything */}
-        <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
-        <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
+        <div className="edge-top" style={{ opacity: tab === 'chat' ? 0 : 1 }} />
+        <div className="edge-bottom" style={{ opacity: tab === 'chat' ? 0 : 1 }} />
         {!launcher && !intelligence && <OfflineNotice />}
-        {launcher && !intelligence && <Launcher onOpen={launchCard} />}
+        {launcher && !intelligence && <Launcher onOpen={launchCard} go={go} />}
         {intelligence && <TabBoundary><Suspense fallback={<div className="r-loading" role="status">Carregando…</div>}><Intelligence onClose={closeIntelligence} /></Suspense></TabBoundary>}
         {visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
@@ -345,6 +340,7 @@ export default function App() {
         <SaveErrorWatch />
         <SystemBridge go={go} />
         <SocialBridge go={go} />
+        {flags.busca_universal&&<Suspense fallback={null}><Universal go={go} settings={openSettings}/></Suspense>}
         <ErrorCenter />
         {intro && <Intro onDone={endIntro} />}
     </OverlayProvider>

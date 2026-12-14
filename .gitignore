@@ -7,3 +7,6 @@ android/keystore.properties
 tsconfig.tsbuildinfo
 video-kit/
 .live/
+out/
+public/pose/
+public/athlete.glb

@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
-adb install "$1"
+adb install "$RUNNER_TEMP/official-51.apk"
+adb install -r "$1"
 adb shell pm grant app.oitodoze.app812 android.permission.POST_NOTIFICATIONS
 for run in 1 2; do
   adb shell am force-stop app.oitodoze.app812

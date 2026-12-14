@@ -1,3 +1,5 @@
+import {storageCapabilities,vault} from '../lib/localRecords';
+import {snapshotLegacy,encodeLegacy,decodeLegacy,restoreLegacy} from '../lib/legacyBackup';
 import {diagnostics} from '../lib/monitor';
 import { getReports } from '../lib/errors';
 import { Archive } from '@phosphor-icons/react/Archive';
@@ -16,7 +18,7 @@ import { UploadSimple } from '@phosphor-icons/react/UploadSimple';
 import { Vibrate } from '@phosphor-icons/react/Vibrate';
 import { useEffect, useRef, useState } from 'react';
 import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToast } from '../glass/ui';
-import { exportBackup, haptic, isNative } from '../lib/native';
+import { exportBackup, exportArchive, haptic, isNative } from '../lib/native';
 import { listBackups, readBackup, type BackupInfo } from '../lib/persist';
 import { askNotifications, notificationsAllowed } from '../lib/reminders';
 import { fullDate } from '../lib/date';
@@ -100,6 +102,19 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <label className="lbl">Desempenho e versão</label>
       <div className="group">
         <PerfRow />
+        <button className="row" onClick={async()=>{
+         const name='selftest_'+crypto.randomUUID(),value=crypto.randomUUID();
+         try{
+          const cap=await storageCapabilities();
+          if(!isNative){toast('Diagnóstico nativo disponível no Android');return}
+          await vault.set(name,value);
+          if(await vault.get(name)!==value)throw Error();
+          await vault.remove(name);
+          if(await vault.get(name)!==null)throw Error();
+          toast('SQLite '+cap.version+' · '+(cap.fts5?'FTS5':cap.fts4?'FTS4':'sem FTS')+(cap.trigram?' · trigram':'')+' · Cofre verificado');
+         }catch{toast('Não foi possível confirmar o banco e o cofre.')}finally{if(isNative)await vault.remove(name).catch(()=>{})}
+        }}>Diagnóstico do banco e do cofre</button>
+        <details className="row" style={{display:'block'}}><summary>Sobre o Cinema</summary><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p><small>Dados de onde assistir: JustWatch</small></details>
         <VersionRow />
         <ChannelRow />
         <VersionNews manual />
@@ -112,12 +127,12 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <div className="group">
         <button className="row" onClick={async () => {
           try {
-            const name = await exportBackup(JSON.stringify(getState(), null, 1));
+            const name = await exportArchive(encodeLegacy(snapshotLegacy({...getState()})));
             haptic.success(); toast('Backup gerado: ' + name);
           } catch (e) { toast('Falha ao exportar: ' + (e instanceof Error ? e.message : '')); }
         }}>
           <IconTile color="#0A84FF"><DownloadSimple size={18} color="#fff" /></IconTile>
-          <span className="grow title">Exportar backup (.json)</span>
+          <span className="grow title">Exportar backup (.812bak)</span>
         </button>
         <button className="row" onClick={() => file.current?.click()}>
           <IconTile color="#30D158"><UploadSimple size={18} color="#fff" /></IconTile>
@@ -144,14 +159,16 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           </span>
         </div>
       </div>
-      <input ref={file} type="file" accept="application/json,.json" hidden onChange={async (e) => {
+      <input ref={file} type="file" accept="application/json,.json,.812bak,application/zip" hidden onChange={async (e) => {
         const f = e.target.files?.[0];
         e.target.value = '';
         if (!f) return;
         try {
-          const data = JSON.parse(await f.text());
+          const archived=f.name.toLowerCase().endsWith('.812bak')?decodeLegacy(await f.arrayBuffer()):null;
+          const data = archived?.state??JSON.parse(await f.text());
           if (typeof data !== 'object' || data === null || data.v !== 1) throw new Error('arquivo não é um backup do Misanthropy');
-          if (await confirm({ title: 'Substituir dados?', message: 'Os dados atuais serão trocados pelos do backup.', confirm: 'Importar', destructive: true })) {
+          if (await confirm({ title: 'Substituir dados?', message: archived?`O backup contém ${Object.keys(archived.legacy).length} conjuntos de dados legados. Os dados atuais serão trocados pelos do backup; credenciais não são importadas.`:'Os dados atuais serão trocados pelos do backup.', confirm: 'Importar', destructive: true })) {
+            if(archived)restoreLegacy(archived);
             replaceState(data);
             haptic.success(); toast('Backup restaurado');
           }

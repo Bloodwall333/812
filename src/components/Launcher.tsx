@@ -1,5 +1,6 @@
+import {useFlags} from '../lib/flags';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
-import { MagnifyingGlass } from '@phosphor-icons/react/MagnifyingGlass';
+import { Compass } from '@phosphor-icons/react/Compass';
 import { House } from '@phosphor-icons/react/House';
 import { ChatsCircle } from '@phosphor-icons/react/ChatsCircle';
 import { Planet } from '@phosphor-icons/react/Planet';
@@ -9,7 +10,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
 import { useStore } from '../lib/store';
-import { unreadCount, useUx } from '../lib/ux';
 import type { Space as AppSpace } from './TabBar';
 export type LauncherSpace = AppSpace | 'intelligence';
 type Space = LauncherSpace;
@@ -20,8 +20,7 @@ export function socialPreview() {
   const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) || '') ?? d; } catch { return d; } };
   const pub = read<{ msgs?: { user_id: string; kind: string; body: string | null }[]; profiles?: Record<string, { nickname: string }> }>('misanthropy.pub.v1', {});
   const msgs = (pub.msgs ?? []).slice(-3).map((m) => ({ who: pub.profiles?.[m.user_id]?.nickname ?? 'membro', text: m.kind === 'text' ? m.body ?? '' : m.kind === 'image' ? 'Foto' : m.kind === 'video' ? 'Vídeo' : 'Áudio' }));
-  const thumbs: string[] = [];
-  return { msgs, thumbs };
+  return { msgs };
 }
 
 const ORDER_KEY = 'misanthropy.launcher.order';
@@ -115,7 +114,8 @@ function Pill({ s, slot, p, onPick, on }: { s: Space; slot: number; p: MotionVal
  * Pull the deck sideways (or tap a back card) to bring a space to the front; tap the front card and it
  * zooms into the app.
  */
-export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
+export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:(t:'cinema'|'dev')=>void }) {
+  const flags=useFlags();
   const reduced = !!useReducedMotion();
   const [leaving, setLeaving] = useState<Space | null>(null);
   // slots are fixed for the life of the launcher; only the deck position moves
@@ -247,19 +247,17 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
   const goalMl = useStore((s) => s.settings.waterGoal);
   const sessions = useStore((s) => s.sessions);
   const protocols = useStore((s) => s.protocols);
-  const ux = useUx((s) => s);
   const today = todayKey();
   const ml = useMemo(() => water.filter((w) => todayKey(new Date(w.t)) === today).reduce((a, w) => a + w.ml, 0), [water, today]);
   const days = useMemo(() => new Set(sessions.map((s) => s.date)), [sessions]);
   const soc = useMemo(socialPreview, []);
   const L = (ml / 1000).toFixed(2).replace('.', ',');
-  const unread = unreadCount(ux);
   const chrome = useTransform(zoom, [0, 0.35], [1, 0]);
   const fade = useTransform(zoom, [0.78, 1], [1, 0]);
 
   const body = (s: Space) => (
     <>
-      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <ChatsCircle size={16} /> : s === 'intelligence' ? <MagnifyingGlass size={16}/> : <Planet size={16} />}<span>{LABEL[s]}</span></div>
+      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <ChatsCircle size={16} /> : s === 'intelligence' ? <Compass size={16}/> : <Planet size={16} />}<span>{LABEL[s]}</span></div>
       <div className="ln-body">
         {s === 'casa' ? (
           <>
@@ -274,7 +272,7 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
           </>
         ) : s === 'intelligence' ? (
           <>
-            <div className="research-art"><MagnifyingGlass size={46}/></div>
+            <div className="research-art"><Compass size={46}/></div>
             <div className="ln-chat"><b>Intelligence</b><p>Pesquisa documental</p></div>
             <div className="ln-rows"><div>Fontes · Cronologia · PDF</div></div>
           </>
@@ -291,12 +289,11 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
           </>
         ) : (
           <>
-            <div className="ln-thumbs">{soc.thumbs.length ? soc.thumbs.map((t, j) => <img key={j} src={t} alt="" decoding="async" />) : <span>Clipes</span>}</div>
             <div className="ln-chat" translate="no">
               {soc.msgs.length ? soc.msgs.map((m, j) => <p key={j}><b>{m.who}</b> {m.text}</p>) : <p>Chat público</p>}
             </div>
             <div className="ln-rows">
-              <div><span>Conexões UX</span><b>{unread ? `${unread} novas` : ux.threads.length ? `${ux.threads.length} conversas` : '—'}</b></div>
+              <div><span>Chat</span><b>{soc.msgs.length ? 'pronto' : '—'}</b></div>
             </div>
           </>
         )}
@@ -308,7 +305,8 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
     <motion.div className={'launcher' + (reduced ? ' ln-still' : '')} style={{ opacity: fade }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
       onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); } }}>
-      <motion.p className="ln-hint" style={{ opacity: chrome }}>Arraste para trocar · toque para abrir</motion.p>
+      <nav className="shortcut052" onPointerDown={e=>e.stopPropagation()}>{flags.cinema&&<button className="pill" onClick={()=>go('cinema')}>Cinema</button>}{flags.dev&&<button className="pill" onClick={()=>go('dev')}>Dev</button>}</nav>
+      <motion.p className="ln-hint"  style={{ opacity: chrome }}>Arraste para trocar · toque para abrir</motion.p>
       <div className="ln-stack" ref={stackRef}>
         {dims.W > 0 && ALL.map((s) => (
           <Card key={s} s={s} slot={base.indexOf(s)} deck={deck} dims={dims} reduced={reduced}

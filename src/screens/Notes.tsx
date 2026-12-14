@@ -1,3 +1,4 @@
+import {useJump} from '../lib/useJump';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowsLeftRight } from '@phosphor-icons/react/ArrowsLeftRight';
 import { NotePencil } from '@phosphor-icons/react/NotePencil';
@@ -36,6 +37,7 @@ export function Notes({ active }: { active: boolean }) {
   const [book, setBook] = useState<Book>('geral');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  useJump(active,'note',setOpenId);
 
   const create = (b: Book = book, tpl?: { title: string; body: string }) => {
     const id = uid();

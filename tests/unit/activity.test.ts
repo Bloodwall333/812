@@ -152,19 +152,11 @@ describe('activity client', () => {
     expect(a.activityErrorText(new a.ActivityError('rate_limited', 429, { retry_in: 9 }))).toMatch(/\(9s\)$/);
   });
 
-  it('reuses the UX bot chat (private chat, /start preferred) instead of polling twice', async () => {
+  it('links without the retired in-app polling and accepts a manual chat id', async () => {
     const a = await fresh(true);
-    localStorage.setItem('misanthropy.ux.accounts', JSON.stringify({ tg: { token: '111:abc', chats: [] } }));
-    localStorage.setItem('misanthropy.ux.tg', JSON.stringify([
-      { chat: '-100200', id: 1, from: 'g', text: 'hi', at: 5 },
-      { chat: '42', id: 2, from: 'me', text: '/start', at: 1 },
-      { chat: '43', id: 3, from: 'me', text: 'yo', at: 3 },
-    ]));
-    expect(a.uxTelegram(' 111:abc ')).toEqual({ same: true, chatId: '42' });
-    expect(a.uxTelegram('222:def')).toEqual({ same: false });
     invoke.mockResolvedValue({ data: { linked: true, has_token: true, enabled: true, bot_username: 'b' }, error: null });
-    await a.linkBot('111:abc');
-    expect(invoke.mock.calls[0][1].body).toMatchObject({ action: 'link', token: '111:abc', appPolls: true, chatId: '42' });
+    await a.linkBot('111:abc','42');
+    expect(invoke.mock.calls[0][1].body).toMatchObject({ action: 'link', token: '111:abc', appPolls: false, chatId: '42' });
   });
 
   it('trackNav reports only tabs the user stayed on, once each', async () => {

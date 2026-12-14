@@ -10,6 +10,9 @@ name: APK Misanthropy
 on:
   push:
     branches: ['**']
+  pull_request:
+    branches: ['claude/pensive-edison-hvky3q']
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -22,11 +25,13 @@ concurrency:
 
 env:
   # SHA-256 of the official 812 signing certificate (key generation 2, from v1.0.8 on).
+
   # Never change it once set, unless every phone is meant to uninstall and reinstall the app.
   SIGNING_CERT_SHA256: 2c562f3b78c4dcdbf12bda358e1b2e9cdfddd80bba7a177b2a4e144ce4c82c84
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integracao-052' && github.event.pull_request.base.ref == 'claude/pensive-edison-hvky3q')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -109,11 +114,17 @@ jobs:
             rm -f "$f"; echo "::warning::Push FCM desligado (sem google-services.json para app.oitodoze.app812)"
           fi
 
+      - name: Preparar modelo local de pose
+        run: npm run prebuild
+
       - name: Build web
         env:
           APP_BUILD: ${{ steps.ver.outputs.code }}
           APP_VERSION: ${{ steps.ver.outputs.version }}
         run: npx vite build
+
+      - name: Verificar credenciais de mídia
+        run: node scripts/check-media.mjs dist
 
       - name: Verificar orçamento do bundle
         run: npm run check-bundle
@@ -129,8 +140,14 @@ jobs:
         run: npx cap sync android
 
       # Apenas a chave existente nos secrets ou no cache da branch.
+      - name: Selecionar assinatura
+        id: source
+        env:
+          HAVE_SECRETS: ${{ secrets.KEYSTORE_B64 != '' && secrets.KEYSTORE_PASSWORD != '' }}
+        run: echo "stored=$HAVE_SECRETS" >> "$GITHUB_OUTPUT"
       - name: Restaurar chave de assinatura
-        uses: actions/cache@v4
+        if: steps.source.outputs.stored != 'true'
+        uses: actions/cache/restore@v4
         with:
           path: ~/.812-signing
           key: 812-signing-v2
@@ -141,7 +158,9 @@ jobs:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
+          set +x
           set -euo pipefail
+          umask 077
           DIR="$HOME/.812-signing"; TMP="$RUNNER_TEMP/official"
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
             mkdir -p "$TMP"; echo "$KEYSTORE_B64" | base64 -d > "$TMP/release.jks"
@@ -153,12 +172,18 @@ jobs:
             exit 1
           fi
           echo "source=$SRC" >> "$GITHUB_OUTPUT"
+          CERT=$(keytool -exportcert -alias app812 -keystore "$K/release.jks" -storepass:file "$K/pass" 2>/dev/null | sha256sum | cut -d' ' -f1)
+          test "$CERT" = "$SIGNING_CERT_SHA256" || { echo "::error::Chave divergente do certificado oficial. Compilação interrompida."; exit 1; }
           P="$(cat "$K/pass")"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=app812\nkeyPassword=%s\n' "$K/release.jks" "$P" "$P" > android/keystore.properties
 
       - name: Compilar APK release
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace assembleRelease -PversionCode=${{ steps.ver.outputs.code }} -PversionName=${{ steps.ver.outputs.version }}
+
+      - name: Remover arquivos temporários de assinatura
+        if: always()
+        run: rm -f android/keystore.properties "$RUNNER_TEMP/official/release.jks" "$RUNNER_TEMP/official/pass" "$HOME/.812-signing/release.jks" "$HOME/.812-signing/pass"
 
       - name: Verificar assinatura e integridade
         id: verify
@@ -181,6 +206,8 @@ jobs:
           if grep -qF 'app.oitodoze.app812.ConsoleActivity' packaged-manifest; then exit 1; fi
           if grep -q '/libtermux.so$' packaged-files; then exit 1; fi
           grep -F 'dev.lelonio.square.SquareApplication' packaged-manifest
+          unzip -qq "$APK" -d "$RUNNER_TEMP/check-apk"
+          node scripts/check-media.mjs "$RUNNER_TEMP/check-apk"
           "$BT/zipalign" -c 4 "$APK"
           "$BT/apksigner" verify --verbose --print-certs "$APK" | tee signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" signature.txt
@@ -194,6 +221,7 @@ jobs:
             echo "::error::Certificado diferente do oficial do 812."
             exit 1
           fi
+          bash scripts/compare-51.sh "$BT" "$APK"
           mkdir -p out
           cp "$APK" "out/Misanthropy-v$VERSION.apk"
           (cd out && sha256sum "Misanthropy-v$VERSION.apk" > "Misanthropy-v$VERSION.apk.sha256")
@@ -222,6 +250,9 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Validar serviços e flags em produção
+        run: node scripts/check-edge.mjs
 
       - name: Tag ainda livre?
         id: tagfree

@@ -1,0 +1,48 @@
+import {edge,EDGE_URL} from './edge';
+export type Kind='movie'|'tv';
+export type Item={id:number;media_type?:Kind;title?:string;name?:string;poster_path?:string;backdrop_path?:string;overview?:string;vote_average?:number;release_date?:string;first_air_date?:string};
+type Provider={provider_id:number;provider_name:string;logo_path:string};
+export type Details=Item&{
+ images?:{logos:{iso_639_1:string|null;vote_average:number;file_path:string}[]};
+ release_dates?:{results:{iso_3166_1:string;release_dates:{certification:string}[]}[]};
+ content_ratings?:{results:{iso_3166_1:string;rating:string}[]};
+ 'watch/providers'?:{results:{BR?:Partial<Record<'flatrate'|'rent'|'buy'|'free'|'ads',Provider[]>>&{link:string}}};
+ videos?:{results:{site:string;type:string;key:string;iso_639_1:string}[]};
+ credits?:{cast:{id:number;name:string;character:string;profile_path?:string}[]};
+ recommendations?:{results:Item[]};
+};
+export const label=(i:Item)=>i.title||i.name||'Sem título';
+export const picture=(p?:string,width='w342')=>p&&/^\/[\w-]+\.(png|jpg|webp)$/.test(p)?EDGE_URL+'/imgs/tmdb/'+width+p:undefined;
+export const videoURL=(id:string)=>/^[\w-]{11}$/.test(id)?'https://www.youtube.com/watch?v='+id:'';
+export const thumb=(id:string,max=false)=>EDGE_URL+'/imgs/yt/'+id+'/'+(max?'maxresdefault':'hqdefault')+'.jpg';
+export function details(d:Details){
+ const priority=(s:string|null)=>s==='pt'?0:s==='en'?1:s===null?2:3;
+ const logo=[...d.images?.logos||[]].filter(l=>priority(l.iso_639_1)<3&&picture(l.file_path)).sort((a,b)=>priority(a.iso_639_1)-priority(b.iso_639_1)||b.vote_average-a.vote_average)[0];
+ const rating=d.release_dates?.results.find(r=>r.iso_3166_1==='BR')?.release_dates.find(r=>r.certification.trim())?.certification.trim()||d.content_ratings?.results.find(r=>r.iso_3166_1==='BR')?.rating;
+ const provider=d['watch/providers']?.results.BR;
+ const link=provider&&/^https:\/\/(www\.)?(themoviedb\.org|justwatch\.com)\//.test(provider.link)?provider.link:'';
+ const trailer=d.videos?.results.filter(v=>v.site==='YouTube'&&v.type==='Trailer'&&videoURL(v.key)&&priority(v.iso_639_1)<2).sort((a,b)=>priority(a.iso_639_1)-priority(b.iso_639_1))[0];
+ return {rating,link,provider,logo:picture(logo?.file_path,'w500'),trailer:videoURL(trailer?.key||'')};
+}
+export function seconds(iso:string){
+ const m=/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso);
+ return m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):0;
+}
+export function duration(n:number){return [n>=3600?Math.floor(n/3600):null,Math.floor(n/60)%60,n%60].filter(x=>x!==null).map((x,i)=>String(x).padStart(i?2:1,'0')).join(':')}
+export type Video={id:string;snippet:{channelId:string;title:string;channelTitle:string;description:string};contentDetails:{duration:string};avatar?:string};
+export async function videosFor(query:string,signal?:AbortSignal){
+ let path='/yt/trending';
+ if(query){
+  const found=await edge<{items:{id:{videoId:string}}[]}>('/yt/search?q='+encodeURIComponent(query),signal);
+  const ids=found.items.map(x=>x.id.videoId).filter(videoURL).slice(0,50);
+  if(!ids.length)return [];
+  path='/yt/videos?ids='+ids.join(',');
+ }
+ const {items}=await edge<{items:Video[]}>(path,signal);
+ const ids=[...new Set(items.map(v=>v.snippet.channelId))].slice(0,50);
+ if(ids.length)try{
+  const channels=await edge<{items:{id:string;snippet:{thumbnails:{default:{url:string}}}}[]}>('/yt/channels?ids='+ids.join(','),signal);
+  for(const v of items){const u=channels.items.find(c=>c.id===v.snippet.channelId)?.snippet.thumbnails.default.url;if(u&&/^https:\/\/yt3\.ggpht\.com\/[\w.=-]+$/.test(u))v.avatar=EDGE_URL+'/imgs/avatar/'+u.split('/').pop()}
+ }catch{/* avatars are optional */}
+ return items.filter(v=>videoURL(v.id));
+}

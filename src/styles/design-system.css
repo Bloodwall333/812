@@ -2,9 +2,9 @@
 body{font-family:var(--sans);font-size:15px;line-height:1.42}
 .ds-main{background:radial-gradient(ellipse at 85% 4%,#252a3a55,transparent 60%),#000}
 :root{--dock-bottom-gap:10px;--dock-clearance:calc(var(--sab) + var(--ds-dock) + var(--dock-bottom-gap) + 16px)}
-.screen:not(.chat-screen):not(.clips){box-sizing:border-box;padding-bottom:max(var(--dock-clearance),calc(var(--sab) + 168px));scroll-padding-bottom:var(--dock-clearance)}
+.screen:not(.chat-screen){box-sizing:border-box;padding-bottom:max(var(--dock-clearance),calc(var(--sab) + 168px));scroll-padding-bottom:var(--dock-clearance)}
 #pane-home .screen{padding-bottom:var(--dock-clearance)}
-body:has(.mu-mini) .screen:not(.chat-screen):not(.clips){padding-bottom:max(calc(var(--dock-clearance) + 142px),236px)}
+body:has(.mu-mini) .screen:not(.chat-screen){padding-bottom:max(calc(var(--dock-clearance) + 142px),236px)}
 .chat-list{scroll-padding-bottom:var(--dock-clearance)}
 .screen .renaissance-header{min-height:76px}.screen .renaissance-header .large-title,.intel-heading h1,.vd-head h1{font-family:var(--serif);font-weight:480;font-size:clamp(32px,10vw,40px);letter-spacing:-.04em;line-height:1.08}
  .glow-layer{opacity:.12!important;filter:grayscale(1)!important;animation:none;transform-origin:70% 15%}.app-pane[aria-hidden=false] .glow-layer{animation:ds-ambient 24s ease-in-out infinite alternate}html:is([data-moving],[data-page-hidden],[data-tier=lite],[data-glass-level=solid]) .app-pane[aria-hidden=false] .glow-layer{animation-play-state:paused}@keyframes ds-ambient{to{transform:scale(1.055) translate(-1%,1%)}}
@@ -53,3 +53,4 @@ html:is([data-glass-level=solid],[data-tier=lite],[data-blur=off]) .ds-preview-d
 
 /* Ensure the last normal-flow content clears the dock even if a child has a bottom margin. */
 #pane-home .screen::after{content:'';display:block;height:16px;pointer-events:none}
+.dash-me{grid-column:1/-1}

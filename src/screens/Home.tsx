@@ -1,3 +1,6 @@
+import {useFlags} from '../lib/flags';
+import {lazy as deferModule,Suspense as Loading} from 'react';
+const Mascot=deferModule(()=>import('./Mascot'));
 import { AnimatePresence, motion } from 'motion/react';
 import { Check } from '@phosphor-icons/react/Check';
 import { CaretRight } from '@phosphor-icons/react/CaretRight';
@@ -92,7 +95,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
   const last = todayWater[0];
 
   const days = useMemo(() => new Set(sessions.map((s) => s.date)), [sessions]);
-  const st = streak(days);
+  const st = streak(days);const flags=useFlags();
   const weekStart = startOfWeek(today);
   const weekCount = useMemo(() => new Set(sessions.filter((s) => s.date >= weekStart).map((s) => s.date)).size, [sessions, weekStart]);
   const trainedToday = days.has(today);
@@ -250,6 +253,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
       </AnimatePresence>
 
       {/* ───── bento ───── */}
+      {flags.calistenia&&active&&<Loading fallback={null}><Mascot streak={st} go={()=>{sessionStorage.setItem('812.training','1');goTo('treino')}}/></Loading>}
       <div className="bento">
         <section className="tile t-streak" aria-label="Sequência">
           <div className="tile-head">Sequência</div>

@@ -1,8 +1,10 @@
+import {Code} from '@phosphor-icons/react/Code';
+import {FilmSlate} from '@phosphor-icons/react/FilmSlate';
+import {useFlags} from '../lib/flags';
 import {createDock,DOCKS} from './perfect.js';
 import './perfect.css';
 import { AnimatePresence, motion } from 'motion/react';
 import { MusicNotes } from '@phosphor-icons/react/MusicNotes';
-import { FilmSlate } from '@phosphor-icons/react/FilmSlate';
 import { FolderSimple } from '@phosphor-icons/react/FolderSimple';
 import { House } from '@phosphor-icons/react/House';
 import { SquaresFour } from '@phosphor-icons/react/SquaresFour';
@@ -17,13 +19,12 @@ import { Plus } from '@phosphor-icons/react/Plus';
 import { BookOpen } from '@phosphor-icons/react/BookOpen';
 import { Barbell } from '@phosphor-icons/react/Barbell';
 import { User } from '@phosphor-icons/react/User';
-import { Users } from '@phosphor-icons/react/Users';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { resetDock, useDockCollapsed } from '../lib/dock';
 
-export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'music' | 'dash' | 'clips' | 'chat' | 'ux' | 'perfil' | 'kit' | 'files' | 'studio' | 'osint';
+export type TabId = 'dev' | 'cinema' | 'home' | 'treino' | 'pesquisa' | 'notas' | 'music' | 'dash' | 'chat' | 'perfil' | 'kit' | 'files' | 'studio' | 'osint';
 export type Space = 'casa' | 'social' | 'void';
 export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space; fab?: string; fill?: boolean }[] = [
   { id: 'home', label: 'Hoje', Icon: House, space: 'casa', fab: 'Registrar água', fill: true },
@@ -32,13 +33,13 @@ export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space;
   { id: 'notas', label: 'Notas', Icon: Notebook, space: 'casa', fab: 'Nova nota' },
   { id: 'music', label: 'Música', Icon: MusicNotes, space: 'casa' },
   { id: 'dash', label: 'Painel', Icon: SquaresFour, space: 'social' },
-  { id: 'clips', label: 'Clipes', Icon: FilmSlate, space: 'social', fab: 'Compartilhar vídeo' },
   { id: 'chat', label: 'Chat', Icon: ChatCircle, space: 'social', fab: 'Câmera', fill: true },
-  { id: 'ux', label: 'Conexões UX', Icon: Users, space: 'social', fab: 'Nova publicação', fill: true },
+  {id:'cinema',label:'Cinema',Icon:FilmSlate,space:'social'},
   { id: 'perfil', label: 'Perfil', Icon: User, space: 'social', fab: 'Novo post', fill: true },
   { id: 'kit', label: 'Ferramentas', Icon: Wrench, space: 'void' },
   { id: 'osint', label: 'OSINT', Icon: GlobeHemisphereWest, space: 'void' },
   { id: 'files', label: 'Arquivos', Icon: FolderSimple, space: 'void', fill: true },
+  {id:'dev',label:'Dev',Icon:Code,space:'void'},
   { id: 'studio', label: 'Estúdio', Icon: PenNib, space: 'void' },
 ];
 export const spaceOf = (t: TabId): Space => TABS.find((x) => x.id === t)?.space ?? 'casa';
@@ -60,7 +61,8 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   const space = spaceOf(tab);
   // the last button walks the spaces in order: Casa → Social → Void → Casa
   const other = SPACES[(SPACES.findIndex((s) => s.id === space) + 1) % SPACES.length];
-  const items = TABS.filter((t) => t.space === space);
+  const {cinema,dev,busca_universal}=useFlags();
+  const items = TABS.filter((t) => t.space === space&&(t.id!=='dev'||dev)&&(t.id!=='cinema'||cinema));
   const scrolling = useDockCollapsed();
   const chat = tab === 'chat' && !launcher;
   const [expanded, expand] = useState(false);
@@ -91,8 +93,8 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
 
     return () => clearTimeout(hold.current);
   }, [tab, launcher]);
-  // chat has its own camera button and clips its action rail where the create button would sit
-  const fab = tab === 'home' || tab === 'chat' || tab === 'clips' ? undefined : TABS.find((t) => t.id === tab)?.fab;
+  // chat has its own camera button
+  const fab = tab === 'home' || tab === 'chat' ? undefined : TABS.find((t) => t.id === tab)?.fab;
   const host=useRef<HTMLDivElement>(null);
   const engine=useRef<ReturnType<typeof createDock>|null>(null);
   const choose=useRef((_i:number)=>{});
@@ -102,23 +104,30 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   };
   useLayoutEffect(()=>{
     if(!host.current || launcher) return;
-    const icons=DOCKS[{void:0,social:1,casa:2}[space]];
+    const icons=[...DOCKS[{void:0,social:1,casa:2}[space]]];
+    if(space==='void'&&dev)icons.splice(3,0,['Dev','code']);
+    if(space==='social'&&cinema)icons.splice(2,0,['Cinema','film-slate']);
     const tabs=icons.map(([,icon],i)=>({icon,label:items[i]?.label ?? 'Ir para '+other.label}));
     const dock=createDock(host.current,tabs,{onChange:(_,i)=>choose.current(i)});
     engine.current=dock;
     const swap=dock.el.querySelectorAll('button')[items.length];
     swap.classList.add('swap');
-    const stop=()=>clearTimeout(hold.current);
+    let start=0,top=0;const stop=()=>clearTimeout(hold.current);
     dock.el.addEventListener('pointerdown',e=>{
-      held.current=false;stop();
+      held.current=false;stop();start=e.clientX;top=e.clientY;
       if(swap.contains(e.target as Node)) hold.current=window.setTimeout(()=>{
         held.current=true;haptic.medium();onLauncher();
       },420);
+      else if(busca_universal) hold.current=window.setTimeout(()=>{
+        held.current=true;
+        dock.el.dispatchEvent(new PointerEvent('pointercancel',{pointerId:e.pointerId}));
+        window.dispatchEvent(new Event('812:find'))
+      },450);
     });
     for(const event of ['pointerup','pointercancel','lostpointercapture']) dock.el.addEventListener(event,stop);
-    dock.el.addEventListener('pointermove',e=>{if(e.clientX<swap.getBoundingClientRect().left)stop()});
+    dock.el.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-start,e.clientY-top)>12)stop()});
     return ()=>{stop();dock.destroy();engine.current=null};
-  },[space,launcher]);
+  },[space,launcher,cinema,dev,busca_universal]);
   useLayoutEffect(()=>{engine.current?.select(idx)},[space,idx,launcher]);
 
   return (

@@ -9,6 +9,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(UpdaterPlugin.class);
+        registerPlugin(LocalRecordsPlugin.class);
+        registerPlugin(SecretsPlugin.class);
         registerPlugin(SquarePlugin.class);
         registerPlugin(PlaybackPlugin.class);
         super.onCreate(savedInstanceState);

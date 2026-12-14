@@ -169,6 +169,19 @@ export async function exportBackup(json: string, diagnostic=false) {
   return name;
 }
 
+/** Export a private backup ZIP; never send it to a remote service. */
+export async function exportArchive(bytes:Uint8Array<ArrayBuffer>){
+ const name='812-backup-'+new Date().toISOString().slice(0,10)+'.812bak';
+ if(isNative){
+  let raw='';for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
+  const result=await Filesystem.writeFile({path:name,data:btoa(raw),directory:Directory.Cache});
+  await Share.share({title:'Backup Misanthropy',files:[result.uri],dialogTitle:'Salvar backup'});
+ }else{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ }
+ return name;
+}
+
 /** a picked photo or video: the Blob for the browser, base64 for native HTTP */
 export interface Media { blob: Blob; type: string; name: string; b64: string }
 export async function toMedia(f: File): Promise<Media> {

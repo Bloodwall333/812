@@ -1,0 +1,15 @@
+name = "812-edge"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+workers_dev = true
+preview_urls = false
+
+[[kv_namespaces]]
+binding = "EDGE_KV"
+id = "01ec4554dfe74a0e9601e767f537cca1"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = false
