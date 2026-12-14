@@ -111,7 +111,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
     const dock=createDock(host.current,tabs,{onChange:(_,i)=>choose.current(i)});
     engine.current=dock;
     const measure=()=>document.documentElement.style.setProperty('--dock-h',Math.ceil(host.current?.getBoundingClientRect().height||64)+12+'px');
-    const observer=new ResizeObserver(measure);observer.observe(host.current);measure();
+    const observer=new ResizeObserver(measure);observer.observe(host.current!);measure();
     const swap=dock.el.querySelectorAll('button')[items.length];
     swap.classList.add('swap');
     let start=0,top=0;const stop=()=>clearTimeout(hold.current);

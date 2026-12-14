@@ -56,7 +56,7 @@ export default function Calistenia(){
  if(active)return <Workout blocks={active} finish={finish}/>;
  return <section className="calistenia-content">
  {blocked.length>0&&<p>Em pausa por dor · {blocked.join(', ')}</p>}
- <div className="vd-chips calistenia-tabs" role="group" aria-label="Seções de calistenia">{(['biblioteca','skills','rotina','praça','câmera'] as const).map(t=><button key={t} aria-pressed={tab===t} ref={el=>{if(el&&tab===t)el.scrollIntoView({block:"nearest",inline:"nearest"})}} className={'pill'+(tab===t?' on':'')} onClick={()=>{setTab(t);setError('');}}>{t==='biblioteca'?'Biblioteca':t==='skills'?'Skills':t==='rotina'?'Rotina':t==='praça'?'Praça':'Câmera'}</button>)}</div>
+ <div className="vd-chips calistenia-tabs" role="group" aria-label="Seções de calistenia">{(['biblioteca','skills','rotina','praça','câmera'] as const).map(t=><button key={t} aria-pressed={tab===t} ref={el=>{if(el&&tab===t){const p=el.parentElement;if(p){const a=el.getBoundingClientRect(),b=p.getBoundingClientRect();if(a.left<b.left)p.scrollLeft+=a.left-b.left;else if(a.right>b.right)p.scrollLeft+=a.right-b.right}}}} className={'pill'+(tab===t?' on':'')} onClick={()=>{setTab(t);setError('');}}>{t==='biblioteca'?'Biblioteca':t==='skills'?'Skills':t==='rotina'?'Rotina':t==='praça'?'Praça':'Câmera'}</button>)}</div>
  <History logs={history}/>
  {tab==='praça'&&<Suspense fallback="Carregando…"><Park days={plan}/></Suspense>}
  {tab==='câmera'&&<Suspense fallback="Carregando…"><Camera/></Suspense>}

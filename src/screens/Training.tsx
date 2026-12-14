@@ -1,3 +1,4 @@
+import './training052.css';
 import {useJump} from '../lib/useJump';
 import {useEffect} from 'react';
 import {useFlags} from '../lib/flags';
