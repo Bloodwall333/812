@@ -15,7 +15,7 @@ import { Lock } from '@phosphor-icons/react/Lock';
 import { Envelope } from '@phosphor-icons/react/Envelope';
 import { MapPin } from '@phosphor-icons/react/MapPin';
 import { ArrowsOut } from '@phosphor-icons/react/ArrowsOut';
-import { Graph } from '@phosphor-icons/react/Graph';
+import { TreeStructure } from '@phosphor-icons/react/TreeStructure';
 import { Crosshair } from '@phosphor-icons/react/Crosshair';
 import { HardDrives } from '@phosphor-icons/react/HardDrives';
 import { ShieldWarning } from '@phosphor-icons/react/ShieldWarning';
@@ -36,7 +36,7 @@ interface Hist { q: string; type: EntityType; risk: number; at: number }
 const loadHist = (): Hist[] => { try { const rows: Hist[] = JSON.parse(localStorage.getItem(HIST) || '[]'); return rows.filter(r=>typeof r?.q==='string' && !r.q.includes('@')); } catch { return []; } };
 
 const KIND_ICON: Record<SourceKind, typeof Globe> = {
-  geo: MapPin, net: Graph, dns: HardDrives, whois: FileText, threat: ShieldWarning, scan: Crosshair, cert: Lock, web: Globe, archive: Archive, mail: Envelope, file: Binary, vuln: Bug,
+  geo: MapPin, net: TreeStructure, dns: HardDrives, whois: FileText, threat: ShieldWarning, scan: Crosshair, cert: Lock, web: Globe, archive: Archive, mail: Envelope, file: Binary, vuln: Bug,
 };
 const EMPTY: Graph = { nodes: [], edges: [] };
 const copy = async (t: string, toast: (m: string) => void) => { try { await navigator.clipboard.writeText(t); haptic.light(); toast('Copiado'); } catch { toast('Não deu para copiar'); } };
@@ -46,7 +46,7 @@ export function Osint({ active }: { active: boolean }) {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [findings, setFindings] = useState<Finding[]>([]);
-  const [graph, setGraph] = useState<Graph>(EMPTY);
+  const [graph, setGraph] = useState<TreeStructure>(EMPTY);
   const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [view, setView] = useState<'res' | 'graph'>('res');
@@ -219,12 +219,12 @@ function NodeSheet({ e, graph, busy, onExpand, onPick, onNew }: { e: Entity; gra
 interface P { x: number; y: number; vx: number; vy: number; fixed?: boolean }
 const R = (e: Entity) => (e.data?.root ? 17 : e.type === 'port' || e.type === 'cve' || e.type === 'tech' ? 8 : 11);
 const GLYPH: Partial<Record<EntityType, typeof Globe>> = {
-  ip: HardDrives, domain: Globe, asn: Graph, url: ArrowSquareOut, hash: Binary, 'email-domain': Envelope, cert: Lock, netblock: Graph, ns: HardDrives, mx: Envelope, cve: Bug, location: MapPin, tech: Cpu,
+  ip: HardDrives, domain: Globe, asn: TreeStructure, url: ArrowSquareOut, hash: Binary, 'email-domain': Envelope, cert: Lock, netblock: TreeStructure, ns: HardDrives, mx: Envelope, cve: Bug, location: MapPin, tech: Cpu,
 };
 
 function GraphView({ graph: full, active, pos, onSelect }: { graph: Graph; active: boolean; pos: Map<string, { x: number; y: number }>; onSelect: (e: Entity) => void }) {
   const [hide, setHide] = useState<Set<EntityType>>(() => new Set());
-  const graph = useMemo<Graph>(() => {
+  const graph = useMemo<TreeStructure>(() => {
     if (!hide.size) return full;
     const nodes = full.nodes.filter((n) => n.data?.root || !hide.has(n.type)), ids = new Set(nodes.map((n) => n.id));
     return { ...full, nodes, edges: full.edges.filter(([a, b]) => ids.has(a) && ids.has(b)) };

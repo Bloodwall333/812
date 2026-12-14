@@ -7,7 +7,7 @@ import { DownloadSimple } from '@phosphor-icons/react/DownloadSimple';
 import { DotsSixVertical } from '@phosphor-icons/react/DotsSixVertical';
 import { Heart } from '@phosphor-icons/react/Heart';
 import { HardDrive } from '@phosphor-icons/react/HardDrive';
-import { Playlist } from '@phosphor-icons/react/Playlist';
+import { ListBullets } from '@phosphor-icons/react/ListBullets';
 import { ListPlus } from '@phosphor-icons/react/ListPlus';
 import { SpinnerGap } from '@phosphor-icons/react/SpinnerGap';
 import { DotsThree } from '@phosphor-icons/react/DotsThree';
@@ -36,7 +36,7 @@ import { SearchField, DesignState } from '../components/DesignSystem';
 /* ───────── shared bits ───────── */
 const Art = memo(({ t, size, className = '' }: { t?: Track; size: number; className?: string }) => (
   t?.art ? <img className={'mu-art ' + className} src={t.art} alt="" width={size} height={size} loading="lazy" decoding="async" style={{ width: size, height: size }} />
-    : <span className={'mu-art ph ' + className} style={{ width: size, height: size }}>{t?.local ? <DeviceMobile size={size / 2.8} /> : <Playlist size={size / 2.6} />}</span>
+    : <span className={'mu-art ph ' + className} style={{ width: size, height: size }}>{t?.local ? <DeviceMobile size={size / 2.8} /> : <ListBullets size={size / 2.6} />}</span>
 ));
 
 /** one place that opens the track menu (Row ⋯, long press, Now Playing) */
@@ -293,7 +293,7 @@ const PlaylistRow = memo(({ p, onOpen }: { p: Playlist; onOpen: () => void }) =>
   const ts = M.playlistTracks(p);
   return (
     <button className="mu-pl-row" onClick={onOpen}>
-      <span className="mu-pl-cover">{ts.slice(0, 4).map((t) => (t.art ? <img key={t.id} src={t.art} alt="" loading="lazy" /> : <i key={t.id} />))}{!ts.length && <Playlist size={22} />}</span>
+      <span className="mu-pl-cover">{ts.slice(0, 4).map((t) => (t.art ? <img key={t.id} src={t.art} alt="" loading="lazy" /> : <i key={t.id} />))}{!ts.length && <ListBullets size={22} />}</span>
       <span className="mu-row-t"><b>{p.name}</b><small>{ts.length} {ts.length === 1 ? 'faixa' : 'faixas'} · {M.fmt(ts.reduce((a, t) => a + t.duration, 0)).replace(/:\d+$/, ' min')}</small></span>
     </button>
   );
@@ -354,7 +354,7 @@ function TrackMenu() {
           {!pick ? (
             <>
               <button onClick={() => run(() => M.playNext(t), 'Toca em seguida')}><ListPlus size={20} /> Tocar em seguida</button>
-              <button onClick={() => run(() => M.addToQueue(t), 'Adicionada à fila')}><Playlist size={20} /> Adicionar à fila</button>
+              <button onClick={() => run(() => M.addToQueue(t), 'Adicionada à fila')}><ListBullets size={20} /> Adicionar à fila</button>
               <button onClick={() => setPick(true)}><Plus size={20} /> Adicionar à playlist…</button>
               <button onClick={() => run(() => M.toggleLike(t))}><Heart size={20} weight={liked ? 'fill' : 'regular'} /> {liked ? 'Descurtir' : 'Curtir'}</button>
               {!t.local && !off && (
@@ -372,7 +372,7 @@ function TrackMenu() {
               </form>
               {playlists.map((p) => (
                 <button key={p.id} onClick={() => run(() => M.addToPlaylist(p.id, t), p.ids.includes(t.id) ? 'Já estava em “' + p.name + '”' : 'Adicionada a “' + p.name + '”')}>
-                  <Playlist size={20} /> {p.name}{p.ids.includes(t.id) && <Check size={16} className="mu-menu-check" />}
+                  <ListBullets size={20} /> {p.name}{p.ids.includes(t.id) && <Check size={16} className="mu-menu-check" />}
                 </button>
               ))}
             </>
@@ -512,7 +512,7 @@ function NowPlaying({ open, onClose }: { open: boolean; onClose: () => void }) {
           <div className={'mu-np-cover' + (playing ? ' go' : '')}>
             <AnimatePresence mode="popLayout" initial={false}>
               {t.artBig || t.art ? <motion.img key={t.id} src={t.artBig ?? t.art} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} />
-                : <motion.span key={t.id} className="mu-art ph"><Playlist size={80} /></motion.span>}
+                : <motion.span key={t.id} className="mu-art ph"><ListBullets size={80} /></motion.span>}
             </AnimatePresence>
           </div>
         ) : (

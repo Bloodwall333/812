@@ -31,8 +31,8 @@ function loadProjects():Project[]{
  try{const rows=JSON.parse(localStorage.getItem(ARCHIVE)||'[]');return Array.isArray(rows)?rows.filter(p=>p&&typeof p.id==='string'&&typeof p.notes==='string'&&p.report&&Array.isArray(p.report.items)&&Array.isArray(p.report.statuses)).slice(0,16):[];}catch{return [];}
 }
 const projectId=(r:Research)=>r.retrievedAt+'|'+r.query;
-const views: {id:View;pt:string;en:string;Icon:typeof Layers}[]=[
- {id:'results',pt:'Resultados',en:'Results',Icon:Layers},
+const views: {id:View;pt:string;en:string;Icon:typeof Stack}[]=[
+ {id:'results',pt:'Resultados',en:'Results',Icon:Stack},
  {id:'timeline',pt:'Cronologia',en:'Timeline',Icon:Clock},
  {id:'projects',pt:'Projetos',en:'Projects',Icon:FolderOpen},
  {id:'catalogue',pt:'Catálogo',en:'Catalogue',Icon:BookOpen},
