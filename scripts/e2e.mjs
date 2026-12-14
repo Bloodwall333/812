@@ -275,7 +275,8 @@ try {
   await p.waitForTimeout(1300);
   await enter(p);
   await nav(p,'Painel');
-  check('dock social sem espaços vazios',await p.locator('.tabbar .pf-item').count()===4);
+  const socialTabs=p.locator('.tabbar .pf-row[role=tablist] > button[role=tab]');
+  check('dock social sem espaços vazios',await socialTabs.count()===4 && JSON.stringify(await socialTabs.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Painel','Chat','Perfil','Ir para Void']));
   check('painel social só tem chat e perfil',await p.locator('.dash-tile').count()===2);
   check('sem rotas retiradas',await p.getByRole('tab',{name:'Clipes',exact:true}).count()===0&&await p.getByRole('tab',{name:'Conexões UX',exact:true}).count()===0);
   await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'ux'})));
