@@ -1,0 +1,3 @@
+import {expect,it} from 'vitest';
+import {programs,programWeek,programProgress} from '../../src/lib/calistenia/programs';
+it('programas respeitam orçamento e mantêm progresso por semanas sem duplicatas',()=>{for(const p of programs){const days=programWeek(p,{core:1,pernas:1,puxada:1,empurrada:1},[],1);expect(days).toHaveLength(p.days);expect(days.every(d=>d.estimatedSeconds<=p.minutes*60)).toBe(true);const r=programProgress({programId:p.id,started:'2026-12-01',completed:['2026-12-01','2026-12-01','2026-12-08']},p,new Date('2026-12-09T12:00:00Z'));expect(r.week).toBe(2);expect(r.done).toBe(2);expect(r.weeks.slice(0,2)).toEqual([1,1]);}});
