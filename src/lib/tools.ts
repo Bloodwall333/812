@@ -1,5 +1,6 @@
 import { http, httpBin } from './native';
 import * as vfs from './vfs';
+import { EXTERNAL_TOOLS } from './voidExternal';
 
 /**
  * The Void's toolkit. Every tool is a form → a result rendered on screen (rows, text, or a saved file).
@@ -11,9 +12,9 @@ export type Result =
   | { kind: 'text'; text: string; lang?: 'json' | 'html' | 'text' }
   | { kind: 'file'; path: string; size: number; note?: string };
 export interface Field { key: string; label: string; placeholder?: string; area?: boolean; options?: string[] }
-export interface Tool { id: string; name: string; cat: Cat; desc: string; kw: string; fields: Field[]; run: (v: Record<string, string>) => Promise<Result> }
-export type Cat = 'Rede' | 'Web' | 'Segurança' | 'Dados' | 'Texto' | 'Utilidades';
-export const CATS: Cat[] = ['Rede', 'Web', 'Segurança', 'Dados', 'Texto', 'Utilidades'];
+export interface Tool { id: string; name: string; cat: Cat; desc: string; kw: string; upstream?: { name:string; version:string; repo:string; blob:string }; fields: Field[]; run: (v: Record<string, string>) => Promise<Result> }
+export type Cat = 'Rede' | 'Web' | 'Segurança' | 'Dados' | 'Texto' | 'Utilidades' | 'Matemática' | 'Datas';
+export const CATS: Cat[] = ['Texto', 'Dados', 'Matemática', 'Datas', 'Utilidades', 'Rede', 'Web', 'Segurança'];
 
 const j = (d: unknown) => (typeof d === 'string' ? JSON.parse(d) : d) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const host = (v: string) => v.trim().replace(/^[a-z]+:\/\//i, '').split(/[/?#]/)[0].replace(/:\d+$/, '').toLowerCase();
@@ -41,7 +42,7 @@ async function dns(name: string, type: string) {
   return (d.Answer ?? []).map((a: { data: string; TTL: number }) => [type, `${a.data}  · TTL ${a.TTL}s`] as [string, string]);
 }
 
-export const TOOLS: Tool[] = [
+const LEGACY_TOOLS: Tool[] = [
   /* ───── Rede ───── */
   { id: 'myip', name: 'Meu IP', cat: 'Rede', desc: 'Seu IP público, provedor e localização aproximada', kw: 'ip publico meu externo wan', fields: [],
     run: async () => ipInfo('') },
@@ -271,6 +272,9 @@ export const TOOLS: Tool[] = [
       return { kind: 'rows', rows: (d.items ?? []).map((r: { full_name: string; stargazers_count: number; description: string; language: string }) => [r.full_name, `★ ${r.stargazers_count.toLocaleString('pt-BR')} · ${r.language ?? '—'} · ${(r.description ?? '').slice(0, 110)}`]) };
     } },
 ];
+
+const retired = new Set(['clone','source','subs','ssl']);
+export const TOOLS: Tool[] = [...LEGACY_TOOLS.filter(t=>!retired.has(t.id)),...EXTERNAL_TOOLS];
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /** best matches first: name start, name, keyword, category, description */

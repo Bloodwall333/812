@@ -1,0 +1,34 @@
+[
+  {
+    "key": "lodash",
+    "repo": "lodash/lodash",
+    "tag": "4.18.1-npm",
+    "path": "lodash.min.js",
+    "license": "LICENSE",
+    "sha": "e67d95df753dba464502a8d91c9345a2025dd67f"
+  },
+  {
+    "key": "ramda",
+    "repo": "ramda/ramda",
+    "tag": "v0.31.3",
+    "path": "dist/ramda.min.js",
+    "license": "LICENSE.txt",
+    "sha": "6201db209d0c3e603073aa3c1f6239da6d8a759f"
+  },
+  {
+    "key": "decimal",
+    "repo": "MikeMcl/decimal.js",
+    "tag": "v10.6.0",
+    "path": "decimal.mjs",
+    "license": "LICENCE.md",
+    "sha": "18dc6409e055c067a20eb4c92930cbf482356801"
+  },
+  {
+    "key": "moment",
+    "repo": "moment/moment",
+    "tag": "2.30.1",
+    "path": "min/moment.min.js",
+    "license": "LICENSE",
+    "sha": "8b80f200c045816a0f826d854e80fefda46ac28d"
+  }
+]

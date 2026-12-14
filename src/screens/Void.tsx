@@ -28,8 +28,11 @@ const resultText = (r: Result) => (r.kind === 'rows' ? r.rows.map(([k, v]) => `$
 export function Kit({ active }: { active: boolean }) {
   const [mode, setMode] = useState<'tools' | 'req'>('tools');
   const [q, setQ] = useState('');
+  const [category, setCategory] = useState<string>('GitHub');
+  const [limit, setLimit] = useState(24);
   const [tool, setTool] = useState<Tool | null>(null);
-  const list = useMemo(() => findTools(q), [q]);
+  const list = useMemo(() => findTools(q).filter(t => category==='Todas' || (category==='GitHub'?!!t.upstream:category==='Clássicas'?!t.upstream:t.cat===category)), [q,category]);
+  useEffect(()=>setLimit(24),[q,category]);
   const recent = useMemo(() => { try { return (JSON.parse(localStorage.getItem('misanthropy.void.recent') || '[]') as string[]).map(toolById).filter(Boolean) as Tool[]; } catch { return []; } }, [tool]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (t: Tool) => {
     haptic.light(); setTool(t);
@@ -38,7 +41,7 @@ export function Kit({ active }: { active: boolean }) {
   useEffect(() => { void vfs.ensure(); }, []);
   if (!active && !tool) { /* keep state; nothing to pause */ }
   return (
-    <VoidScreen title="Ferramentas" sub={`${TOOLS.length} utilitários para texto, mídia e dados`}>
+    <VoidScreen title="Ferramentas" sub={`${TOOLS.filter(t=>t.upstream).length} ferramentas open source integradas`}>
       <Segmented value={mode} onChange={setMode} label="Seção" options={[{ id: 'tools', label: 'Catálogo' }, { id: 'req', label: 'Requisições' }]} />
       {mode === 'tools' ? (
         <>
@@ -49,24 +52,17 @@ export function Kit({ active }: { active: boolean }) {
               <div className="vd-chips">{recent.map((t) => <button key={t.id} className="vd-chip" onClick={() => open(t)}>{t.name}</button>)}</div>
             </>
           )}
-          {(q ? [null] : CATS).map((cat) => {
-            const items = q ? list : list.filter((t) => t.cat === cat);
-            if (!items.length) return q ? <p key="none" className="vd-empty">Nenhuma ferramenta para “{q}”.</p> : null;
-            return (
-              <section key={cat ?? 'q'}>
-                {cat && <h2 className="vd-sec">{cat}</h2>}
-                <div className="vd-list">
-                  {items.map((t, i) => (
-                    <motion.button key={t.id} className="vd-row" onClick={() => open(t)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: Math.min(i, 8) * 0.02 }}>
-                      <ToolIcon id={t.id} cat={t.cat} />
-                      <span className="vd-row-t"><b>{t.name}</b><small>{t.desc}</small></span>
-                      <ChevronRight size={17} className="vd-chev" />
-                    </motion.button>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+          <div className="void-categories" aria-label="Categorias">{['GitHub','Todas','Clássicas',...CATS].map(c=><button className={'vd-chip'+(category===c?' on':'')} key={c} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div>
+          <div className="void-count">{list.length} ferramentas · {category==='GitHub'?'código open source incluído no APK':category}</div>
+          {!list.length&&<p className="vd-empty">Nenhuma ferramenta encontrada.</p>}
+          <div className="vd-list">
+            {list.slice(0,limit).map(t=><button key={t.id} className="vd-row" onClick={()=>open(t)}>
+              <ToolIcon id={t.id} cat={t.cat}/>
+              <span className="vd-row-t"><b>{t.name}</b><small>{t.upstream? t.upstream.name+' '+t.upstream.version+' · '+t.cat:t.desc}</small></span>
+              <ChevronRight size={17} className="vd-chev"/>
+            </button>)}
+          </div>
+          {list.length>limit&&<button className="void-more vd-chip" onClick={()=>setLimit(v=>v+24)}>Mostrar mais ({list.length-limit})</button>}
         </>
       ) : <Requests />}
       <ToolSheet tool={tool} onClose={() => setTool(null)} />
@@ -94,7 +90,7 @@ function ToolSheet({ tool, onClose }: { tool: Tool | null; onClose: () => void }
     <Sheet open={!!tool} onClose={onClose} title={tool?.name} height="full" solid>
       {tool && (
         <div className="vd-tool">
-          <p className="vd-tool-d">{tool.desc}</p>
+          <p className="vd-tool-d">{tool.desc}</p>{tool.upstream&&<div className="void-origin" translate="no"><b>{tool.upstream.repo}</b><small>MIT · {tool.upstream.version} · Git blob {tool.upstream.blob.slice(0,12)}</small></div>}
           {tool.fields.map((f) => (
             <div key={f.key}>
               <label className="lbl">{f.label}</label>
