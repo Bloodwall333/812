@@ -26,7 +26,7 @@ const Dashboard = lazy(() => loadDash().then((m) => ({ default: memo(m.Dashboard
 const loadVoid = () => import('./screens/Void');
 const Music = lazy(() => import('./screens/Music').then(m=>({default:memo(m.Music)})));
 const MiniPlayer = lazy(() => import('./screens/Music').then(m=>({default:m.MiniPlayer})));
-const Kit = lazy(() => loadVoid().then((m) => ({ default: memo(m.Kit) })));
+const Kit = lazy(() => import('./screens/KitV2').then((m) => ({ default: memo(m.default) })));
 const Osint = lazy(() => import('./screens/Osint').then((m) => ({ default: memo(m.Osint) })));
 const Files = lazy(() => loadVoid().then((m) => ({ default: memo(m.Files) })));
 const Studio = lazy(() => loadVoid().then((m) => ({ default: memo(m.Studio) })));
