@@ -1,0 +1,59 @@
+// Public catalogue metadata only. Fixed endpoints, no arbitrary upstream URLs or proxy parameters.
+const TMDB='https://api.themoviedb.org/3';
+const YT='https://www.googleapis.com/youtube/v3';
+const safeId=/^[1-9]\d{0,8}$/;
+const youtubeId=/^[A-Za-z0-9_-]{11}$/;
+const providerId=/^[1-9]\d{0,5}$/;
+const pageOf=v=>v===null?'1':/^[1-9]\d?$/.test(v)?v:null;
+function route(url){
+ const p=url.pathname,q=url.searchParams;
+ if([...q.keys()].some(k=>q.getAll(k).length!==1))return null;
+ const only=(...keys)=>[...q.keys()].every(k=>keys.includes(k));
+ const tm=(path,params={},ttl=21600)=>({kind:'tmdb',path,params:{language:'pt-BR',...params},ttl});
+ const yt=(path,params,ttl=43200)=>({kind:'yt',path,params,ttl});
+ if(p==='/tmdb/trending'&&only())return tm('/trending/movie/day',{},3600);
+ if(p==='/tmdb/now-playing'&&only('page')&&pageOf(q.get('page')))return tm('/movie/now_playing',{region:'BR',page:pageOf(q.get('page'))});
+ if(p==='/tmdb/providers'&&only())return tm('/watch/providers/movie',{watch_region:'BR'});
+ if(p==='/tmdb/discover'&&only('provider','page')&&providerId.test(q.get('provider')??'')&&pageOf(q.get('page')))return tm('/discover/movie',{watch_region:'BR',with_watch_providers:q.get('provider'),with_watch_monetization_types:'flatrate',include_adult:'false',sort_by:'popularity.desc',page:pageOf(q.get('page'))});
+ const detail=/^\/tmdb\/movie\/([^/]+)$/.exec(p);
+ if(detail&&safeId.test(detail[1])&&only())return tm('/movie/'+detail[1],{append_to_response:'images,release_dates,watch/providers,videos',include_image_language:'pt,en,null'});
+ if(p==='/yt/trending'&&only())return yt('/videos',{part:'snippet,contentDetails,status',chart:'mostPopular',regionCode:'BR',maxResults:'50'},3600);
+ if(p==='/yt/search'&&only('q')){
+  const query=(q.get('q')??'').normalize('NFKC').trim().replace(/\s+/g,' ');
+  if(query.length<2||query.length>100||/[\x00-\x1f]/.test(query))return null;
+  return yt('/search',{part:'snippet',type:'video',regionCode:'BR',relevanceLanguage:'pt',safeSearch:'moderate',videoEmbeddable:'true',q:query,maxResults:'25'});
+ }
+ if(p==='/yt/videos'&&only('ids')){
+  const ids=(q.get('ids')??'').split(',');if(ids.length>50||!ids.every(id=>youtubeId.test(id)))return null;
+  return yt('/videos',{part:'snippet,contentDetails,status',id:[...new Set(ids)].sort().join(',')});
+ }
+ if(p==='/yt/channels'&&only('ids')){
+  const ids=(q.get('ids')??'').split(',');if(ids.length>50||!ids.every(id=>/^UC[A-Za-z0-9_-]{22}$/.test(id)))return null;
+  return yt('/channels',{part:'snippet',id:[...new Set(ids)].sort().join(',')});
+ }
+ return null;
+}
+export function catalogueRoute(url){return route(new URL(url));}
+export async function catalogue(request,env,cache=globalThis.caches?.default,fetcher=fetch){
+ const url=new URL(request.url),r=route(url);
+ const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ if(request.method!=='GET'||!r)return reply(404,{error:'not_found'});
+ const key=r.kind==='tmdb'?env.TMDB_TOKEN:env.YT_KEY;
+ if(!key)return reply(503,{error:'not_configured'});
+ const upstream=new URL((r.kind==='tmdb'?TMDB:YT)+r.path);
+ for(const [k,v] of Object.entries(r.params))upstream.searchParams.set(k,v);
+ // Canonical cache key contains only public parameters, never a token.
+ const cacheKey=new Request(url.origin+'/catalogue-cache/'+r.kind+r.path+'?'+upstream.searchParams.toString());
+ try{
+  const hit=await cache?.match(cacheKey);if(hit)return hit;
+  // Only official Google API credential header; no key in URL or diagnostic output.
+  const headers=r.kind==='tmdb'?{Authorization:'Bearer '+key,Accept:'application/json'}:{'X-Goog-Api-Key':key,Accept:'application/json'};
+  const res=await fetcher(upstream,{headers,redirect:'error',signal:AbortSignal.timeout(8000)});
+  if(!res.ok)return reply(res.status===429||res.status===403?429:502,{error:'provider_unavailable'});
+  const body=await res.text();if(body.length>2000000)return reply(502,{error:'provider_response_too_large'});
+  const data=JSON.parse(body);
+  const out=new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age='+r.ttl,'X-Content-Type-Options':'nosniff'}});
+  try{await cache?.put(cacheKey,out.clone());}catch{/* cache failure is not upstream failure */}
+  return out;
+ }catch{return reply(503,{error:'provider_unavailable'});}
+}
