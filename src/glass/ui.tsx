@@ -1,3 +1,6 @@
+import { X } from '@phosphor-icons/react/X';
+import { Minus } from '@phosphor-icons/react/Minus';
+import { Plus } from '@phosphor-icons/react/Plus';
 import {
   AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type PanInfo,
 } from 'motion/react';
@@ -123,7 +126,7 @@ export function Sheet({
               {title !== undefined && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}>
                   <GlassButton label="Fechar" size={40} onClick={onClose}>
-                    <svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2 2 12" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" /></svg>
+                    <X size={14} color="#fff" weight="bold" aria-hidden />
                   </GlassButton>
                   <div style={{ flex: 1, textAlign: 'center', fontWeight: 600, fontSize: 17 }}>{title}</div>
                   <div style={{ minWidth: 40, display: 'flex', justifyContent: 'flex-end' }}>{right}</div>
@@ -344,11 +347,11 @@ export function Stepper({ value, onChange, min = 0, max = 99999, step = 1, suffi
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <button className="circle-btn" aria-label="Diminuir" onClick={() => set(value - step)} style={{ width: 38, height: 38 }}>
-        <svg width="14" height="2"><rect width="14" height="2" rx="1" fill="#fff" /></svg>
+        <Minus size={14} color="#fff" weight="bold" aria-hidden />
       </button>
       <span className="mono" style={{ minWidth: 56, textAlign: 'center', fontWeight: 600 }}>{value}{suffix}</span>
       <button className="circle-btn" aria-label="Aumentar" onClick={() => set(value + step)} style={{ width: 38, height: 38 }}>
-        <svg width="14" height="14"><rect y="6" width="14" height="2" rx="1" fill="#fff" /><rect x="6" width="2" height="14" rx="1" fill="#fff" /></svg>
+        <Plus size={14} color="#fff" weight="bold" aria-hidden />
       </button>
     </div>
   );

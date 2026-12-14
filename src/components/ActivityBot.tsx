@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bot, ExternalLink, Eye, EyeOff, RefreshCw, Send, Unlink } from 'lucide-react';
+import { Robot as Bot } from '@phosphor-icons/react/Robot';
+import { ArrowSquareOut as ExternalLink } from '@phosphor-icons/react/ArrowSquareOut';
+import { Eye } from '@phosphor-icons/react/Eye';
+import { EyeSlash as EyeOff } from '@phosphor-icons/react/EyeSlash';
+import { ArrowsClockwise as RefreshCw } from '@phosphor-icons/react/ArrowsClockwise';
+import { PaperPlaneTilt as Send } from '@phosphor-icons/react/PaperPlaneTilt';
+import { LinkBreak as Unlink } from '@phosphor-icons/react/LinkBreak';
 import { GlassSwitch, Sheet, useConfirm, useToast } from '../glass/ui';
 import { haptic, openUrl } from '../lib/native';
 import { useStore } from '../lib/store';

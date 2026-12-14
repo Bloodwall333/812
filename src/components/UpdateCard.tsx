@@ -1,6 +1,8 @@
 import { App as CapApp } from '@capacitor/app';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'motion/react';
-import { ArrowDownToLine, RotateCw, ShieldCheck } from 'lucide-react';
+import { DownloadSimple as ArrowDownToLine } from '@phosphor-icons/react/DownloadSimple';
+import { ArrowClockwise as RotateCw } from '@phosphor-icons/react/ArrowClockwise';
+import { ShieldCheck } from '@phosphor-icons/react/ShieldCheck';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../assets/logo.webp';

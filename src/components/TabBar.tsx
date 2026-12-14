@@ -1,9 +1,23 @@
 import {createDock,DOCKS} from './perfect.js';
 import './perfect.css';
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  Music2, Clapperboard, FolderClosed, House, LayoutGrid, Layers, PenTool, Wrench, MessageCircle, MessagesSquare, NotebookText, Globe2, Plus, BookOpen, Dumbbell, UserRound, Users,
-} from 'lucide-react';
+import { MusicNotes as Music2 } from '@phosphor-icons/react/MusicNotes';
+import { FilmSlate as Clapperboard } from '@phosphor-icons/react/FilmSlate';
+import { FolderSimple as FolderClosed } from '@phosphor-icons/react/FolderSimple';
+import { House } from '@phosphor-icons/react/House';
+import { SquaresFour as LayoutGrid } from '@phosphor-icons/react/SquaresFour';
+import { Stack as Layers } from '@phosphor-icons/react/Stack';
+import { PenNib as PenTool } from '@phosphor-icons/react/PenNib';
+import { Wrench } from '@phosphor-icons/react/Wrench';
+import { ChatCircle as MessageCircle } from '@phosphor-icons/react/ChatCircle';
+import { ChatsCircle as MessagesSquare } from '@phosphor-icons/react/ChatsCircle';
+import { Notebook as NotebookText } from '@phosphor-icons/react/Notebook';
+import { GlobeHemisphereWest as Globe2 } from '@phosphor-icons/react/GlobeHemisphereWest';
+import { Plus } from '@phosphor-icons/react/Plus';
+import { BookOpen } from '@phosphor-icons/react/BookOpen';
+import { Barbell as Dumbbell } from '@phosphor-icons/react/Barbell';
+import { User as UserRound } from '@phosphor-icons/react/User';
+import { Users } from '@phosphor-icons/react/Users';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
@@ -114,13 +128,13 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
           <motion.button key={tab} className="dock-fab" aria-label={fab}
             initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1, y: collapsed ? 78 : 0 }} exit={{ opacity: 0, scale: 0.5 }}
             transition={spring} whileTap={{ scale: 0.9 }} onClick={() => { haptic.medium(); onFab(); }}>
-            <Plus size={26} strokeWidth={2.4} />
+            <Plus size={26} weight="bold" aria-hidden />
           </motion.button>
         )}
       </AnimatePresence>
 
       {chat && collapsed && <button className="chat-reveal" aria-label="Mostrar dock" onClick={() => { haptic.light(); expand(true); }}>
-        <MessageCircle size={22} fill="currentColor" />
+        <MessageCircle size={22} weight="fill" aria-hidden />
       </button>}
       <div inert={launcher || collapsed} className={'tabbar' + (launcher ? ' away' : '')} aria-hidden={launcher || collapsed || undefined}>
         <motion.div className="perfect-host" ref={host} initial={false}

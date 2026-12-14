@@ -1,5 +1,10 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
-import { Search, House, MessagesSquare, Orbit, FolderClosed, Wrench } from 'lucide-react';
+import { MagnifyingGlass as Search } from '@phosphor-icons/react/MagnifyingGlass';
+import { House } from '@phosphor-icons/react/House';
+import { ChatsCircle as MessagesSquare } from '@phosphor-icons/react/ChatsCircle';
+import { Planet as Orbit } from '@phosphor-icons/react/Planet';
+import { FolderSimple as FolderClosed } from '@phosphor-icons/react/FolderSimple';
+import { Wrench } from '@phosphor-icons/react/Wrench';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
