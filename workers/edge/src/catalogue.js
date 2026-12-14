@@ -41,7 +41,7 @@ export async function catalogue(request,env,cache=globalThis.caches?.default,fet
  const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  if(request.method!=='GET'||!r)return reply(404,{error:'not_found'});
  const key=r.kind==='tmdb'?env.TMDB_TOKEN:env.YT_KEY;
- if(!key)return reply(503,{error:'not_configured'});
+ if(!key)return reply(200,{enabled:false,results:[],items:[]});
  const upstream=new URL((r.kind==='tmdb'?TMDB:YT)+r.path);
  for(const [k,v] of Object.entries(r.params))upstream.searchParams.set(k,v);
  // Canonical cache key contains only public parameters, never a token.

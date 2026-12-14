@@ -1,4 +1,5 @@
 name = "812-edge"
+account_id = "116815b7dcdb1eb96abe553194dbc23d"
 main = "src/index.js"
 compatibility_date = "2025-12-01"
 workers_dev = true
@@ -6,7 +7,7 @@ preview_urls = false
 
 [[kv_namespaces]]
 binding = "EDGE_KV"
-id = "01ec4554dfe74a0e9601e767f537cca1"
+id = "17097b1019f9418089410ce33fcbf6fe"
 
 [triggers]
 crons = ["*/5 * * * *"]

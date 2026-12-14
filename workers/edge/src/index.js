@@ -3,7 +3,7 @@ import {imageResponse} from './images.js';
 import {catalogue,catalogueRoute} from './catalogue.js';
 const SERVICE='812-edge';
 const ORIGINS=new Set(['https://localhost','capacitor://localhost']);
-const FLAGS={cinema:false,ai:false,dev:false,calistenia:false,kit_v2:false,busca_universal:false,remoteCrash:false};
+const FLAGS={cinema:false,ai:false,dev:false,calistenia:true,kit_v2:true,busca_universal:true,remoteCrash:false};
 const MAX_BODY=4096;
 const HEADERS={'Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Vary':'Origin'};
 function response(origin,status,data,extra={}){
@@ -37,6 +37,7 @@ async function equalSecret(a,b){
  const enc=new TextEncoder();const [x,y]=await Promise.all([crypto.subtle.digest('SHA-256',enc.encode(a)),crypto.subtle.digest('SHA-256',enc.encode(b))]);
  const u=new Uint8Array(x),v=new Uint8Array(y);let d=0;for(let i=0;i<u.length;i++)d|=u[i]^v[i];return d===0;
 }
+async function flagsFor(env){let stored;try{stored=await env.EDGE_KV?.get('flags','json')}catch{}const flags=cleanFlags(stored);if(typeof stored?.cinema!=='boolean')flags.cinema=!!(env.TMDB_TOKEN||env.YT_KEY);return flags;}
 async function handle(request,env){
  const origin=request.headers.get('Origin')||'';
  if(origin&&!ORIGINS.has(origin))return response('',403,{error:'origin_denied'});
@@ -55,16 +56,16 @@ async function handle(request,env){
  if(request.method!==methods[url.pathname])return response(origin,405,{error:'method_not_allowed'},{Allow:methods[url.pathname]});
  try{
   if(media||extra){
-   if(media&&!cleanFlags(await env.EDGE_KV.get('flags','json')).cinema)return response(origin,503,{error:'disabled'});
+   if(media&&!(await flagsFor(env)).cinema)return response(origin,200,{enabled:false,results:[],items:[]});
    const result=await (extra?service:catalogue)(request,env);
    const out=new Response(result.body,result);
    out.headers.set('Vary','Origin');
    if(origin)out.headers.set('Access-Control-Allow-Origin',origin);
    return out;
   }
-  if(url.pathname==='/health')return response(origin,200,{ok:true,service:SERVICE,schema:1,kv:!!env.EDGE_KV,crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)},{'Cache-Control':'public, max-age=60'});
+  if(url.pathname==='/health')return response(origin,200,{ok:true,service:SERVICE,schema:1,kv:!!env.EDGE_KV,tmdb:!!env.TMDB_TOKEN,yt:!!env.YT_KEY,crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)},{'Cache-Control':'public, max-age=60'});
   if(url.pathname==='/flags'){
-   const flags=cleanFlags(await env.EDGE_KV.get('flags','json'));
+   const flags=await flagsFor(env);
    flags.remoteCrash=flags.remoteCrash&&!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID);
    return response(origin,200,{schema:1,flags},{'Cache-Control':'public, max-age=900'});
   }
@@ -72,7 +73,7 @@ async function handle(request,env){
   if(!env.CRASH_TOKEN||!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID)return response(origin,503,{error:'not_configured'});
   const auth=request.headers.get('Authorization')||'';
   if(auth.length>512||!auth.startsWith('Bearer ')||!await equalSecret(auth.slice(7),env.CRASH_TOKEN))return response(origin,401,{error:'unauthorized'});
-  const flags=cleanFlags(await env.EDGE_KV.get('flags','json'));
+  const flags=await flagsFor(env);
   if(!flags.remoteCrash)return response(origin,503,{error:'disabled'});
   if(request.headers.get('content-type')?.split(';')[0].trim()!=='application/json')return response(origin,415,{error:'content_type'});
   let data;try{data=await readBody(request);}catch(e){return response(origin,e.message==='size'?413:400,{error:'invalid_body'});}
@@ -94,15 +95,15 @@ async function handle(request,env){
 export default {async fetch(request,env){
  try{
   const u=new URL(request.url);
-  if(u.pathname==='/health'&&request.method==='GET'&&!u.search&&!request.headers.has('Origin'))return Response.json({ok:true,service:'812-edge',schema:1,kv:!!env.EDGE_KV,crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)});
+  if(u.pathname==='/health'&&request.method==='GET'&&!u.search&&!request.headers.has('Origin'))return Response.json({ok:true,service:'812-edge',schema:1,kv:!!env.EDGE_KV,tmdb:!!env.TMDB_TOKEN,yt:!!env.YT_KEY,crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)});
   return await handle(request,env)
  }catch{return Response.json({error:'unavailable'},{status:503})}
-},async scheduled(_controller,env){await env.EDGE_KV.put('heartbeat',new Date().toISOString(),{expirationTtl:86400});await offline(env);
+},async scheduled(_controller,env){if(!env.EDGE_KV)return;try{await env.EDGE_KV.put('heartbeat',new Date().toISOString(),{expirationTtl:86400});await offline(env);
  if(env.YT_KEY&&env.TMDB_TOKEN&&!await env.EDGE_KV.get('media-check')){
   const statuses={};
   for(const path of ['/tmdb/trending','/yt/trending']){
-   const r=await handle(new Request('https://812-edge.kenedyreichskonkordat.workers.dev'+path),env);
+   const r=await handle(new Request('https://812-edge.inluvianna812.workers.dev'+path),env);
    const data=await r.json();statuses[path]={status:r.status,count:(data.results||data.items||[]).length}
   }
   await env.EDGE_KV.put('media-check',JSON.stringify(statuses),{expirationTtl:86400});
- }}};
+ }}catch{/* next scheduled invocation can retry */}}};
