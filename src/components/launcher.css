@@ -5,7 +5,7 @@
 .launcher .ln-card:focus-visible { outline: 2px solid rgba(255,255,255,.85); outline-offset: 3px; }
 /* entry: blur → sharp only for the first ~300 ms, as a CSS (compositor) animation; never re-runs */
 .launcher .ln-card.ln-in { animation: ln-focus .32s cubic-bezier(.2,.7,.3,1) backwards; }
-@keyframes ln-focus { from { filter: blur(12px); } to { filter: blur(0); } }
+@keyframes ln-focus { from { opacity: .4; } to { opacity: 1; } }
 .ln-shade { position: absolute; inset: 0; z-index: 3; display: block; background: #000; pointer-events: none; will-change: opacity; }
 
 .ln-pills { position: absolute; left: 0; right: 0; bottom: calc(var(--sab, 0px) + 34px); display: flex; justify-content: center; gap: 8px; }

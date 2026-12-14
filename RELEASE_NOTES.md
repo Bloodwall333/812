@@ -1,10 +1,13 @@
-# Misanthropy 1.0.32
+# Misanthropy 1.0.33
 
-## Requisições estilo HttpCanary
-- **Colar cURL:** cole um comando curl copiado do navegador ou do HttpCanary e a requisição já vem preenchida (método, URL, cabeçalhos e corpo). Também dá para copiar a requisição atual como cURL.
-- **Corpo pronto:** toque em JSON, Formulário, Texto ou XML para inserir um exemplo e o cabeçalho Content-Type certo. Se você esquecer o Content-Type, o app põe sozinho.
-- **Resposta completa:** abas Corpo (JSON formatado), Bruto (status, cabeçalhos e corpo como veio), Resposta (cabeçalhos e cookies) e Enviado (exatamente o que foi mandado, com o cURL).
-- **Erro 405:** o app explica e mostra os métodos que o servidor aceita, com um botão para trocar.
-- **Histórico:** as últimas 30 requisições ficam salvas; toque numa para reabrir e reenviar. Também ganhou o método OPTIONS.
+## Tamanho
+O APK continua em cerca de 4,8 MB, abaixo dos 7 MB que você pediu, com minificação e remoção de recursos sem uso ligadas.
 
-Observação: as requisições saem pela conexão do próprio celular. Capturar o tráfego de outros aplicativos (VPN com certificado) não está incluído.
+## OSINT
+Cinco fontes novas: ip.guide, blocklists do RIPEstat, security.txt e sitemap do domínio, conferência de DNS pelo Cloudflare (A, MX, TXT, CAA e NS) e links da página (HackerTarget), que também viram nós no grafo.
+
+## Início mais fluido
+Os cards do início ficaram mais leves de desenhar: sombra menor e entrada sem desfoque, que pesava em celulares médios.
+
+## Ajustes mais claros
+Seções renomeadas para dizer o que fazem (Perfil, Meta de água, Meta de treino, Notificações e lembretes, Aparência e conforto, Integrações, Backup e dados), e o desempenho e a versão ganharam uma seção própria.

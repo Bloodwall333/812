@@ -27,11 +27,11 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
 
   return (
     <Sheet open={open} onClose={onClose} height="full" title="Ajustes">
-      <label className="lbl">Seu nome</label>
+      <label className="lbl">Perfil</label>
       <input className="field" value={s.name} maxLength={40} placeholder="Para a saudação"
         onChange={(e) => update((x) => { x.settings.name = e.target.value; })} />
 
-      <label className="lbl">Água</label>
+      <label className="lbl">Meta de água</label>
       <div className="card" style={{ padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <IconTile color="#0A84FF"><Droplet size={18} color="#fff" /></IconTile>
@@ -49,7 +49,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         </div>
       </div>
 
-      <label className="lbl">Treino</label>
+      <label className="lbl">Meta de treino</label>
       <div className="group">
         <div className="row">
           <IconTile color="#30D158"><Swords size={18} color="#fff" /></IconTile>
@@ -58,10 +58,10 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         </div>
       </div>
 
-      <label className="lbl">Lembretes</label>
+      <label className="lbl">Notificações e lembretes</label>
       <Reminders />
 
-      <label className="lbl">Experiência</label>
+      <label className="lbl">Aparência e conforto</label>
       <div className="group">
         <div className="row">
           <IconTile color="#BF5AF2"><Sparkles size={18} color="#fff" /></IconTile>
@@ -84,14 +84,18 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
             })}
           </div>
         </div>
+      </div>
+
+      <label className="lbl">Desempenho e versão</label>
+      <div className="group">
         <PerfRow />
         <VersionRow />
       </div>
 
-      <label className="lbl">Bot de atividade</label>
+      <label className="lbl">Integrações</label>
       <BotRow />
 
-      <label className="lbl">Dados</label>
+      <label className="lbl">Backup e dados</label>
       <div className="group">
         <button className="row" onClick={async () => {
           try {

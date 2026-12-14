@@ -1079,13 +1079,71 @@ const freeip: Src = {
   },
 };
 
+
+/* more sources (v1.0.33) */
+const ipGuide: Src = {
+  id: 'ipguide', name: 'ip.guide', kind: 'net', types: ['ip'],
+  async run({ v }) {
+    const d = await getJ(`https://ip.guide/${encodeURIComponent(v)}`);
+    const n = d.network ?? {}, l = d.location ?? {};
+    return { title: `${n.autonomous_system?.organization ?? '—'} · ${l.country ?? ''}`, rows: [['Bloco', n.cidr ?? '—'], ['ASN', n.autonomous_system?.asn ? `AS${n.autonomous_system.asn}` : '—'], ['Organização', n.autonomous_system?.organization ?? '—'], ['País', `${l.city ?? '—'}, ${l.country ?? '—'}`], ['Fuso', l.timezone ?? '—']] };
+  },
+};
+const ripeBlock: Src = {
+  id: 'ripe-block', name: 'RIPEstat · blocklists', kind: 'threat', types: ['ip', 'netblock'],
+  async run({ v }) {
+    const d = (await getJ(`https://stat.ripe.net/data/blocklist/data.json?resource=${encodeURIComponent(v)}`)).data;
+    const src = ((d.sources ?? {}) as Record<string, J>), hits = Object.entries(src).filter(([, x]) => x?.prefix_lists?.length || x?.listed);
+    return { title: hits.length ? `${hits.length} lista(s)` : 'Em nenhuma lista', severity: hits.length ? 'medium' : 'info', rows: hits.length ? hits.map(([k]) => [k, 'listado'] as Row) : [['Listas', 'nenhuma']], signals: hits.length ? { listings: hits.length } : undefined };
+  },
+};
+const sectxt: Src = {
+  id: 'sectxt', name: 'security.txt · sitemap · humans', kind: 'web', types: ['domain'],
+  async run(c) {
+    const rows: Row[] = [];
+    for (const [label, path] of [['security.txt', '/.well-known/security.txt'], ['robots.txt', '/robots.txt'], ['sitemap.xml', '/sitemap.xml'], ['humans.txt', '/humans.txt'], ['ads.txt', '/ads.txt']] as const) {
+      try {
+        const r = await http(`https://${c.v}${path}`, { timeout: 8000 });
+        const t = typeof r.data === 'string' ? r.data : '';
+        rows.push([label, r.status === 200 && !/<html/i.test(t.slice(0, 200)) ? `${t.split('\n').length} linha(s)` : `HTTP ${r.status}`]);
+        if (r.status === 200 && label === 'security.txt') for (const l of t.split('\n').filter((x) => /^(contact|expires|policy):/i.test(x)).slice(0, 4)) rows.push(['  ' + l.split(':')[0], l.slice(l.indexOf(':') + 1).trim()]);
+      } catch { rows.push([label, 'sem resposta']); }
+    }
+    return { title: `${rows.filter((r) => /linha/.test(r[1])).length} arquivo(s) público(s)`, rows };
+  },
+};
+const cfDns: Src = {
+  id: 'dns-cf', name: 'DNS (Cloudflare · conferência)', kind: 'dns', types: ['domain'],
+  async run(c) {
+    const rows: Row[] = [];
+    for (const t of ['A', 'MX', 'TXT', 'CAA', 'NS']) {
+      try {
+        const d = await getJ(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(c.v)}&type=${t}`, { headers: { Accept: 'application/dns-json' } });
+        const a = ((d.Answer ?? []) as J[]).map((x) => String(x.data)).slice(0, 6);
+        rows.push([t, a.join('\n') || '—']);
+      } catch { rows.push([t, 'erro']); }
+    }
+    return { title: 'Respostas do 1.1.1.1', rows };
+  },
+};
+const pagelinks: Src = {
+  id: 'ht-links', name: 'HackerTarget · links da página', kind: 'web', types: ['domain', 'url'],
+  async run(c) {
+    const t = htText(await getT(`https://api.hackertarget.com/pagelinks/?q=${encodeURIComponent(c.type === 'url' ? c.v : 'https://' + c.v)}`));
+    const hosts = new Set<string>();
+    for (const l of t) { try { hosts.add(new URL(l).hostname); } catch { /* skip */ } }
+    const es = [...hosts].filter((h) => h !== hostOf(c)).slice(0, 25).map((h) => ent('domain', h));
+    return { title: `${t.length} link(s) · ${hosts.size} domínio(s)`, rows: t.slice(0, 40).map((l) => ['Link', l] as Row), entities: es, links: es.map((e) => [c.root.id, e.id] as [string, string]) };
+  },
+};
+
 export const SOURCES: Src[] = [
   ipwho, ipinfo, ip2loc, internetdb, greynoise, ripeRouting, ripeAbuse, rdapIp, cymru, ptr, otx, maltiverse, dnsblIp, blocklists, robtexIp, htRevIp, urlscan,
   ripeGeo, dnsRecords, mailSec, rdapDomain, crtsh, certspotter, htHosts, robtexDom, wayback, domRep, tranco, web, hostDns,
   spfSrc, dmarcSrc, transportSrc, dkim, mx, disposable,
   asOverview, asNeighbours, asPrefixes, asRank, peeringdb, cymruAs,
   circl, cymruMhr, filescan, cveCircl, epss,
-  rapiddns, waySubs, ipapiis, freeip,
+  rapiddns, waySubs, ipapiis, freeip, ipGuide, ripeBlock, sectxt, cfDns, pagelinks,
 ];
 export function sourcesFor(type: EntityType, value: string) {
   return SOURCES.filter((s) => s.types.includes(type) && (!s.when || s.when(value)));
