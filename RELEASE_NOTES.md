@@ -1,6 +1,9 @@
-# Misanthropy 1.0.52 · Beta
+# Misanthropy 1.0.53 · Beta
 
-- Dados locais em SQLite e cofre protegido pelo Android.
-- Busca universal ao segurar a dock ou puxar a borda superior.
-- Kit de ferramentas, treinos de calistenia, rotinas e demonstrações em 3D.
-- Cinema, vídeos e painel Dev dependem da disponibilidade do 812-edge.
+- Calistenia: seção única, navegação no topo e etiquetas mais claras.
+- Treino e câmera: seletores e painéis personalizados, controles alinhados e fotos sem fundo branco.
+- Praça: estados de localização, conexão e carregamento mais claros.
+- Dock: espaço de segurança ajustado à altura do componente.
+- Kit: ferramentas triviais ocultadas da lista e ícones por tipo.
+- Rede: timeout de 4 segundos e cache das últimas flags válidas.
+- Cinema, YouTube e Dev ainda dependem do 812-edge. Esta beta não encerra todas as fases do roteiro.
