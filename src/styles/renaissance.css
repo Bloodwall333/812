@@ -1,0 +1,57 @@
+/* Renaissance: shared AMOLED design tokens; feature-specific semantics remain intact. */
+:root {
+ --bg:#000;--label:#f5f5f5;--label2:#b6b6ba;--label3:#99999f;--sep:#ffffff15;
+ --fill:#ffffff09;--fill2:#ffffff12;--glass:linear-gradient(155deg,#19191b,#0b0b0c 92%);
+ --glass-strong:linear-gradient(160deg,#353537,#18181a 95%);--glass-edge:inset 0 1px #ffffff12,inset 0 0 0 1px #ffffff0d;
+ --glass-white:#dedee0;--r-surface:#101011;--r-ink:#f5f5f5;--r-muted:#a4a4aa;--r-line:#ffffff14;
+ --r-pill:linear-gradient(155deg,#343436,#171719);--r-radius:23px;--r-gap:12px;
+}
+html body {background:#000;letter-spacing:-.015em}
+.screen {padding-inline:16px;padding-top:calc(var(--sat) + 16px);scroll-padding-bottom:calc(var(--sab) + 180px)}
+.screen .large-title {font-weight:480;letter-spacing:-.035em;font-size:34px;line-height:1.12;margin-top:24px}
+.screen .renaissance-header{position:relative;display:flex;justify-content:center;align-items:center;min-height:62px;padding-inline:48px}
+.screen .renaissance-header .large-title{margin:12px 0 10px;text-align:center;font-size:32px}
+.screen .renaissance-header .r-header-actions{position:absolute;right:0;bottom:8px;display:flex;gap:8px}
+.screen .renaissance-subtitle{text-align:center;margin:3px 0 18px;font-size:12px;line-height:1.5}
+.screen .section-title{font-weight:650;letter-spacing:-.025em;margin-top:22px}
+.glow-layer{opacity:.12!important;filter:grayscale(1)}
+.card,.group{border-radius:var(--r-radius);box-shadow:var(--glass-edge);background:var(--glass)}
+.card{padding:14px}.group .row{min-height:48px}
+.glass:not(.glass-float){box-shadow:var(--glass-edge);--g-tint:var(--glass)}
+.glass:not(.glass-float)::before{opacity:.2}
+.pill:not(.on):not(.danger):not(.tinted),.circle-btn{background:var(--r-pill);box-shadow:var(--glass-edge);font-weight:650}
+.pill{min-height:36px;letter-spacing:-.015em;transition:transform .15s ease,background .2s}
+.pill.on{background:#dedee0;color:#111;box-shadow:none}
+.pill:active,.circle-btn:active{transform:scale(.96);filter:none}
+.pill.big{min-height:44px}
+.chips{gap:7px;padding-block:5px}
+.field{background:#0b0b0c;border:1px solid #ffffff1a;box-shadow:none;border-radius:16px}
+.field:focus{box-shadow:0 0 0 1px #ffffff69}
+.inline-title{font-family:var(--serif);font-weight:500;font-size:18px}
+.edge-bottom{height:calc(var(--sab) + 84px);background:linear-gradient(transparent,#000c 64%,#000)}
+.tabbar{padding-bottom:calc(var(--sab) + 10px)}
+.tabbar .perfect-host{--dock-h:58px}
+.tabbar .pf-dock{width:min(calc(100vw - 24px),calc(var(--n,5)*66px + 16px));--icon:#bdbdc2}
+.tabbar .pf-bg{background:linear-gradient(155deg,#363638e6,#1b1b1ceb 72%,#262628eb);backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);box-shadow:inset 0 1px #ffffff26,inset 0 0 0 1px #ffffff12,0 5px 20px #0006}
+.tabbar .pf-item svg{width:25px;height:25px;filter:none}
+.tabbar .pf-item[aria-selected=true] svg{transform:scale(1.04);filter:none}
+.tabbar .pf-tint{background:#ffffff1c;box-shadow:inset 0 1px #ffffff1c}
+.tabbar .pf-shine,.tabbar .pf-rim{visibility:hidden}
+html:is([data-moving],[data-tier=lite],[data-blur=off]) .tabbar .pf-bg{background:#242426;backdrop-filter:none;-webkit-backdrop-filter:none}
+.tabbar .fb .pf-lens{backdrop-filter:none;-webkit-backdrop-filter:none}
+.dock-fab{width:48px;height:48px;bottom:calc(var(--sab) + 80px);right:16px;background:var(--r-pill);box-shadow:var(--glass-edge)}
+body:has(.mu-mini) .screen{padding-bottom:calc(var(--sab) + 236px)}
+.launcher .ln-card.casa,.launcher .ln-card.social,.launcher .ln-card.void,.launcher .ln-card.intelligence{background:linear-gradient(145deg,#252527,#101011 52%,#050505);box-shadow:inset 0 0 0 1px #ffffff16,0 10px 28px #0009}
+.launcher .ln-card{border-radius:28px}
+.launcher .ln-stack{width:min(66vw,310px);height:min(53dvh,520px)}
+.launcher .ln-head{font-size:14px;font-weight:650}
+.launcher .ln-bar i{background:#d8d8da}
+.launcher .ln-pills{gap:7px;padding-inline:12px;bottom:calc(var(--sab) + 29px)}
+.launcher .ln-pill{height:40px;font-size:clamp(11px,3.5vw,14px);font-weight:700;background:var(--r-pill)}
+.launcher .ln-pill-on{background:#dedee0;color:#101010}
+.launcher .research-art{background:linear-gradient(145deg,#252527,#101011)}
+.dash-tile{border-radius:24px;box-shadow:var(--glass-edge)}
+html[data-kb] .edge-bottom{opacity:0!important}
+@media(prefers-reduced-motion:reduce){.pill,.circle-btn,.pf-item svg{transition:none}}
+
+.r-loading{position:fixed;inset:0;z-index:120;display:grid;place-items:center;background:#000;color:#aaa;font-size:14px}

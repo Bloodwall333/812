@@ -26,6 +26,7 @@ export function Screen({ title, subtitle, right, active, children, glow }: {
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const raf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
   return (
     <>
     {glow && <div className="glow-layer" aria-hidden style={{ background: `radial-gradient(75% 30% at 50% 0%, ${glow}50 0%, ${glow}1c 50%, transparent 100%), radial-gradient(60% 26% at 0% 64%, ${glow}16, transparent 100%), radial-gradient(55% 24% at 100% 96%, ${glow}12, transparent 100%)` }} />}
@@ -37,11 +38,11 @@ export function Screen({ title, subtitle, right, active, children, glow }: {
         raf.current = requestAnimationFrame(() => setCollapsed(el.scrollTop > 64));
       }}
     >
-      <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+      <header className="renaissance-header">
         <motion.h1 className="large-title" animate={{ opacity: collapsed ? 0 : 1 }} transition={{ duration: 0.18 }}>{title}</motion.h1>
-        {right && <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>{right}</div>}
+        {right && <div className="r-header-actions">{right}</div>}
       </header>
-      {subtitle && <div className="subtitle">{subtitle}</div>}
+      {subtitle && <div className="subtitle renaissance-subtitle">{subtitle}</div>}
       {children}
       {active && createPortal(
         <motion.div className="inline-title" initial={false} animate={{ opacity: collapsed ? 1 : 0, y: collapsed ? 0 : 6 }} transition={{ duration: 0.2 }}>

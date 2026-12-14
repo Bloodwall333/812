@@ -27,13 +27,18 @@ async function readFile(path: string): Promise<{ savedAt: number; state: unknown
   } catch { return null; }
 }
 
+async function newestSnapshot() {
+  const candidates = await Promise.all([readFile(FILE), readFile(TMP)]);
+  return candidates.filter((f): f is NonNullable<typeof f> => !!f && looksLikeState(f.state)).sort((a,b)=>b.savedAt-a.savedAt)[0] ?? null;
+}
+
 export async function installDurableStore() {
   if (!isNative) return;
   setDurable({
     write(json, savedAt) {
       // coalesce: only the newest snapshot is written; writes never overlap
       pending = `{"savedAt":${savedAt},"state":${json}}`;
-      chain = chain.then(async () => {
+      chain = chain.catch(() => undefined).then(async () => {
         const body = pending;
         pending = null;
         if (body) await writeAtomic(body);
@@ -42,7 +47,7 @@ export async function installDurableStore() {
     },
   });
   // TMP survives if the app died between delete and rename
-  const file = (await readFile(FILE)) ?? (await readFile(TMP));
+  const file = await newestSnapshot();
   if (file && file.savedAt > lastSavedAt()) hydrate(file.state, file.savedAt);
   else if (!file || file.savedAt < lastSavedAt()) persistAll();
 }
@@ -92,13 +97,11 @@ const looksLikeState = (x: unknown): x is Record<string, unknown> =>
 export async function restoreLatestBackup(opts: { dailyOnly?: boolean } = {}): Promise<{ from: string; date?: string } | null> {
   if (!isNative) return null;
   if (!opts.dailyOnly) {
-    for (const path of [FILE, TMP]) {
-      const f = await readFile(path);
-      if (f && looksLikeState(f.state)) {
-        replaceState(f.state);
-        clearLoadIssue();
-        return { from: 'arquivo de estado', date: new Date(f.savedAt).toISOString().slice(0, 10) };
-      }
+    const f = await newestSnapshot();
+    if (f) {
+      replaceState(f.state);
+      clearLoadIssue();
+      return { from: 'arquivo de estado', date: new Date(f.savedAt).toISOString().slice(0, 10) };
     }
   }
   for (const b of await listBackups()) {

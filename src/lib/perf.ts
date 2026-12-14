@@ -15,7 +15,8 @@ export type Tier = 'full' | 'lite';
 const root = document.documentElement;
 /** localStorage can throw (quota, private mode): diagnostics must never break the app. */
 const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
-let tier: Tier = (localStorage.getItem(TIER_KEY) as Tier) === 'lite' ? 'lite' : 'full';
+const read = (k:string) => { try { return localStorage.getItem(k); } catch { return null; } };
+let tier: Tier = read(TIER_KEY) === 'lite' ? 'lite' : 'full';
 root.dataset.tier = tier;
 
 export interface PerfStats { p50: number; p75: number; p95: number; frames: number; at: number; tier: Tier; reason?: string }
@@ -92,7 +93,7 @@ export function installPerfGovernor() {
   document.addEventListener('scroll', markMoving, { capture: true, passive: true });
   // a very weak device is lite from the first launch
   const nav = navigator as Navigator & { deviceMemory?: number };
-  if (!localStorage.getItem(TIER_KEY) && ((nav.deviceMemory ?? 8) <= 3 || (navigator.hardwareConcurrency ?? 8) <= 4)) {
+  if (!read(TIER_KEY) && ((nav.deviceMemory ?? 8) <= 3 || (navigator.hardwareConcurrency ?? 8) <= 4)) {
     setTier('lite', 'aparelho com pouca memória/CPU');
   }
 }

@@ -17,6 +17,7 @@ installActivity();
 startTranslator();
 import './styles.css';
 import './styles/perf.css';
+import './styles/renaissance.css';
 
 /** Last line of defence: a render crash shows a recovery screen instead of a black void. Data stays intact. */
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {

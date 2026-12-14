@@ -255,6 +255,10 @@ try {
   check('relatório PDF disponível',pdf.suggestedFilename().endsWith('.pdf'));
   await p.getByRole('button',{name:'Catálogo',exact:true}).click();
   check('catálogo local',await p.getByText('Taskboard',{exact:true}).isVisible());
+  await p.getByRole('button',{name:'Projetos',exact:true}).click();
+  check('histórico da pesquisa',await p.getByText('energia solar',{exact:true}).isVisible());
+  await p.getByRole('button',{name:'Abrir projeto'}).click();
+  check('reabre documento de projeto',await p.getByText('Energia solar: estudo',{exact:true}).isVisible());
   await p.context().close();
 
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));

@@ -5,7 +5,7 @@ import { Share } from '@capacitor/share';
 
 // PDF 1.4, standard Helvetica / WinAnsi, ASCII hex strings and byte-exact xref.
 const hex=(s:string)=>Array.from(s.normalize('NFC')).map(c=>{const n=c.charCodeAt(0);return (n>=32&&n<=255?n:45).toString(16).padStart(2,'0');}).join('');
-const wrap=(s:string,max=83):string[]=>{
+const wrap=(s:string,max=72):string[]=>{
  const words=s.replace(/\s+/g,' ').trim().split(' ');const out:string[]=[];let line='';
  for(let word of words){if(word.length>max){if(line){out.push(line);line='';}while(word.length>max){out.push(word.slice(0,max));word=word.slice(max);}}if(line&&line.length+word.length+1>max){out.push(line);line='';}line+=(line?' ':'')+word;}
  if(line)out.push(line);return out.length?out:[''];
@@ -25,7 +25,7 @@ export function makeReport(r:Research,notes=''):string{
  const kids:number[]=[];
  for(const [i,page] of pages.entries()){
   const pid=objects.length+1,sid=pid+1;kids.push(pid);
-  const stream='BT /F1 10 Tf 46 790 Td 15 TL\n'+page.map((line,j)=>(j?'T* ':'')+'<'+hex(line)+'> Tj').join('\n')+'\nET\nBT /F1 9 Tf 46 35 Td <'+hex('Intelligence | '+(i+1)+' / '+pages.length)+'> Tj ET\n';
+  const stream='0.08 0.08 0.08 rg 0 808 595 34 re f\nBT /F1 10 Tf 1 1 1 rg 46 820 Td <'+hex('MISANTHROPY  /  INTELLIGENCE')+'> Tj ET\n0 0 0 rg BT /F1 10 Tf 46 784 Td 15 TL\n'+page.map((line,j)=>(j?'T* ':'')+'<'+hex(line)+'> Tj').join('\n')+'\nET\n0.65 0.65 0.65 RG 46 49 m 549 49 l S\nBT /F1 9 Tf 46 35 Td <'+hex('Intelligence | '+(i+1)+' / '+pages.length)+'> Tj ET\n';
   objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents '+sid+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');
  }
  objects[1]='<< /Type /Pages /Count '+kids.length+' /Kids ['+kids.map(i=>i+' 0 R').join(' ')+'] >>';

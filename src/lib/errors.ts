@@ -106,7 +106,7 @@ function post(batch: ErrReport[], t: string | null) {
     headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal', ...(t ? { Authorization: `Bearer ${t}` } : {}) },
     body: JSON.stringify(batch.map((r) => ({
       kind: r.kind, severity: r.severity, title: r.title.slice(0, 200), app_version: String(r.app.version).slice(0, 40),
-      payload: { message: r.message.slice(0, 2000), stack: r.stack?.slice(0, 6000), data: r.data, app: r.app, at: r.at },
+      payload: { message: r.kind, app: { version: r.app.version, build: r.app.build, online: r.app.online, visible: r.app.visible }, at: r.at },
     }))),
     keepalive: true,
   }).then((res) => {
@@ -134,8 +134,8 @@ export function report(kind: ErrKind, err: unknown, data?: Record<string, unknow
   reports = [r, ...reports].slice(0, KEEP);
   keep();
   emit(r);
-  outbox.push(r);
-  sendTimer ??= setTimeout(ship, 1500);
+  // Local diagnostics are detailed; network reports contain only minimal structured metrics.
+  if (navigator.onLine) { outbox.push(r); if (outbox.length > 50) outbox = outbox.slice(-50); sendTimer ??= setTimeout(ship, 1500); }
   return r;
 }
 

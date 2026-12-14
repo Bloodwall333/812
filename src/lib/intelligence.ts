@@ -59,9 +59,10 @@ export function validateTopic(input:string):string {
  if(/(?:\bcpf\b|\brg\b|\btelefone\b|\bcelular\b|\bendereço residencial\b|\bsenha\b|\bvazamento\b|\bcredenciais\b|\bexploit\b|\bdoxx?ing\b)/i.test(q)||/\d{6,}/.test(q))throw Error('Use apenas temas de pesquisa documental, não identificadores pessoais ou credenciais.');
  return q;
 }
-export async function research(input:string):Promise<Research>{
+export async function research(input:string,onPartial?:(partial:Research)=>void):Promise<Research>{
  const q=validateTopic(input),retrievedAt=new Date().toISOString();
  // Fixed scholarly endpoints; no URL execution or arbitrary crawling.
+ const completed: {items:Evidence[];status:SourceStatus}[]=[];
  const results=await Promise.all(connectors.map(async c=>{
    try {
      const response=await http(c.url(q),{json:true,timeout:8000,headers:{Accept:'application/json'}});
@@ -69,6 +70,6 @@ export async function research(input:string):Promise<Research>{
      const items=c.parse(response.data).filter((v):v is Evidence=>v!==null);
      return {items,status:{source:c.source,state:'ok',count:items.length} as SourceStatus};
    }catch(e){return {items:[],status:{source:c.source,state:'error',count:0,detail:clean(e instanceof Error?e.message:'Fonte indisponível',160)} as SourceStatus};}
- }));
+ }).map(task=>task.then(result=>{completed.push(result);onPartial?.({query:q,retrievedAt,items:mergeEvidence(completed.flatMap(x=>x.items)),statuses:completed.map(x=>x.status)});return result;})));
  return {query:q,retrievedAt,items:mergeEvidence(results.flatMap(x=>x.items)),statuses:results.map(x=>x.status)};
 }

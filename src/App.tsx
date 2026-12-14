@@ -255,7 +255,7 @@ export default function App() {
     holdMoving(170);
     const swap = () => {
       setLauncher(false);
-      setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
+      setVisited((v) => new Set([...v].filter(id => id !== 'files' && id !== 'kit' && id !== 'perfil').concat(t)));
       setTab(t);
     };
     // from the launcher the pane must swap in the same commit, or the old pane flashes under the zoom;
@@ -283,8 +283,6 @@ export default function App() {
         if (tabRef.current !== root) { go(root); return; }
         setLauncher(true);
         return;
-        flush();
-        CapApp.minimizeApp().catch(() => {});
       }),
       CapApp.addListener('pause', () => flush()),
     ];
@@ -332,7 +330,7 @@ export default function App() {
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         {launcher && !intelligence && <Launcher onOpen={launchCard} />}
-        {intelligence && <TabBoundary><Intelligence onClose={closeIntelligence} /></TabBoundary>}
+        {intelligence && <TabBoundary><Suspense fallback={<div className="r-loading" role="status">Carregando…</div>}><Intelligence onClose={closeIntelligence} /></Suspense></TabBoundary>}
         {visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>

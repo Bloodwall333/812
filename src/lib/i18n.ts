@@ -12,7 +12,7 @@ export type LangPref = Lang | 'auto';
 const KEY = 'misanthropy.lang';
 
 export const langPref = (): LangPref => {
-  const v = localStorage.getItem(KEY);
+  let v: string | null = null; try { v = localStorage.getItem(KEY); } catch { /* use default */ }
   return v === 'pt' || v === 'en' ? v : 'auto';
 };
 // Portuguese unless English was chosen in Ajustes: a phone set to English must not flip the app
@@ -28,6 +28,7 @@ export function setLang(p: LangPref) {
 /* ───────── dictionary (Portuguese → English) ───────── */
 const EN: Record<string, string> = {
   // navigation
+  'Documentos': 'Documents', 'Consulta documental': 'Document research', 'Consultar fontes': 'Search sources', 'Fontes consultadas': 'Sources consulted', 'Resultados': 'Results', 'Cronologia': 'Timeline', 'Catálogo': 'Catalogue', 'Projetos': 'Projects', 'Notas de análise': 'Research notes', 'Mais recentes': 'Newest first', 'Mais antigos': 'Oldest first', 'Todas as fontes': 'All sources', 'Exportar PDF': 'Export PDF', 'Voltar aos cartões': 'Back to cards',
   'Hoje': 'Today', 'Ontem': 'Yesterday', 'Treino': 'Training', 'Chat': 'Chat', 'Clipes': 'Clips', 'Looksmax': 'Looksmax', 'Notas': 'Notes', 'Perfil': 'Profile',
   'Navegação': 'Navigation', 'Abrir navegação': 'Open navigation', 'Ação rápida': 'Quick action', 'Ajustes': 'Settings', 'Voltar': 'Back', 'Fechar': 'Close',
   // generic
@@ -317,8 +318,8 @@ function walk(root: Node) {
   for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) textNode(n as Text); else element(n as Element); }
 }
 export function startTranslator() {
+  document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
   if (lang === 'pt') return;
-  document.documentElement.lang = 'en';
   walk(document.body);
   new MutationObserver((list) => {
     for (const m of list) {
