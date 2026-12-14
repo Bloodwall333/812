@@ -1,5 +1,13 @@
 import { AnimatePresence, motion, Reorder, useReducedMotion, type PanInfo } from 'motion/react';
-import { ExternalLink, ImagePlus, KeyRound, Loader2, MessageSquareReply, RefreshCw, Send, Unplug, X } from 'lucide-react';
+import { ArrowSquareOut } from '@phosphor-icons/react/ArrowSquareOut';
+import { ImageSquare } from '@phosphor-icons/react/ImageSquare';
+import { Key } from '@phosphor-icons/react/Key';
+import { SpinnerGap } from '@phosphor-icons/react/SpinnerGap';
+import { ChatTeardropDots } from '@phosphor-icons/react/ChatTeardropDots';
+import { ArrowsClockwise } from '@phosphor-icons/react/ArrowsClockwise';
+import { PaperPlaneTilt } from '@phosphor-icons/react/PaperPlaneTilt';
+import { Plug } from '@phosphor-icons/react/Plug';
+import { X } from '@phosphor-icons/react/X';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrandIcon } from '../components/BrandIcon';
 import { createTrail } from '../glass/ditherTrail';
@@ -59,7 +67,7 @@ function Inbox({ onOpen, onCompose }: { onOpen: (t: Thread) => void; onCompose: 
       <div className="ux-empty">
         <b>Nenhuma publicação ainda</b>
         <span>Escreva uma vez e publique no Bluesky, no Mastodon e no Reddit. Cada resposta chega aqui como conversa, e você responde sem sair do app.</span>
-        <button className="pill big on" onClick={onCompose}><Send size={16} /> Escrever</button>
+        <button className="pill big on" onClick={onCompose}><PaperPlaneTilt size={16} /> Escrever</button>
       </div>
     );
   }
@@ -67,7 +75,7 @@ function Inbox({ onOpen, onCompose }: { onOpen: (t: Thread) => void; onCompose: 
     <div style={{ display: 'grid', gap: 10 }}>
       <button className="pill" style={{ justifySelf: 'end' }} disabled={syncing}
         onClick={() => sync().then((n) => toast(n ? `${n} resposta(s) nova(s)` : 'Nada novo')).catch((e) => toast((e as Error).message))}>
-        {syncing ? <Loader2 className="spin" size={15} /> : <RefreshCw size={15} />} Atualizar
+        {syncing ? <SpinnerGap className="spin" size={15} /> : <ArrowsClockwise size={15} />} Atualizar
       </button>
       {threads.map((t) => {
         const rs = replies.filter((r) => r.thread === t.id && !r.mine);
@@ -130,8 +138,8 @@ function ThreadSheet({ thread, onClose }: { thread: Thread | null; onClose: () =
               <div className="ux-who"><b>{r.mine ? 'Você' : r.author}</b><NetBadge net={r.net} /><span>{relTime(r.at)}</span></div>
               <p>{r.text}</p>
               <div className="ux-actions">
-                {acc[r.net] && !r.mine && <button onClick={() => setTo({ net: r.net, ref: r.ref, cid: r.cid, who: r.handle ?? r.author })}><MessageSquareReply size={14} /> Responder</button>}
-                {r.url && <button onClick={() => openUrl(r.url!)}><ExternalLink size={14} /> Abrir</button>}
+                {acc[r.net] && !r.mine && <button onClick={() => setTo({ net: r.net, ref: r.ref, cid: r.cid, who: r.handle ?? r.author })}><ChatTeardropDots size={14} /> Responder</button>}
+                {r.url && <button onClick={() => openUrl(r.url!)}><ArrowSquareOut size={14} /> Abrir</button>}
               </div>
             </div>
           </motion.div>
@@ -139,7 +147,7 @@ function ThreadSheet({ thread, onClose }: { thread: Thread | null; onClose: () =
       </div>
       {target && (
         <div className="cm-compose">
-          <button className="cm-attach" aria-label="Anexar foto ou vídeo" onClick={() => pick.current?.click()} style={file ? { color: '#fff' } : undefined}><ImagePlus size={20} /></button>
+          <button className="cm-attach" aria-label="Anexar foto ou vídeo" onClick={() => pick.current?.click()} style={file ? { color: '#fff' } : undefined}><ImageSquare size={20} /></button>
           <input ref={pick} type="file" accept="image/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f && f.size > 80e6) toast('Só arquivos até 80 MB'); else setFile(f ?? null); e.target.value = ''; }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="ux-to">{NET_NAME[target.net]} · respondendo a {target.who}{to && <button aria-label="Cancelar resposta" onClick={() => setTo(null)}><X size={14} /></button>}{file && <> · {file.type.startsWith('video/') ? 'vídeo' : 'foto'} anexado<button aria-label="Remover anexo" onClick={() => setFile(null)}><X size={14} /></button></>}</div>
@@ -147,7 +155,7 @@ function ThreadSheet({ thread, onClose }: { thread: Thread | null; onClose: () =
               onKeyDown={(e) => { if (e.key === 'Enter') send(); }} aria-label="Resposta" />
           </div>
           <motion.button whileTap={{ scale: 0.88 }} className="cm-send" aria-label="Enviar" disabled={(!text.trim() && !file) || busy} onClick={send}>
-            {busy ? <Loader2 className="spin" size={18} /> : <Send size={18} />}
+            {busy ? <SpinnerGap className="spin" size={18} /> : <PaperPlaneTilt size={18} />}
           </motion.button>
         </div>
       )}
@@ -201,7 +209,7 @@ function ComposeSheet({ open, onClose }: { open: boolean; onClose: () => void })
             <button aria-label="Remover" onClick={() => { URL.revokeObjectURL(m.url); setMedia(media.filter((_, j) => j !== i)); }}><X size={14} /></button>
           </div>
         ))}
-        {media.length < 4 && <button className="ux-media-add" onClick={() => pick.current?.click()}><ImagePlus size={22} /><span>Foto ou vídeo</span></button>}
+        {media.length < 4 && <button className="ux-media-add" onClick={() => pick.current?.click()}><ImageSquare size={22} /><span>Foto ou vídeo</span></button>}
         <input ref={pick} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
       </div>
       {media.some((m) => m.file.type.startsWith('video/')) && nets.includes('bsky') && <p className="ux-note" style={{ textAlign: 'left' }}>O Bluesky só recebe fotos por aqui; vídeo vai para as outras redes.</p>}
@@ -221,7 +229,7 @@ function ComposeSheet({ open, onClose }: { open: boolean; onClose: () => void })
         </>
       )}
       <button className="pill big on wide" style={{ marginTop: 18 }} disabled={empty || !nets.length || busy} onClick={go}>
-        {busy ? <Loader2 className="spin" size={17} /> : <Send size={17} />} Publicar em {nets.length || 0} {nets.length === 1 ? 'rede' : 'redes'}
+        {busy ? <SpinnerGap className="spin" size={17} /> : <PaperPlaneTilt size={17} />} Publicar em {nets.length || 0} {nets.length === 1 ? 'rede' : 'redes'}
       </button>
       {!connected.length && <p className="ux-note">Conecte pelo menos uma conta na aba Contas.</p>}
     </Sheet>
@@ -243,10 +251,10 @@ function Discover({ active }: { active: boolean }) {
         {(['all', 'reddit', 'masto', 'bsky', 'lemmy', 'hn'] as const).map((s) => (
           <button key={s} className={'pill' + (src === s ? ' on' : '')} onClick={() => setSrc(s)}>{s === 'all' ? 'Tudo' : NET_NAME[s]}</button>
         ))}
-        <button className="pill" onClick={load} aria-label="Recarregar"><RefreshCw size={15} /></button>
+        <button className="pill" onClick={load} aria-label="Recarregar"><ArrowsClockwise size={15} /></button>
       </div>
       {err && !list?.length && <p className="ux-note">{err}</p>}
-      {!list && !err && <p className="ux-note"><Loader2 className="spin" size={20} /></p>}
+      {!list && !err && <p className="ux-note"><SpinnerGap className="spin" size={20} /></p>}
       <div style={{ display: 'grid', gap: 10 }}>
         <AnimatePresence initial={false}>
           {shown.slice(0, 80).map((t) => (
@@ -258,8 +266,8 @@ function Discover({ active }: { active: boolean }) {
               </div>
               <div className="ux-actions">
                 <span className="ux-small">{t.author}{t.replies !== undefined ? ` · ${t.replies} respostas` : ''}</span>
-                {canReply(t) && <button onClick={() => setTo(t)}><MessageSquareReply size={14} /> Responder</button>}
-                <button onClick={() => openUrl(t.url)}><ExternalLink size={14} /> Abrir</button>
+                {canReply(t) && <button onClick={() => setTo(t)}><ChatTeardropDots size={14} /> Responder</button>}
+                <button onClick={() => openUrl(t.url)}><ArrowSquareOut size={14} /> Abrir</button>
               </div>
             </motion.article>
           ))}
@@ -283,7 +291,7 @@ function QuickReply({ topic, onClose }: { topic: Topic | null; onClose: () => vo
         setBusy(true);
         try { await replyTopic(topic, text.trim()); haptic.success(); toast('Resposta publicada'); onClose(); }
         catch (e) { toast((e as Error).message); } finally { setBusy(false); }
-      }}>{busy ? <Loader2 className="spin" size={17} /> : <Send size={17} />} Responder</button>
+      }}>{busy ? <SpinnerGap className="spin" size={17} /> : <PaperPlaneTilt size={17} />} Responder</button>
     </Sheet>
   );
 }
@@ -314,7 +322,7 @@ function AccountsView() {
   const reorder = (l: Net[]) => { const next = [...l, ...free]; setOrder(next); localStorage.setItem(ORDER_KEY, JSON.stringify(next)); };
   return (
     <div className="ux-accs" ref={box}>
-      <p className="ux-note ux-lead"><KeyRound size={14} /> Login oficial de cada rede. Os tokens ficam só neste celular, e o app fala direto com cada API.</p>
+      <p className="ux-note ux-lead"><Key size={14} /> Login oficial de cada rede. Os tokens ficam só neste celular, e o app fala direto com cada API.</p>
       <canvas ref={canvas} className="ux-trail" aria-hidden />
       {connected.length > 0 && (
         <Reorder.Group axis="y" values={connected} onReorder={reorder} className="ux-ids">
@@ -391,14 +399,14 @@ function IdentityCard({ net, bounds, trail }: { net: Net; bounds: React.RefObjec
         {p && <span>· atualizado {relTime(p.at)}</span>}
       </div>
       <div className="ux-id-act" onPointerDownCapture={(e) => e.stopPropagation()}>
-        {p?.url && <button className="pill" onClick={() => openUrl(p.url)}><ExternalLink size={15} /> Perfil</button>}
+        {p?.url && <button className="pill" onClick={() => openUrl(p.url)}><ArrowSquareOut size={15} /> Perfil</button>}
         <button className="pill" disabled={busy} aria-label="Atualizar perfil" onClick={async () => {
           setBusy(true);
           try { await refreshProfiles(true); if (!getUx().acc[net]?.profile) throw new Error('Não deu para ler o perfil'); } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
-        }}>{busy ? <Loader2 className="spin" size={15} /> : <RefreshCw size={15} />}</button>
+        }}>{busy ? <SpinnerGap className="spin" size={15} /> : <ArrowsClockwise size={15} />}</button>
         <button className="pill" aria-label={`Desconectar ${NET_NAME[net]}`} onClick={async () => {
           if (await confirm({ title: `Desconectar ${NET_NAME[net]}?`, message: 'O acesso é revogado na rede e removido deste celular. As conversas continuam salvas.', confirm: 'Desconectar', destructive: true })) disconnect(net);
-        }}><Unplug size={15} /></button>
+        }}><Plug size={15} /></button>
       </div>
     </Reorder.Item>
   );
@@ -443,7 +451,7 @@ function ConnectSheet({ net, onClose }: { net: Net | null; onClose: () => void }
   return (
     <Sheet open={!!net} onClose={onClose} title={net ? `Conectar ${NET_NAME[net]}` : ''} solid>
       {how && <ol className="ux-steps">{how.steps.map((t) => <li key={t}>{t}</li>)}</ol>}
-      {how?.link && <button className="pill" onClick={() => openUrl(how.link!)}><ExternalLink size={15} /> Abrir a página de apps</button>}
+      {how?.link && <button className="pill" onClick={() => openUrl(how.link!)}><ArrowSquareOut size={15} /> Abrir a página de apps</button>}
       {fields.map(([k, label, type]) => (
         <div key={k}><label className="lbl">{label}</label>
           <input className="field" type={type ?? 'text'} autoCapitalize="off" autoCorrect="off" spellCheck={false} value={v[k] ?? ''} onChange={(e) => setV({ ...v, [k]: e.target.value })}
@@ -451,7 +459,7 @@ function ConnectSheet({ net, onClose }: { net: Net | null; onClose: () => void }
       ))}
       {err && <p className="sb-err">{err}</p>}
       <button className="pill big on wide" style={{ marginTop: 16 }} disabled={!ready || busy} onClick={go}>
-        {busy ? <Loader2 className="spin" size={17} /> : net === 'masto' ? <ExternalLink size={17} /> : null}
+        {busy ? <SpinnerGap className="spin" size={17} /> : net === 'masto' ? <ArrowSquareOut size={17} /> : null}
         {busy && net === 'masto' ? 'Aguardando autorização…' : net === 'masto' ? 'Continuar no Mastodon' : 'Conectar'}
       </button>
     </Sheet>

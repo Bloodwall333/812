@@ -1,8 +1,16 @@
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  ArrowLeft, ChevronRight, Copy, FolderPlus, Loader2, Pencil, Play, Plus, Rocket, Save,
-  Share, Trash2,
-} from 'lucide-react';
+import { ArrowLeft } from '@phosphor-icons/react/ArrowLeft';
+import { CaretRight } from '@phosphor-icons/react/CaretRight';
+import { Copy } from '@phosphor-icons/react/Copy';
+import { FolderSimplePlus } from '@phosphor-icons/react/FolderSimplePlus';
+import { SpinnerGap } from '@phosphor-icons/react/SpinnerGap';
+import { Pencil } from '@phosphor-icons/react/Pencil';
+import { Play } from '@phosphor-icons/react/Play';
+import { Plus } from '@phosphor-icons/react/Plus';
+import { Rocket } from '@phosphor-icons/react/Rocket';
+import { FloppyDisk } from '@phosphor-icons/react/FloppyDisk';
+import { ShareNetwork } from '@phosphor-icons/react/ShareNetwork';
+import { Trash } from '@phosphor-icons/react/Trash';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
 import { haptic, http } from '../lib/native';
@@ -60,7 +68,7 @@ export function Kit({ active }: { active: boolean }) {
             {list.slice(0,limit).map(t=><button key={t.id} className="vd-row" onClick={()=>open(t)}>
               <ToolIcon id={t.id} cat={t.cat}/>
               <span className="vd-row-t"><b>{t.name}</b><small>{t.upstream? t.upstream.name+' '+t.upstream.version+' · '+t.cat:t.desc}</small></span>
-              <ChevronRight size={17} className="vd-chev"/>
+              <CaretRight size={17} className="vd-chev"/>
             </button>)}
           </div>
           {list.length>limit&&<button className="void-more vd-chip" onClick={()=>setLimit(v=>v+24)}>Mostrar mais ({list.length-limit})</button>}
@@ -105,14 +113,14 @@ function ToolSheet({ tool, onClose }: { tool: Tool | null; onClose: () => void }
               )}
             </div>
           ))}
-          <button className="vd-run" onClick={run} disabled={busy}>{busy ? <Loader2 className="spin" size={18} /> : <Play size={17} fill="currentColor" />} {busy ? 'Executando…' : 'Executar'}</button>
+          <button className="vd-run" onClick={run} disabled={busy}>{busy ? <SpinnerGap className="spin" size={18} /> : <Play size={17} weight="fill" />} {busy ? 'Executando…' : 'Executar'}</button>
           <AnimatePresence mode="wait">
             {err && <motion.p key="e" className="vd-err" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{err}</motion.p>}
             {res && (
               <motion.div key="r" className="vd-res" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring}>
                 <div className="vd-res-bar"><span>Resultado · {Math.round(ms)} ms</span>
                   <button onClick={() => copy(resultText(res), toast)} aria-label="Copiar"><Copy size={16} /></button>
-                  <button onClick={async () => { const p = await saveResult(tool, res); toast('Salvo em ' + p); }} aria-label="Salvar"><Save size={16} /></button>
+                  <button onClick={async () => { const p = await saveResult(tool, res); toast('Salvo em ' + p); }} aria-label="Salvar"><FloppyDisk size={16} /></button>
                 </div>
                 <ResultView r={res} />
               </motion.div>
@@ -131,7 +139,7 @@ function ResultView({ r }: { r: Result }) {
     <div className="vd-file">
       <FileIcon name={r.path} size={32} />
       <div><b>{r.path.split('/').pop()}</b><small>{vfs.fmtSize(r.size)}{r.note ? ' · ' + r.note : ''}</small></div>
-      <button onClick={() => vfs.exportFile(r.path)} aria-label="Exportar"><Share size={18} /></button>
+      <button onClick={() => vfs.exportFile(r.path)} aria-label="Exportar"><ShareNetwork size={18} /></button>
     </div>
   );
 }
@@ -167,13 +175,13 @@ export function Files({ active }: { active: boolean }) {
   };
   return (
     <VoidScreen title="Arquivos" sub={usage || 'Gerencie pastas e documentos locais.'}
-      right={<div className="vd-actions"><button onClick={() => create(true)} aria-label="Nova pasta"><FolderPlus size={19} /></button><button onClick={() => create(false)} aria-label="Novo arquivo"><Plus size={20} /></button></div>}>
+      right={<div className="vd-actions"><button onClick={() => create(true)} aria-label="Nova pasta"><FolderSimplePlus size={19} /></button><button onClick={() => create(false)} aria-label="Novo arquivo"><Plus size={20} /></button></div>}>
       <nav className="vd-crumbs" aria-label="Caminho">
         <button onClick={() => setCwd('')} className={!cwd ? 'on' : ''}>Void</button>
-        {crumbs.map((c, i) => <span key={i}><ChevronRight size={13} /><button className={i === crumbs.length - 1 ? 'on' : ''} onClick={() => setCwd(crumbs.slice(0, i + 1).join('/'))}>{c}</button></span>)}
+        {crumbs.map((c, i) => <span key={i}><CaretRight size={13} /><button className={i === crumbs.length - 1 ? 'on' : ''} onClick={() => setCwd(crumbs.slice(0, i + 1).join('/'))}>{c}</button></span>)}
       </nav>
       {cwd && <button className="vd-row vd-up" onClick={() => setCwd(crumbs.slice(0, -1).join('/'))}><ArrowLeft size={17} /><span className="vd-row-t"><b>..</b></span></button>}
-      {!list ? <p className="vd-empty"><Loader2 className="spin" size={20} /></p> : !list.length ? <p className="vd-empty">Pasta vazia.</p> : (
+      {!list ? <p className="vd-empty"><SpinnerGap className="spin" size={20} /></p> : !list.length ? <p className="vd-empty">Pasta vazia.</p> : (
         <div className="vd-list">
           {list.map((e) => {
             return (
@@ -189,14 +197,14 @@ export function Files({ active }: { active: boolean }) {
       <Sheet open={!!menu} onClose={() => setMenu(null)} title={menu?.name} solid>
         {menu && (
           <div className="vd-menu">
-            {!menu.dir && <button onClick={() => { void vfs.exportFile(menu.path); setMenu(null); }}><Share size={18} /> Exportar / compartilhar</button>}
+            {!menu.dir && <button onClick={() => { void vfs.exportFile(menu.path); setMenu(null); }}><ShareNetwork size={18} /> Exportar / compartilhar</button>}
             <button onClick={async () => { const n = window.prompt('Novo nome', menu.name)?.trim(); if (n && !/[/\\]/.test(n)) { await vfs.rename(menu.path, menu.path.replace(/[^/]+$/, n)); setMenu(null); void load(); } }}><Pencil size={18} /> Renomear</button>
-            <button className="danger" onClick={async () => { if (await confirm({ title: `Apagar ${menu.name}?`, message: menu.dir ? 'A pasta e tudo dentro dela.' : 'Não dá para desfazer.', confirm: 'Apagar', destructive: true })) { await vfs.remove(menu.path, menu.dir); setMenu(null); void load(); } }}><Trash2 size={18} /> Apagar</button>
+            <button className="danger" onClick={async () => { if (await confirm({ title: `Apagar ${menu.name}?`, message: menu.dir ? 'A pasta e tudo dentro dela.' : 'Não dá para desfazer.', confirm: 'Apagar', destructive: true })) { await vfs.remove(menu.path, menu.dir); setMenu(null); void load(); } }}><Trash size={18} /> Apagar</button>
           </div>
         )}
       </Sheet>
       <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.path.split('/').pop()} height="full" solid
-        right={open && <button className="vd-save" onClick={async () => { await vfs.writeText(open.path, open.text); haptic.success(); toast('Salvo'); void load(); }}><Save size={17} /></button>}>
+        right={open && <button className="vd-save" onClick={async () => { await vfs.writeText(open.path, open.text); haptic.success(); toast('Salvo'); void load(); }}><FloppyDisk size={17} /></button>}>
         {open && <textarea className="vd-editor" value={open.text} onChange={(e) => setOpen({ ...open, text: e.target.value })} spellCheck={false} autoCapitalize="off" autoCorrect="off" />}
       </Sheet>
       <Sheet open={preview !== null} onClose={() => setPreview(null)} title="Visualizar" height="full" solid>
@@ -254,7 +262,7 @@ function Docs() {
         <button onClick={() => { void save(); setCur(null); }} aria-label="Voltar"><ArrowLeft size={18} /></button>
         <input value={cur.name.replace(/\.md$/, '')} onChange={(e) => setCur({ ...cur, name: e.target.value.replace(/[/\\]/g, '') + '.md' })} aria-label="Título" />
         <button onClick={() => setView(!view)}>{view ? 'Editar' : 'Ver'}</button>
-        <button onClick={() => vfs.exportFile('docs/' + cur.name)} aria-label="Exportar"><Share size={17} /></button>
+        <button onClick={() => vfs.exportFile('docs/' + cur.name)} aria-label="Exportar"><ShareNetwork size={17} /></button>
       </div>
       {view ? <article className="vd-md" dangerouslySetInnerHTML={{ __html: md(cur.text) }} />
         : <textarea className="vd-editor" value={cur.text} onChange={(e) => setCur({ ...cur, text: e.target.value })} placeholder={'# Título\n\nEscreva em markdown: **negrito**, *itálico*, - listas, `código`'} />}
@@ -266,7 +274,7 @@ function Docs() {
       {!docs.length ? <p className="vd-empty">Nenhum documento ainda.</p> : (
         <div className="vd-list">{docs.map((d) => (
           <button key={d.path} className="vd-row" onClick={async () => { try { setCur({ name: d.name, text: await vfs.readText(d.path) }); } catch (e) { toast((e as Error).message); } }}>
-            <FileIcon name={d.name} size={30} /><span className="vd-row-t"><b>{d.name.replace(/\.md$/, '')}</b><small>{vfs.fmtSize(d.size)}</small></span><ChevronRight size={17} className="vd-chev" />
+            <FileIcon name={d.name} size={30} /><span className="vd-row-t"><b>{d.name.replace(/\.md$/, '')}</b><small>{vfs.fmtSize(d.size)}</small></span><CaretRight size={17} className="vd-chev" />
           </button>))}</div>
       )}
     </>
@@ -322,7 +330,7 @@ function Deploy() {
       <label className="lbl">Arquivo</label>
       {files.length ? <select className="field" value={pick} onChange={(e) => setPick(e.target.value)}>{files.map((f) => <option key={f.path} value={f.path}>{f.path}</option>)}</select>
         : <p className="vd-empty">Crie um documento ou importe uma página para começar.</p>}
-      <button className="vd-run" disabled={busy || !cfg.token.trim() || !pick} onClick={go}>{busy ? <Loader2 className="spin" size={18} /> : <Rocket size={17} />} Publicar</button>
+      <button className="vd-run" disabled={busy || !cfg.token.trim() || !pick} onClick={go}>{busy ? <SpinnerGap className="spin" size={18} /> : <Rocket size={17} />} Publicar</button>
       {log.length > 0 && <pre className="vd-pre">{log.join('\n')}</pre>}
       {done && <a className="vd-link" href={done} target="_blank" rel="noopener">{done}</a>}
       <p className="vd-hint">Crie o token em github.com → Settings → Developer settings → Fine-grained tokens, com acesso a “Administration”, “Contents” e “Pages”.</p>

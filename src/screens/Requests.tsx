@@ -1,5 +1,10 @@
 import { motion } from 'motion/react';
-import { Clipboard, Copy, Loader2, Save, Send, Trash2 } from 'lucide-react';
+import { Clipboard } from '@phosphor-icons/react/Clipboard';
+import { Copy } from '@phosphor-icons/react/Copy';
+import { SpinnerGap } from '@phosphor-icons/react/SpinnerGap';
+import { FloppyDisk } from '@phosphor-icons/react/FloppyDisk';
+import { PaperPlaneTilt } from '@phosphor-icons/react/PaperPlaneTilt';
+import { Trash } from '@phosphor-icons/react/Trash';
 import { useEffect, useState } from 'react';
 import { Segmented, spring, useToast } from '../glass/ui';
 import { haptic, http } from '../lib/native';
@@ -119,12 +124,12 @@ export function Requests() {
           <textarea className="field vd-mono" rows={6} value={body} onChange={(e) => setBody(e.target.value)} placeholder='{"chave": "valor"}' spellCheck={false} aria-label="Corpo" />
         </>
       )}
-      <button className="vd-run" onClick={send} disabled={busy || !u.trim()}>{busy ? <Loader2 className="spin" size={18} /> : <Send size={17} />} Enviar</button>
+      <button className="vd-run" onClick={send} disabled={busy || !u.trim()}>{busy ? <SpinnerGap className="spin" size={18} /> : <PaperPlaneTilt size={17} />} Enviar</button>
       {res && (
         <motion.div className="vd-res" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
           <div className="vd-res-bar"><span className={'vd-status ' + cls}>{res.status}</span><span>{Math.round(res.ms)} ms · {vfs.fmtSize(res.body.length)}{ct ? ' · ' + ct.split(';')[0] : ''}</span>
             <button onClick={() => { void navigator.clipboard?.writeText(res.body); toast('Copiado'); }} aria-label="Copiar resposta"><Copy size={16} /></button>
-            <button onClick={async () => { const n = await vfs.freeName('respostas', `resposta-${Date.now()}.txt`); await vfs.writeText('respostas/' + n, res.body); toast('Salvo em respostas/' + n); }} aria-label="Salvar resposta"><Save size={16} /></button>
+            <button onClick={async () => { const n = await vfs.freeName('respostas', `resposta-${Date.now()}.txt`); await vfs.writeText('respostas/' + n, res.body); toast('Salvo em respostas/' + n); }} aria-label="Salvar resposta"><FloppyDisk size={16} /></button>
           </div>
           {res.status === 405 && (
             <div className="rq-hint">O servidor não aceita <b>{res.sent.m}</b> nessa URL.{allow.length ? <> Ele aceita: {allow.map((x) => <button key={x} onClick={() => setM(x)}>{x}</button>)}</> : ' Procure a rota certa da API (ex.: /api/…); sites estáticos só respondem GET.'}</div>
@@ -143,7 +148,7 @@ export function Requests() {
       )}
       {hist.length > 0 && (
         <>
-          <label className="lbl">Histórico <button className="rq-clear" onClick={() => setHist([])} aria-label="Limpar histórico"><Trash2 size={13} /></button></label>
+          <label className="lbl">Histórico <button className="rq-clear" onClick={() => setHist([])} aria-label="Limpar histórico"><Trash size={13} /></button></label>
           <div className="rq-hist">
             {hist.map((h) => (
               <button key={h.at} onClick={() => { load(h.sent); setRes(h); }}>

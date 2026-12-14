@@ -1,4 +1,19 @@
-import { Copy, Download, EyeOff, FilePlus2, Image as ImageIcon, ListTree, Maximize2, Plus, Redo2, Trash2, Undo2, ArrowUp, ArrowDown, CornerDownRight, Pencil, Eye } from 'lucide-react';
+import { Copy } from '@phosphor-icons/react/Copy';
+import { DownloadSimple } from '@phosphor-icons/react/DownloadSimple';
+import { EyeSlash } from '@phosphor-icons/react/EyeSlash';
+import { FilePlus } from '@phosphor-icons/react/FilePlus';
+import { ImageSquare } from '@phosphor-icons/react/ImageSquare';
+import { TreeStructure } from '@phosphor-icons/react/TreeStructure';
+import { ArrowsOut } from '@phosphor-icons/react/ArrowsOut';
+import { Plus } from '@phosphor-icons/react/Plus';
+import { ArrowUUpRight } from '@phosphor-icons/react/ArrowUUpRight';
+import { Trash } from '@phosphor-icons/react/Trash';
+import { ArrowUUpLeft } from '@phosphor-icons/react/ArrowUUpLeft';
+import { ArrowUp } from '@phosphor-icons/react/ArrowUp';
+import { ArrowDown } from '@phosphor-icons/react/ArrowDown';
+import { ArrowBendDownRight } from '@phosphor-icons/react/ArrowBendDownRight';
+import { Pencil } from '@phosphor-icons/react/Pencil';
+import { Eye } from '@phosphor-icons/react/Eye';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Segmented, useConfirm, useToast } from '../glass/ui';
 import { haptic } from '../lib/native';
@@ -172,8 +187,8 @@ export function MindMap() {
     <>
       <div className="mm-top">
         <Segmented value={mode} onChange={setMode} label="Modo" options={[{ id: 'map', label: 'Mapa' }, { id: 'text', label: 'Texto' }]} />
-        <button aria-label="Desfazer" disabled={!hist.current.past.length} onClick={undo}><Undo2 size={17} /></button>
-        <button aria-label="Refazer" disabled={!hist.current.future.length} onClick={redo}><Redo2 size={17} /></button>
+        <button aria-label="Desfazer" disabled={!hist.current.past.length} onClick={undo}><ArrowUUpLeft size={17} /></button>
+        <button aria-label="Refazer" disabled={!hist.current.future.length} onClick={redo}><ArrowUUpRight size={17} /></button>
       </div>
       {mode === 'map' ? (
         <>
@@ -193,16 +208,16 @@ export function MindMap() {
                 style={{ left: view.current.x + editing.x * view.current.k, top: view.current.y + editing.y * view.current.k, width: Math.max(140, editing.w * view.current.k), height: H * view.current.k + 6 }}
                 onBlur={(e) => rename(editing.n.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEdit(null); }} />
             )}
-            <button className="mm-fit" aria-label="Enquadrar" onPointerDown={(e) => e.stopPropagation()} onClick={fit}><Maximize2 size={16} /></button>
+            <button className="mm-fit" aria-label="Enquadrar" onPointerDown={(e) => e.stopPropagation()} onClick={fit}><ArrowsOut size={16} /></button>
           </div>
           <div className="mm-bar" role="toolbar" aria-label="Editar nó selecionado">
-            <button onClick={addChild}><CornerDownRight size={17} /> Galho</button>
+            <button onClick={addChild}><ArrowBendDownRight size={17} /> Galho</button>
             <button onClick={addSibling}><Plus size={17} /> Irmão</button>
             <button onClick={() => setEdit(sel)}><Pencil size={17} /> Editar</button>
             <button onClick={() => move(-1)} disabled={isRoot} aria-label="Subir"><ArrowUp size={17} /></button>
             <button onClick={() => move(1)} disabled={isRoot} aria-label="Descer"><ArrowDown size={17} /></button>
-            <button onClick={fold} disabled={!cur.n.kids.length}>{cur.n.fold ? <Eye size={17} /> : <EyeOff size={17} />}{cur.n.fold ? ' Abrir' : ' Recolher'}</button>
-            <button className="danger" onClick={del} disabled={isRoot} aria-label="Apagar"><Trash2 size={17} /></button>
+            <button onClick={fold} disabled={!cur.n.kids.length}>{cur.n.fold ? <Eye size={17} /> : <EyeSlash size={17} />}{cur.n.fold ? ' Abrir' : ' Recolher'}</button>
+            <button className="danger" onClick={del} disabled={isRoot} aria-label="Apagar"><Trash size={17} /></button>
           </div>
           {!isRoot && <div className="mm-sw" role="radiogroup" aria-label="Cor do galho">{PAL.map((c, i) => <button key={c} role="radio" aria-checked={cur.n.c === i} aria-label={'Cor ' + (i + 1)} style={{ background: c }} className={cur.n.c === i ? 'on' : ''} onClick={() => paint(i)} />)}</div>}
           <p className="mm-hint">Toque num nó para selecionar, toque de novo para editar. Arraste para mover, pince para dar zoom. {count(root)} nós.</p>
@@ -215,11 +230,11 @@ export function MindMap() {
         </>
       )}
       <label className="lbl">Modelos</label>
-      <div className="mm-tpl">{Object.entries(TEMPLATES).map(([k, v]) => <button key={k} onClick={() => reset(v)}><ListTree size={15} /> {k}</button>)}<button onClick={() => reset('Novo mapa')}><FilePlus2 size={15} /> Em branco</button></div>
+      <div className="mm-tpl">{Object.entries(TEMPLATES).map(([k, v]) => <button key={k} onClick={() => reset(v)}><TreeStructure size={15} /> {k}</button>)}<button onClick={() => reset('Novo mapa')}><FilePlus size={15} /> Em branco</button></div>
       <label className="lbl">Exportar</label>
       <div className="mm-tpl">
-        <button onClick={() => save('mapa.svg', svgText())}><Download size={15} /> SVG</button>
-        <button onClick={exportPng}><ImageIcon size={15} /> PNG</button>
+        <button onClick={() => save('mapa.svg', svgText())}><DownloadSimple size={15} /> SVG</button>
+        <button onClick={exportPng}><ImageSquare size={15} /> PNG</button>
         <button onClick={() => { void navigator.clipboard?.writeText(toMarkdown(root)); toast('Markdown copiado'); }}><Copy size={15} /> Markdown</button>
       </div>
     </>

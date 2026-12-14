@@ -1,9 +1,25 @@
 import {useOnline} from '../lib/useOnline';
 import { Academic } from './Academic';
-import {
-  Archive, Binary, Bug, Copy, Cpu, ExternalLink, FileJson, FileText, Fingerprint, Globe, Loader2, Lock, Mail, MapPin, Maximize2, Network, Radar,
-  Server, ShieldAlert, Square,
-} from 'lucide-react';
+import { Archive } from '@phosphor-icons/react/Archive';
+import { Binary } from '@phosphor-icons/react/Binary';
+import { Bug } from '@phosphor-icons/react/Bug';
+import { Copy } from '@phosphor-icons/react/Copy';
+import { Cpu } from '@phosphor-icons/react/Cpu';
+import { ArrowSquareOut } from '@phosphor-icons/react/ArrowSquareOut';
+import { FileCode } from '@phosphor-icons/react/FileCode';
+import { FileText } from '@phosphor-icons/react/FileText';
+import { Fingerprint } from '@phosphor-icons/react/Fingerprint';
+import { Globe } from '@phosphor-icons/react/Globe';
+import { SpinnerGap } from '@phosphor-icons/react/SpinnerGap';
+import { Lock } from '@phosphor-icons/react/Lock';
+import { Envelope } from '@phosphor-icons/react/Envelope';
+import { MapPin } from '@phosphor-icons/react/MapPin';
+import { ArrowsOut } from '@phosphor-icons/react/ArrowsOut';
+import { Graph } from '@phosphor-icons/react/Graph';
+import { Crosshair } from '@phosphor-icons/react/Crosshair';
+import { HardDrives } from '@phosphor-icons/react/HardDrives';
+import { ShieldWarning } from '@phosphor-icons/react/ShieldWarning';
+import { Stop } from '@phosphor-icons/react/Stop';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import { Segmented, Sheet, useToast } from '../glass/ui';
 import { haptic } from '../lib/native';
@@ -20,7 +36,7 @@ interface Hist { q: string; type: EntityType; risk: number; at: number }
 const loadHist = (): Hist[] => { try { const rows: Hist[] = JSON.parse(localStorage.getItem(HIST) || '[]'); return rows.filter(r=>typeof r?.q==='string' && !r.q.includes('@')); } catch { return []; } };
 
 const KIND_ICON: Record<SourceKind, typeof Globe> = {
-  geo: MapPin, net: Network, dns: Server, whois: FileText, threat: ShieldAlert, scan: Radar, cert: Lock, web: Globe, archive: Archive, mail: Mail, file: Binary, vuln: Bug,
+  geo: MapPin, net: Graph, dns: HardDrives, whois: FileText, threat: ShieldWarning, scan: Crosshair, cert: Lock, web: Globe, archive: Archive, mail: Envelope, file: Binary, vuln: Bug,
 };
 const EMPTY: Graph = { nodes: [], edges: [] };
 const copy = async (t: string, toast: (m: string) => void) => { try { await navigator.clipboard.writeText(t); haptic.light(); toast('Copiado'); } catch { toast('Não deu para copiar'); } };
@@ -96,7 +112,7 @@ export function Osint({ active }: { active: boolean }) {
       <SearchField label="Alvo" placeholder="IP, domínio, URL, hash ou e-mail" value={q} onChange={setQ} onEnter={()=>void run()}/>
       <div className="os-bar">
         <span className={'os-type' + (type ? ' on' : '')} style={type ? { color: TYPE_COLOR[type] } : undefined}>{type ? TYPE_LABEL[type] : q ? 'Não reconhecido' : 'Tipo automático'}</span>
-        {busy ? <button className="vd-run os-go" onClick={stop}><Square size={15} fill="currentColor" /> Parar</button>
+        {busy ? <button className="vd-run os-go" onClick={stop}><Stop size={15} weight="fill" /> Parar</button>
           : <button className="vd-run os-go" onClick={() => run()} disabled={!type}><Fingerprint size={17} /> Investigar</button>}
       </div>
       {type === 'email-domain' && <p className="vd-hint">Só o domínio é consultado (MX, SPF, DMARC, DKIM…). Nenhuma busca sobre a pessoa.</p>}
@@ -110,13 +126,13 @@ export function Osint({ active }: { active: boolean }) {
       {!cur && <Academic />}
       {cur && (<>
         <div className="os-prog">
-          <div className="os-prog-t"><span>{busy ? <Loader2 size={13} className="spin" /> : null} {findings.length}/{total || '…'} fontes</span><span>{graph.nodes.length} entidades</span></div>
+          <div className="os-prog-t"><span>{busy ? <SpinnerGap size={13} className="spin" /> : null} {findings.length}/{total || '…'} fontes</span><span>{graph.nodes.length} entidades</span></div>
           <div className="os-prog-b"><i style={{ transform: `scaleX(${total ? findings.length / total : 0})` }} /></div>
         </div>
         <Gauge value={risk} reasons={reasons} busy={busy} />
         <div className="os-tools">
           <Segmented value={view} onChange={setView} label="Visão" options={[{ id: 'res', label: 'Resultados' }, { id: 'graph', label: 'Grafo' }]} />
-          <button onClick={() => exportAs('json')} aria-label="Exportar JSON" disabled={busy}><FileJson size={17} /></button>
+          <button onClick={() => exportAs('json')} aria-label="Exportar JSON" disabled={busy}><FileCode size={17} /></button>
           <button onClick={() => exportAs('html')} aria-label="Exportar relatório HTML" disabled={busy}><FileText size={17} /></button>
         </div>
         {view === 'res'
@@ -182,7 +198,7 @@ function NodeSheet({ e, graph, busy, onExpand, onPick, onNew }: { e: Entity; gra
       {e.label && e.label !== e.value && <p className="os-node-l">{e.label}</p>}
       {data.length > 0 && <dl className="vd-kv">{data.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>}
       <div className="os-node-a">
-        {canPivot && <button className="vd-run" onClick={onExpand} disabled={busy}>{busy ? <Loader2 size={17} className="spin" /> : <Maximize2 size={16} />} {busy ? 'Expandindo…' : 'Expandir'}</button>}
+        {canPivot && <button className="vd-run" onClick={onExpand} disabled={busy}>{busy ? <SpinnerGap size={17} className="spin" /> : <ArrowsOut size={16} />} {busy ? 'Expandindo…' : 'Expandir'}</button>}
         <div className="os-node-r">
           <button className="pill big" onClick={() => copy(e.value, toast)}><Copy size={15} /> Copiar</button>
           {canPivot && <button className="pill big" onClick={onNew}><Cpu size={15} /> Nova investigação</button>}
@@ -203,7 +219,7 @@ function NodeSheet({ e, graph, busy, onExpand, onPick, onNew }: { e: Entity; gra
 interface P { x: number; y: number; vx: number; vy: number; fixed?: boolean }
 const R = (e: Entity) => (e.data?.root ? 17 : e.type === 'port' || e.type === 'cve' || e.type === 'tech' ? 8 : 11);
 const GLYPH: Partial<Record<EntityType, typeof Globe>> = {
-  ip: Server, domain: Globe, asn: Network, url: ExternalLink, hash: Binary, 'email-domain': Mail, cert: Lock, netblock: Network, ns: Server, mx: Mail, cve: Bug, location: MapPin, tech: Cpu,
+  ip: HardDrives, domain: Globe, asn: Graph, url: ArrowSquareOut, hash: Binary, 'email-domain': Envelope, cert: Lock, netblock: Graph, ns: HardDrives, mx: Envelope, cve: Bug, location: MapPin, tech: Cpu,
 };
 
 function GraphView({ graph: full, active, pos, onSelect }: { graph: Graph; active: boolean; pos: Map<string, { x: number; y: number }>; onSelect: (e: Entity) => void }) {
@@ -386,7 +402,7 @@ function GraphView({ graph: full, active, pos, onSelect }: { graph: Graph; activ
           })}
         </g>
       </svg>
-      <button className="os-fit" onClick={fit} aria-label="Enquadrar"><Maximize2 size={16} /></button>
+      <button className="os-fit" onClick={fit} aria-label="Enquadrar"><ArrowsOut size={16} /></button>
       <div className="os-legend">{counts.map(([t, c]) => <button key={t} className={hide.has(t) ? 'off' : undefined} onClick={() => setHide((h) => { const x = new Set(h); if (x.has(t)) x.delete(t); else x.add(t); return x; })}><i style={{ background: TYPE_COLOR[t] }} />{TYPE_LABEL[t]} {c}</button>)}</div>
     </div>
   );

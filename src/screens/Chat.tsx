@@ -1,9 +1,26 @@
 import { Share } from '@capacitor/share';
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  AlertCircle, ArrowUp, Camera, Check, Copy, HardDrive, Image as ImageIcon, Mic, Pause, Play, Paperclip, Smile, SendHorizontal, RotateCw,
-  ChevronDown, Lock, Share2, Trash2, Users, Video, X,
-} from 'lucide-react';
+import { WarningCircle } from '@phosphor-icons/react/WarningCircle';
+import { ArrowUp } from '@phosphor-icons/react/ArrowUp';
+import { Camera } from '@phosphor-icons/react/Camera';
+import { Check } from '@phosphor-icons/react/Check';
+import { Copy } from '@phosphor-icons/react/Copy';
+import { HardDrive } from '@phosphor-icons/react/HardDrive';
+import { ImageSquare } from '@phosphor-icons/react/ImageSquare';
+import { Microphone } from '@phosphor-icons/react/Microphone';
+import { Pause } from '@phosphor-icons/react/Pause';
+import { Play } from '@phosphor-icons/react/Play';
+import { Paperclip } from '@phosphor-icons/react/Paperclip';
+import { Smiley } from '@phosphor-icons/react/Smiley';
+import { PaperPlaneRight } from '@phosphor-icons/react/PaperPlaneRight';
+import { ArrowClockwise } from '@phosphor-icons/react/ArrowClockwise';
+import { CaretDown } from '@phosphor-icons/react/CaretDown';
+import { Lock } from '@phosphor-icons/react/Lock';
+import { ShareNetwork } from '@phosphor-icons/react/ShareNetwork';
+import { Trash } from '@phosphor-icons/react/Trash';
+import { Users } from '@phosphor-icons/react/Users';
+import { VideoCamera } from '@phosphor-icons/react/VideoCamera';
+import { X } from '@phosphor-icons/react/X';
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import './conversation.css';
@@ -160,7 +177,7 @@ const AudioBubble = memo(function AudioBubble({ m }: { m: ChatMsg }) {
   return (
     <div className="audio-bubble">
       <button className="audio-play" aria-label={on ? 'Pausar áudio' : 'Tocar áudio'} onClick={(e) => { e.stopPropagation(); toggle(); }}>
-        {on ? <Pause size={18} fill="currentColor" strokeWidth={0} /> : <Play size={18} fill="currentColor" strokeWidth={0} style={{ marginLeft: 2 }} />}
+        {on ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" style={{ marginLeft: 2 }} />}
       </button>
       <div className="wave" onPointerDown={(e) => { e.stopPropagation(); seek(e); }}>
         {bars.map((v, i) => (
@@ -179,7 +196,7 @@ function MediaBox({ m }: { m: ChatMsg }) {
   return (
     <div className="media-box" style={{ aspectRatio: String(ratio) }}>
       {broken ? (
-        <div className="media-missing"><AlertCircle size={20} /><span>arquivo indisponível</span></div>
+        <div className="media-missing"><WarningCircle size={20} /><span>arquivo indisponível</span></div>
       ) : showVideoEl ? (
         <video src={url!} muted playsInline preload="metadata" className="media-fill" />
       ) : url && m.kind === 'video' && m.thumb && m.file && url.startsWith('http') ? (
@@ -189,7 +206,7 @@ function MediaBox({ m }: { m: ChatMsg }) {
       ) : null}
       {m.kind === 'video' && !broken && (
         <>
-          <span className="media-play"><Play size={22} fill="#fff" strokeWidth={0} style={{ marginLeft: 3 }} /></span>
+          <span className="media-play"><Play size={22} weight="fill" color="#fff" style={{ marginLeft: 3 }} /></span>
           {m.dur ? <span className="media-badge mono">{fmtDur(m.dur)}</span> : null}
         </>
       )}
@@ -209,7 +226,7 @@ export const Bubble = memo(function Bubble({ m, head, tail, progress, onActions,
   const meta = (
     <span className="meta">
       {time(m.t)}
-      {m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <AlertCircle size={12} color="#ff6961" /> : mine ? <Check size={13} strokeWidth={2.4} /> : null}
+      {m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <WarningCircle size={12} color="#ff6961" /> : mine ? <Check size={13} weight="bold" /> : null}
     </span>
   );
   return (
@@ -229,7 +246,7 @@ export const Bubble = memo(function Bubble({ m, head, tail, progress, onActions,
         {isMedia && <MediaBox m={m} />}
         {m.kind === 'audio' && <AudioBubble m={m} />}
         {m.text && <div className="bubble-text" translate="no">{linkify(m.text, onMention)}{!isMedia && m.kind === 'text' && <span className="meta-spacer" />}</div>}
-        {isMedia && !m.text ? <span className="meta on-media">{time(m.t)}{m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <AlertCircle size={12} /> : mine ? <Check size={13} strokeWidth={2.4} /> : null}</span> : meta}
+        {isMedia && !m.text ? <span className="meta on-media">{time(m.t)}{m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <WarningCircle size={12} /> : mine ? <Check size={13} weight="bold" /> : null}</span> : meta}
         {m.status === 'saving' && progress !== undefined && isMedia && (
           <div className="save-veil">
             <svg width="46" height="46" viewBox="0 0 46 46" style={{ transform: 'rotate(-90deg)' }}>
@@ -243,7 +260,7 @@ export const Bubble = memo(function Bubble({ m, head, tail, progress, onActions,
       </div>
       {m.status === 'error' && (
         <button className="msg-retry" onClick={() => onRetry(m.id)}>
-          <RotateCw size={13} /> Não salvo{m.error ? ` · ${m.error}` : ''} · tentar de novo
+          <ArrowClockwise size={13} /> Não salvo{m.error ? ` · ${m.error}` : ''} · tentar de novo
         </button>
       )}
     </motion.div>
@@ -267,7 +284,7 @@ function ViewerBody({ m, onClose, onShare, onDelete }: { m: ChatMsg; onClose: ()
       <motion.div className="viewer-stage" drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={0.7}
         onDragEnd={(_, i) => { if (Math.abs(i.offset.y) > 110 || Math.abs(i.velocity.y) > 700) onClose(); }}
         initial={{ scale: 0.92 }} animate={{ scale: 1 }} exit={{ scale: 0.94, opacity: 0 }} transition={spring}>
-        {broken ? <div className="media-missing" style={{ color: '#fff' }}><AlertCircle size={28} /><span>Arquivo indisponível</span></div>
+        {broken ? <div className="media-missing" style={{ color: '#fff' }}><WarningCircle size={28} /><span>Arquivo indisponível</span></div>
           : !url ? <span className="spin" style={{ width: 28, height: 28, borderRadius: 99, border: '3px solid rgba(255,255,255,.2)', borderTopColor: '#fff' }} />
           : m.kind === 'video' ? <video src={url} controls autoPlay playsInline className="viewer-media" />
           : <img src={url} alt="" className="viewer-media" draggable={false} />}
@@ -278,8 +295,8 @@ function ViewerBody({ m, onClose, onShare, onDelete }: { m: ChatMsg; onClose: ()
         <span style={{ width: 44 }} />
       </div>
       <div className="viewer-bar bottom">
-        <button className="viewer-btn wide" onClick={() => onShare(m)}><Share2 size={18} /> Compartilhar</button>
-        <button className="viewer-btn wide danger" onClick={() => onDelete(m)}><Trash2 size={18} /> Apagar</button>
+        <button className="viewer-btn wide" onClick={() => onShare(m)}><ShareNetwork size={18} /> Compartilhar</button>
+        <button className="viewer-btn wide danger" onClick={() => onDelete(m)}><Trash size={18} /> Apagar</button>
       </div>
     </motion.div>
   );
@@ -301,13 +318,13 @@ function RecordBar({ rec, onCancel, onSend }: { rec: Recorder; onCancel: () => v
   }, [rec]);
   return (
     <motion.div className="rec-bar" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={spring}>
-      <button className="comp-btn" aria-label="Descartar áudio" onClick={onCancel}><Trash2 size={20} color="#ff6961" /></button>
+      <button className="comp-btn" aria-label="Descartar áudio" onClick={onCancel}><Trash size={20} color="#ff6961" /></button>
       <Glass float borderRadius="24px" className="rec-body">
         <span className="rec-dot" />
         <span className="mono rec-time">{fmtDur(t)}</span>
         <div className="rec-levels">{levels.map((v, i) => <span key={i} style={{ transform: `scaleY(${0.12 + v * 0.88})` }} />)}</div>
       </Glass>
-      <motion.button whileTap={{ scale: 0.9 }} className="comp-btn send" aria-label="Enviar áudio" onClick={onSend}><ArrowUp size={22} strokeWidth={2.6} /></motion.button>
+      <motion.button whileTap={{ scale: 0.9 }} className="comp-btn send" aria-label="Enviar áudio" onClick={onSend}><ArrowUp size={22} weight="bold" /></motion.button>
     </motion.div>
   );
 }
@@ -436,7 +453,7 @@ function Composer({ active, bottom, onHeight, onText, onFiles, onAudio, suggest,
           ) : (
             <motion.div key="type" className="comp-row" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
               <div className="comp-field">
-                <button aria-label="Emoji" aria-expanded={emoji} onPointerDown={e => e.preventDefault()} onClick={() => setEmoji(!emoji)}><Smile size={23} /></button>
+                <button aria-label="Emoji" aria-expanded={emoji} onPointerDown={e => e.preventDefault()} onClick={() => setEmoji(!emoji)}><Smiley size={23} /></button>
                 <textarea ref={field} rows={1} value={text} maxLength={LIMITS.text} placeholder="Mensagem"
                   onFocus={() => setEmoji(false)} onChange={(e) => { setEmoji(false); setText(e.target.value); }} aria-label="Mensagem" enterKeyHint="enter" />
                 <button aria-label="Anexar" onClick={() => { setEmoji(false); haptic.light(); setAttach(true); }}><Paperclip size={21} /></button>
@@ -447,13 +464,13 @@ function Composer({ active, bottom, onHeight, onText, onFiles, onAudio, suggest,
                   <motion.button key="send" whileTap={{ scale: 0.88 }} className="comp-btn send" aria-label="Enviar"
                     initial={{ scale: 0.4, opacity: 0, rotate: -40 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} exit={{ scale: 0.4, opacity: 0 }} transition={spring}
                     onPointerDown={(e) => e.preventDefault() /* keep the keyboard up */} onClick={() => { setEmoji(false); send(); }}>
-                    <SendHorizontal size={22} strokeWidth={2.6} />
+                    <PaperPlaneRight size={22} weight="bold" />
                   </motion.button>
                 ) : (
                   <motion.button key="mic" whileTap={{ scale: 0.88 }} className="comp-btn voice" aria-label="Gravar áudio"
                     initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={spring}
                     onClick={() => { setEmoji(false); startRec(); }}>
-                    <Mic size={21} />
+                    <Microphone size={21} />
                   </motion.button>
                 )}
               </AnimatePresence>
@@ -470,9 +487,9 @@ function Composer({ active, bottom, onHeight, onText, onFiles, onAudio, suggest,
         <div className="attach-grid">
           {[
             { label: 'Câmera', sub: 'tirar foto', Icon: Camera, c: '#0A84FF', run: () => inPhoto.current?.click() },
-            { label: 'Vídeo', sub: 'gravar agora', Icon: Video, c: '#FF375F', run: () => inVideo.current?.click() },
-            { label: 'Galeria', sub: 'fotos e vídeos', Icon: ImageIcon, c: '#BF5AF2', run: () => inGallery.current?.click() },
-            { label: 'Áudio', sub: 'mensagem de voz', Icon: Mic, c: '#FF9F0A', run: startRec },
+            { label: 'Vídeo', sub: 'gravar agora', Icon: VideoCamera, c: '#FF375F', run: () => inVideo.current?.click() },
+            { label: 'Galeria', sub: 'fotos e vídeos', Icon: ImageSquare, c: '#BF5AF2', run: () => inGallery.current?.click() },
+            { label: 'Áudio', sub: 'mensagem de voz', Icon: Microphone, c: '#FF9F0A', run: startRec },
           ].map(({ label, sub, Icon, c, run }, i) => (
             <motion.button key={label} whileTap={{ scale: 0.95 }} className="attach-tile"
               initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: 0.03 * i }}
@@ -563,9 +580,9 @@ function ActionsSheet({ m, onClose, onCopy, onShare, onOpen, onDelete, extra }: 
         <div className="group" style={{ marginTop: 4 }}>
           {extra}
           {m.text && <button className="row" onClick={() => { onCopy(m); onClose(); }}><Copy size={19} /><span className="grow title">Copiar texto</span></button>}
-          {!m.status && <button className="row" onClick={() => { onClose(); onShare(m); }}><Share2 size={19} /><span className="grow title">Compartilhar</span></button>}
-          {(m.kind === 'image' || m.kind === 'video') && !m.status && <button className="row" onClick={() => { onClose(); onOpen(m); }}><ImageIcon size={19} /><span className="grow title">Abrir</span></button>}
-          {onDelete && <button className="row" style={{ color: '#ff6961' }} onClick={() => onDelete(m)}><Trash2 size={19} /><span className="grow title">Apagar</span></button>}
+          {!m.status && <button className="row" onClick={() => { onClose(); onShare(m); }}><ShareNetwork size={19} /><span className="grow title">Compartilhar</span></button>}
+          {(m.kind === 'image' || m.kind === 'video') && !m.status && <button className="row" onClick={() => { onClose(); onOpen(m); }}><ImageSquare size={19} /><span className="grow title">Abrir</span></button>}
+          {onDelete && <button className="row" style={{ color: '#ff6961' }} onClick={() => onDelete(m)}><Trash size={19} /><span className="grow title">Apagar</span></button>}
         </div>
       )}
       {m && <div className="caption" style={{ textAlign: 'center', marginTop: 10 }}>{dayLabel(todayKey(new Date(m.t)))} às {time(m.t)}{m.size ? ` · ${fmtBytes(m.size)}` : ''}</div>}
@@ -620,7 +637,7 @@ function LocalThread({ active, bottom, api }: { active: boolean; bottom: string;
             <p className="footnote">Fotos, vídeos, áudios e ideias. Tudo fica guardado só neste aparelho, sem conta e sem nuvem.</p>
             <div className="chat-empty-actions">
               <button className="pill" onClick={() => api.current?.camera()}><Camera size={16} /> Foto</button>
-              <button className="pill" onClick={() => api.current?.record()}><Mic size={16} /> Áudio</button>
+              <button className="pill" onClick={() => api.current?.record()}><Microphone size={16} /> Áudio</button>
               <button className="pill" onClick={() => api.current?.focus()}>Escrever</button>
             </div>
           </div>
@@ -681,7 +698,7 @@ function PublicThread({ active, bottom, api, openProfile }: { active: boolean; b
   }, [profiles, openProfile, toast]);
 
   if (!meLoaded && !me) {
-    return <div className="chat-empty" style={{ marginTop: '40vh' }}>{err ? <><p className="footnote">Chat público fora do ar: {err}</p><button className="pill" onClick={() => { setErr(null); loadMe().catch((e) => setErr((e as Error).message)); }}><RotateCw size={15} /> Tentar de novo</button></> : <span className="spin" style={{ width: 22, height: 22, borderRadius: 99, border: '2.5px solid rgba(255,255,255,.2)', borderTopColor: '#fff' }} />}</div>;
+    return <div className="chat-empty" style={{ marginTop: '40vh' }}>{err ? <><p className="footnote">Chat público fora do ar: {err}</p><button className="pill" onClick={() => { setErr(null); loadMe().catch((e) => setErr((e as Error).message)); }}><ArrowClockwise size={15} /> Tentar de novo</button></> : <span className="spin" style={{ width: 22, height: 22, borderRadius: 99, border: '2.5px solid rgba(255,255,255,.2)', borderTopColor: '#fff' }} />}</div>;
   }
   if (!me) {
     return (
@@ -768,7 +785,7 @@ export function Chat({ active }: { active: boolean }) {
         </button>
         <div className="head-center">
           <button className={'head-capsule lg' + (menu ? ' open' : '')} aria-haspopup="menu" aria-expanded={menu} onClick={() => { haptic.select(); setMenu((v) => !v); }}>
-            <span className="head-title">{mode === 'pub' ? '6' : 'Só eu'}{mode !== 'pub' && <ChevronDown size={14} className="head-chev" />}</span>
+            <span className="head-title">{mode === 'pub' ? '6' : 'Só eu'}{mode !== 'pub' && <CaretDown size={14} className="head-chev" />}</span>
             <span className="chat-sub">{mode === 'pub'
               ? <><i className={'live-dot ' + live} />{live === 'live' ? 'online' : live === 'offline' ? 'offline' : 'conectando…'}</>
               : 'salvo neste aparelho'}</span>
@@ -823,7 +840,7 @@ function ChatInfo({ open, onClose, onClear }: { open: boolean; onClose: () => vo
         Tudo fica na memória interna privada do app, não no cache: o Android limpa o cache sozinho quando falta espaço, e isso apagaria suas fotos.
         Só some se você desinstalar o app ou apagar aqui.
       </p>
-      <button className="pill big wide danger" onClick={onClear}><Trash2 size={18} /> Apagar todo o chat</button>
+      <button className="pill big wide danger" onClick={onClear}><Trash size={18} /> Apagar todo o chat</button>
     </Sheet>
   );
 }

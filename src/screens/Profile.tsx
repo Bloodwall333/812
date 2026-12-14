@@ -1,5 +1,17 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { AtSign, Camera, Copy, Check, Image as ImageIcon, PenLine, Play, Plus, RotateCw, Trash2, Type, UserRound, X } from 'lucide-react';
+import { At } from '@phosphor-icons/react/At';
+import { Camera } from '@phosphor-icons/react/Camera';
+import { Copy } from '@phosphor-icons/react/Copy';
+import { Check } from '@phosphor-icons/react/Check';
+import { ImageSquare } from '@phosphor-icons/react/ImageSquare';
+import { Pen } from '@phosphor-icons/react/Pen';
+import { Play } from '@phosphor-icons/react/Play';
+import { Plus } from '@phosphor-icons/react/Plus';
+import { ArrowClockwise } from '@phosphor-icons/react/ArrowClockwise';
+import { Trash } from '@phosphor-icons/react/Trash';
+import { TextT } from '@phosphor-icons/react/TextT';
+import { User } from '@phosphor-icons/react/User';
+import { X } from '@phosphor-icons/react/X';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../assets/logo.webp';
@@ -58,7 +70,7 @@ function ProfileForm({ initial, onDone, submitLabel }: { initial: P | null; onDo
   return (
     <div className="pf-form">
       <button className="pf-avatar-pick" onClick={() => pick.current?.click()} aria-label="Escolher foto de perfil">
-        {preview ? <span className="avatar ring" style={{ width: 104, height: 104 }}><img src={preview} alt="" /></span> : !initial && !nick && !name ? <span className="avatar ring pf-avatar-empty" style={{ width: 104, height: 104 }}><UserRound size={40} strokeWidth={1.6} /></span> : <Avatar p={initial ? { ...initial, nickname: nick || initial.nickname } : { id: 'new', username: name, nickname: nick, bio: '', avatar_path: null }} size={104} ring />}
+        {preview ? <span className="avatar ring" style={{ width: 104, height: 104 }}><img src={preview} alt="" /></span> : !initial && !nick && !name ? <span className="avatar ring pf-avatar-empty" style={{ width: 104, height: 104 }}><User size={40} strokeWidth={1.6} /></span> : <Avatar p={initial ? { ...initial, nickname: nick || initial.nickname } : { id: 'new', username: name, nickname: nick, bio: '', avatar_path: null }} size={104} ring />}
         <span className="pf-avatar-badge"><Camera size={16} /></span>
       </button>
       <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => {
@@ -69,7 +81,7 @@ function ProfileForm({ initial, onDone, submitLabel }: { initial: P | null; onDo
       <input className="field" value={nick} onChange={(e) => onNick(e.target.value)} placeholder="Como você aparece no chat" maxLength={32} />
       <label className="lbl">Username</label>
       <div className="field pf-user">
-        <AtSign size={16} color="var(--label3)" />
+        <At size={16} color="var(--label3)" />
         <input value={user} onChange={(e) => { touched.current = true; setUser(normUser(e.target.value)); }} placeholder="seu_nome" maxLength={20}
           autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label="Username" />
         <span className={'pf-free ' + (free === true ? 'yes' : free === false ? 'no' : '')}>
@@ -119,7 +131,7 @@ function PostComposer({ open, onClose, onPosted }: { open: boolean; onClose: () 
             <span className="attach-ico" style={{ background: '#0A84FF' }}><Camera size={22} color="#fff" /></span><span style={{ fontWeight: 600 }}>Câmera</span><span className="caption">tirar agora</span>
           </motion.button>
           <motion.button whileTap={{ scale: 0.95 }} className="attach-tile" onClick={() => pick.current?.click()}>
-            <span className="attach-ico" style={{ background: '#BF5AF2' }}><ImageIcon size={22} color="#fff" /></span><span style={{ fontWeight: 600 }}>Galeria</span><span className="caption">foto ou vídeo</span>
+            <span className="attach-ico" style={{ background: '#BF5AF2' }}><ImageSquare size={22} color="#fff" /></span><span style={{ fontWeight: 600 }}>Galeria</span><span className="caption">foto ou vídeo</span>
           </motion.button>
         </div>
       )}
@@ -156,7 +168,7 @@ function PostViewer({ post, author, own, onClose, onDeleted }: { post: Post | nu
             {own ? <button className="viewer-btn danger" aria-label="Apagar post" onClick={async () => {
               if (!(await confirm({ title: 'Apagar post?', confirm: 'Apagar', destructive: true }))) return;
               try { await deletePost(post); onDeleted(post.id); onClose(); } catch (e) { toast((e as Error).message); }
-            }}><Trash2 size={18} /></button> : <span style={{ width: 44 }} />}
+            }}><Trash size={18} /></button> : <span style={{ width: 44 }} />}
           </div>
           {post.body && post.kind !== 'text' && <div className="viewer-bar bottom"><p className="pv-caption" translate="no">{post.body}</p></div>}
         </motion.div>
@@ -212,13 +224,13 @@ function ProfileBody({ userId, own, onEdit, onPost, onMention, reloadKey }: {
       <div className="pf-tiles">
         {own ? (
           <>
-            <Tile icon={<PenLine size={20} />} label="Editar" onClick={onEdit} />
+            <Tile icon={<Pen size={20} />} label="Editar" onClick={onEdit} />
             <Tile icon={<Plus size={21} />} label="Postar" onClick={onPost} accent />
             <Tile icon={<Copy size={19} />} label="Copiar @" onClick={copyHandle} />
           </>
         ) : (
           <>
-            {onMention && p && userId !== myId && <Tile icon={<AtSign size={20} />} label="Marcar" onClick={() => onMention(p.username)} accent />}
+            {onMention && p && userId !== myId && <Tile icon={<At size={20} />} label="Marcar" onClick={() => onMention(p.username)} accent />}
             <Tile icon={<Copy size={19} />} label="Copiar @" onClick={copyHandle} />
           </>
         )}
@@ -234,10 +246,10 @@ function ProfileBody({ userId, own, onEdit, onPost, onMention, reloadKey }: {
       </div>
       <div className="pf-section">Posts</div>
       {err ? (
-        <div className="empty"><p>Não carreguei os posts: {err}</p><button className="pill" onClick={load}><RotateCw size={15} /> Tentar de novo</button></div>
+        <div className="empty"><p>Não carreguei os posts: {err}</p><button className="pill" onClick={load}><ArrowClockwise size={15} /> Tentar de novo</button></div>
       ) : posts && posts.length === 0 ? (
         <div className="empty pf-empty">
-          <Type size={26} />
+          <TextT size={26} />
           <div>{own ? 'Seu perfil está vazio. Poste a primeira foto.' : 'Nada postado ainda.'}</div>
         </div>
       ) : (
@@ -247,7 +259,7 @@ function ProfileBody({ userId, own, onEdit, onPost, onMention, reloadKey }: {
               initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...spring, delay: Math.min(i, 12) * 0.025 }}>
               {x.kind === 'text' ? <span className="pf-tile-text" translate="no">{x.body}</span>
                 : <Thumb src={publicUrl(x.thumb_path ?? x.media_path!)} video={x.kind === 'video' && x.media_path ? publicUrl(x.media_path) : undefined} />}
-              {x.kind === 'video' && <span className="pf-tile-badge"><Play size={11} fill="#fff" strokeWidth={0} />{x.dur ? fmtDur(x.dur) : ''}</span>}
+              {x.kind === 'video' && <span className="pf-tile-badge"><Play size={11} weight="fill" color="#fff" />{x.dur ? fmtDur(x.dur) : ''}</span>}
             </motion.button>
           ) : <span key={i} className="pf-tile skeleton" />)}
         </div>
@@ -285,7 +297,7 @@ export function Profile({ active }: { active: boolean }) {
         <ProfileBody userId={me.id} own onEdit={() => setEdit(true)} onPost={() => setPosting(true)} reloadKey={reload} />
       ) : !meLoaded ? (
         <div className="chat-empty" style={{ marginTop: '36vh' }}>
-          {err ? <><p className="footnote">Não deu pra conectar: {err}</p><button className="pill" onClick={boot}><RotateCw size={15} /> Tentar de novo</button></>
+          {err ? <><p className="footnote">Não deu pra conectar: {err}</p><button className="pill" onClick={boot}><ArrowClockwise size={15} /> Tentar de novo</button></>
             : <span className="spin" style={{ width: 22, height: 22, borderRadius: 99, border: '2.5px solid rgba(255,255,255,.2)', borderTopColor: '#fff' }} />}
         </div>
       ) : (
