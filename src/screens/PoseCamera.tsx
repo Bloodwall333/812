@@ -1,3 +1,5 @@
+import {GlassSelect} from '../components/DesignSystem';
+import {Lock} from '@phosphor-icons/react/Lock';
 import {useState,useRef,useEffect} from 'react';
 import {counter,modes} from '../lib/calistenia/contador';
 export default function PoseCamera({onCount}:{onCount?:(n:number)=>void}){
@@ -45,10 +47,9 @@ export default function PoseCamera({onCount}:{onCount?:(n:number)=>void}){
   start().catch(()=>{if(!disposed){notify('Câmera ou modelo indisponível. Confira a permissão.');run(false)}stop()});
   return()=>{document.removeEventListener('visibilitychange',leave);stop()}
  },[active,mode,front]);
- return <div className="card"><h3>Contador local</h3><p>Nenhum quadro é salvo ou enviado. Posicione o celular de lado, a cerca de 2 m, com o corpo inteiro visível.</p>
- <select className="field" disabled={active} value={mode} onChange={e=>set(+e.target.value)}>{modes.map((m,i)=><option key={m} value={i}>{m}</option>)}</select>
- <button className="pill" disabled={active} onClick={()=>flip(!front)}>{front?'Frontal':'Traseira'}</button>
- <button className="pill on" onClick={()=>run(!active)}>{active?'Parar':'Abrir câmera'}</button>
- {active&&<div style={{position:'relative'}}><video ref={v} muted playsInline style={{width:'100%',display:'block'}}/><canvas ref={overlay} style={{position:'absolute',inset:0,width:'100%',height:'100%'}}/><strong className="glass" style={{position:'absolute',left:8,top:8,fontSize:38,padding:8}}>{count}{mode>=5?'s':''}</strong></div>}
+ return <div className="card"><h3>Contador local</h3><p className="footnote"><Lock size={16} aria-hidden/> Nada é gravado nem enviado.</p><p>Posicione o celular de lado, a cerca de 2 m, com o corpo inteiro visível.</p>
+ <GlassSelect disabled={active} value={String(mode)} onChange={v=>set(Number(v))} options={modes.map((m,i)=>({value:String(i),label:m}))}/>
+ <div className="camera-actions"><button className="pill" disabled={active} onClick={()=>flip(!front)}>Trocar câmera</button><button className="pill on" onClick={()=>run(!active)}>{active?"Parar":"Começar"}</button></div><p className="footnote">Câmera {front?"frontal":"traseira"}</p>
+ {active&&<div className="camera-preview"><video ref={v} muted playsInline style={{width:'100%',display:'block'}}/><canvas ref={overlay} style={{position:'absolute',inset:0,width:'100%',height:'100%'}}/><strong className="glass" >{count}{mode>=5?'s':''}</strong></div>}
  <p>{hint}</p>{onCount&&count>0&&<button className="pill" onClick={()=>{run(false);onCount(count)}}>Usar {count}</button>}</div>
 }

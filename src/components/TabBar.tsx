@@ -110,6 +110,8 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
     const tabs=icons.map(([,icon],i)=>({icon,label:items[i]?.label ?? 'Ir para '+other.label}));
     const dock=createDock(host.current,tabs,{onChange:(_,i)=>choose.current(i)});
     engine.current=dock;
+    const measure=()=>document.documentElement.style.setProperty('--dock-h',Math.ceil(host.current?.getBoundingClientRect().height||64)+12+'px');
+    const observer=new ResizeObserver(measure);observer.observe(host.current);measure();
     const swap=dock.el.querySelectorAll('button')[items.length];
     swap.classList.add('swap');
     let start=0,top=0;const stop=()=>clearTimeout(hold.current);
@@ -126,7 +128,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
     });
     for(const event of ['pointerup','pointercancel','lostpointercapture']) dock.el.addEventListener(event,stop);
     dock.el.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-start,e.clientY-top)>12)stop()});
-    return ()=>{stop();dock.destroy();engine.current=null};
+    return ()=>{observer.disconnect();stop();dock.destroy();engine.current=null};
   },[space,launcher,cinema,dev,busca_universal]);
   useLayoutEffect(()=>{engine.current?.select(idx)},[space,idx,launcher]);
 

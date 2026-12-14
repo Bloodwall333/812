@@ -110,8 +110,6 @@ export function Training({ active }: { active: boolean }) {
   return (
     <Screen active={active} title="Treino" glow="#30D158"
       subtitle={sessions.length ? `${stats.streak > 0 ? pl(stats.streak, 'dia seguido', 'dias seguidos') : 'Sequência zerada'} · ${stats.week} de ${goal} nesta semana` : 'Registre o primeiro treino para começar a sequência'}>
-      {calistenia&&<button className="card" style={{width:'100%',textAlign:'left'}} aria-expanded={calisteniaOpen} onClick={()=>setCalisteniaOpen(v=>!v)}><b>Calistenia</b><p className="footnote">Biblioteca, habilidades e rotina</p></button>}
-      {calistenia && calisteniaOpen && active && <Suspense fallback={<DesignState kind="loading" compact/>}><Calistenia /></Suspense>}
       {/* belt */}
       <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setBeltOpen(true)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
@@ -120,6 +118,8 @@ export function Training({ active }: { active: boolean }) {
         </div>
         <Belt color={belt.color} degrees={belt.degrees} />
       </button>
+
+      {calistenia && active && <section className="training-section"><button className="training-section-toggle" aria-expanded={calisteniaOpen} onClick={()=>setCalisteniaOpen(v=>!v)}><span><b>Calistenia</b><small>Biblioteca, habilidades e rotina</small></span><span aria-hidden="true">{calisteniaOpen?'−':'+'}</span></button>{calisteniaOpen&&<Suspense fallback={<DesignState kind="loading" compact/>}><Calistenia /></Suspense>}</section>}
 
       {/* stats — one quiet row */}
       <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 6, marginTop: 10 }}>

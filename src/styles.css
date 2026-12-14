@@ -1142,3 +1142,9 @@ html[data-kb] .chat-reveal {display:none}
 .tabbar .xdock .xdock-lens:before {height:48px;max-width:74px}
 .tabbar .xdock .xdock-lens:before,.tabbar .xdock .dock-ico {transition:transform 145ms ease-out}
 @media(prefers-reduced-motion:reduce){.tabbar .xdock *,.tabbar .xdock *:before {transition:none}}
+
+:root{--dock-h:76px;--fab-size:58px;--header-h:calc(var(--sat) + 46px)}
+.screen{padding-bottom:calc(var(--sab) + var(--dock-h) + var(--fab-size) + 36px);scroll-padding-top:calc(var(--header-h) + 12px);scroll-padding-bottom:calc(var(--sab) + var(--dock-h) + var(--fab-size) + 24px)}
+.inline-title::before{inset:0;background:#000}
+.dock-fab{width:var(--fab-size);height:var(--fab-size);bottom:calc(var(--sab) + var(--dock-h) + 16px)}
+.ds-accordion{min-width:0;border-top:1px solid #ffffff12}.ds-accordion-trigger,.ds-select{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;text-align:left}.ds-accordion-trigger{padding:8px 0}.ds-select-option{display:flex;width:100%;justify-content:space-between;min-height:48px;margin-bottom:8px}.ds-accordion-trigger span,.ds-select span{min-width:0;overflow-wrap:anywhere}

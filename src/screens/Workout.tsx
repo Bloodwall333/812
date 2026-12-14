@@ -1,3 +1,4 @@
+import {Accordion,GlassSelect,DesignState} from '../components/DesignSystem';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {Heatmap} from '../components/Heatmap';
 import {haptic} from '../lib/native';
@@ -11,7 +12,7 @@ export function Muscles({active,choose}:{active:string[];choose?:(s:string)=>voi
 }
 export function History({logs}:{logs:Log[]}){
  const counts=new Map<string,number>();logs.forEach(l=>counts.set(l.date,(counts.get(l.date)||0)+1));
- return <details><summary>Histórico e recordes</summary><Heatmap counts={counts} color="var(--ds-accent)"/>{[...new Set(logs.map(l=>l.skill))].map(id=>{const seq=logs.filter(l=>l.skill===id).map(l=>Math.max(...l.values)).reverse();return <div key={id}><b>{nameOf(id)} · {Math.max(...seq)}</b><svg viewBox="0 0 260 40" width="100%">{seq.slice(-25).map((n,i)=><rect key={i} width="8" x={i*10} y={40-38*n/Math.max(1,...seq)} height={38*n/Math.max(1,...seq)} fill="var(--ds-accent)"/>)}</svg></div>})}</details>
+ return <Accordion title="Histórico e recordes">{!logs.length&&<DesignState kind="empty" title="Nenhum treino registrado" description="Adicione um exercício à rotina para começar."/>}<Heatmap counts={counts} color="var(--ds-accent)"/>{[...new Set(logs.map(l=>l.skill))].map(id=>{const seq=logs.filter(l=>l.skill===id).map(l=>Math.max(...l.values)).reverse();return <div key={id}><b>{nameOf(id)} · {Math.max(...seq)}</b><svg viewBox="0 0 260 40" width="100%">{seq.slice(-25).map((n,i)=><rect key={i} width="8" x={i*10} y={40-38*n/Math.max(1,...seq)} height={38*n/Math.max(1,...seq)} fill="var(--ds-accent)"/>)}</svg></div>})}</Accordion>
 }
 export default function Workout({blocks,finish}:{blocks:Block[];finish:(logs:Log[])=>void}){
  const [i,next]=useState(0),[values,save]=useState<number[]>([]),[reps,set]=useState(blocks[0].min),[until,rest]=useState(0),[now,tick]=useState(Date.now),[hold,start]=useState(0),[mode,pick]=useState('Normal'),[pain,hurt]=useState(false),[cam,watch]=useState(false),[msg,say]=useState(''),[busy,lock]=useState(false);
@@ -47,7 +48,7 @@ export default function Workout({blocks,finish}:{blocks:Block[];finish:(logs:Log
  }
  return <section className="card active052"><strong>{nameOf(b.exercise)}</strong><p>Série {values.length+1} de {b.sets} · {b.min}–{b.max} {b.unit}</p>
  {msg?<p role="alert">{msg}</p>:pain?<><p>Interrompa o treino. Selecione a região.</p><Muscles active={[]} choose={exclude}/>{regions.map(r=><button key={r} onClick={()=>exclude(r)}>{r}</button>)}</>:remain?<><h2>Descanso · {remain}s</h2><button onClick={()=>rest(0)}>Retomar</button></>:<>
- <select className="field" value={mode} onChange={e=>pick(e.target.value)}>{['Normal','EMOM','Tabata','Circuito'].map(m=><option key={m}>{m}</option>)}</select>
+ <GlassSelect value={mode} onChange={pick} options={['Normal','EMOM','Tabata','Circuito'].map(m=>({value:m,label:m}))}/>
  <div><button onClick={()=>set(Math.max(0,reps-1))}>−</button><strong style={{fontSize:34,padding:15}}>{hold?Math.floor((now-hold)/1000):reps}</strong><button onClick={()=>set(reps+1)}>+</button></div>
  {(b.unit==='s'||mode==='Tabata')&&!hold&&<button onClick={()=>{tick(Date.now());start(Date.now())}}>Cronometrar</button>}
  <button disabled={busy} onClick={()=>record()}>Registrar série</button><button disabled={busy} onClick={()=>record(true)}>Falhei</button><button onClick={()=>{watch(false);hurt(true)}}>Senti dor</button>
