@@ -11,7 +11,7 @@ import { haptic, openUrl } from '../lib/native';
 import { useStore } from '../lib/store';
 import { formatDigest, sampleEvents } from '../lib/activityFormat';
 import {
-  activityErrorText, linkBot, refreshActivityStatus, sendActivityTest, setActivityEnabled, unlinkBot, useActivityStatus, uxTelegram,
+  activityErrorText, linkBot, refreshActivityStatus, sendActivityTest, setActivityEnabled, unlinkBot, useActivityStatus,
 } from '../lib/activity';
 import './activity.css';
 
@@ -34,7 +34,6 @@ export function ActivityBotSheet({ open, onClose }: { open: boolean; onClose: ()
   const [busy, setBusy] = useState<'' | 'link' | 'test' | 'toggle' | 'unlink' | 'refresh'>('');
   const [error, setError] = useState('');
 
-  const ux = useMemo(() => uxTelegram(token), [token]);
   const linked = !!status?.linked;
   const preview = useMemo(
     () => formatDigest(sampleEvents(Date.now(), -new Date().getTimezoneOffset()), { name: name.trim() || 'You' }),
@@ -134,12 +133,6 @@ export function ActivityBotSheet({ open, onClose }: { open: boolean; onClose: ()
                 {show ? <EyeSlash size={17} /> : <Eye size={17} />}
               </button>
             </div>
-            {ux.same && (
-              <p className="ab-note">
-                É o mesmo bot das Conexões UX. Como o app já lê esse bot, o chat vem do que o app já recebeu
-                {ux.chatId ? ` (chat ${ux.chatId})` : ''}, sem uma segunda leitura no servidor.
-              </p>
-            )}
             <details className="ab-adv">
               <summary>ID do chat (opcional)</summary>
               <input className="field mono" inputMode="numeric" value={chatId} placeholder="ex.: 123456789" onChange={(e) => setChatId(e.target.value.replace(/[^\d-]/g, ''))} />

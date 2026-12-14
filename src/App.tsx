@@ -1,4 +1,4 @@
-import {retiredRoute} from './lib/retiredRoutes';
+import {retiredRoute,restoreTab} from './lib/retiredRoutes';
 import { VersionNews } from './components/VersionNews';
 import {metric,square} from './lib/monitor';
 import { DesignState, OfflineNotice } from './components/DesignSystem';
@@ -229,7 +229,7 @@ export default function App() {
   }, []);
 
   const go = useCallback((t: TabId) => {
-    if (retiredRoute(t)) t='home';
+    if (retiredRoute(t)) t=restoreTab(t,ORDER,'home');
     if (!ORDER.includes(t)) return;
     setIntelligence(false);
     if(t==='music' && isNative){

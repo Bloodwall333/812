@@ -15,8 +15,6 @@ import type { Kind } from './activityFormat';
 
 const QK = 'misanthropy.activity.queue';
 const SK = 'misanthropy.activity.status';
-const UX_ACC = 'misanthropy.ux.accounts';
-const UX_TG = 'misanthropy.ux.tg';
 const FLUSH_MS = 20_000;
 const FLUSH_AT = 15;
 const BATCH = 50; // the function accepts at most 50 events per call
@@ -115,23 +113,10 @@ export async function flushActivity(force = false): Promise<void> {
 }
 
 /* ───────── linking ───────── */
-/** Is the UX connections Telegram bot the same token? Then the app already polls it (tgPull in
- *  ux.ts), and the chat id comes from the app's own buffer instead of a second poller. */
-export function uxTelegram(token: string): { same: boolean; chatId?: string } {
-  const acc = read<{ tg?: { token?: string } }>(UX_ACC, {});
-  const same = !!token.trim() && acc.tg?.token?.trim() === token.trim();
-  if (!same) return { same };
-  const buf = read<{ chat: string; text: string; at: number }[]>(UX_TG, []);
-  const priv = buf.filter((m) => /^\d+$/.test(m.chat)).sort((a, b) => b.at - a.at); // private chats have positive ids
-  const pick = priv.find((m) => /^\/start\b/.test(m.text)) ?? priv[0];
-  return { same, chatId: pick?.chat };
-}
-
 export async function linkBot(token: string, manualChatId?: string): Promise<ActivityStatus> {
   const t = token.trim();
-  const ux = uxTelegram(t);
-  const chatId = manualChatId?.trim() || ux.chatId;
-  const r = await call<ActivityStatus & { reason?: string }>({ action: 'link', token: t, appPolls: ux.same, ...(chatId ? { chatId } : {}) });
+  const chatId = manualChatId?.trim();
+  const r = await call<ActivityStatus & { reason?: string }>({ action: 'link', token: t, appPolls: false, ...(chatId ? { chatId } : {}) });
   setStatus(r);
   if (!r.linked) throw new ActivityError('no_chat', 200, r as unknown as Record<string, unknown>);
   return r;
@@ -181,8 +166,8 @@ export function activityErrorText(e: unknown) {
 let navTimer = 0;
 let lastTab = '';
 const TAB_EN: Record<string, string> = {
-  home: 'Today', treino: 'Training', pesquisa: 'Looksmax', notas: 'Notes', dash: 'Dashboard', clips: 'Clips', chat: 'Chat',
-  ux: 'UX connections', perfil: 'Profile', kit: 'Void tools', term: 'Console', files: 'Files', studio: 'Studio',
+  home: 'Today', treino: 'Training', pesquisa: 'Looksmax', notas: 'Notes', dash: 'Dashboard', chat: 'Chat',
+  perfil: 'Profile', kit: 'Void tools', term: 'Console', files: 'Files', studio: 'Studio',
   casa: 'Home', social: 'Social', void: 'the Void', settings: 'Settings', ajustes: 'Settings',
 };
 /** Called by the app shell on every tab change; reports only a tab the user stayed on (1.5 s). */
