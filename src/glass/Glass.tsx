@@ -33,6 +33,3 @@ export const Glass = forwardRef<HTMLDivElement, GlassProps>(function Glass(
     </div>
   );
 });
-
-/** Shared surface for new WebView components, maintaining legacy callers. */
-export const GlassSurface = Glass;

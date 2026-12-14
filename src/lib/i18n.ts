@@ -1,11 +1,19 @@
-/** Brazilian Portuguese is the visible locale. English translation remains an explicit helper for compatibility; rendered user text is never mutated. */
+/**
+ * Language: Portuguese (the source text) or English.
+ * The app is written in Portuguese; in English mode one translator runs over the interface:
+ * every text node and the aria-label / placeholder / title / alt attributes are looked up in the
+ * dictionary below (exact text first, then templates with numbers or names inside).
+ * Anything people write (chat, notes, comments, posts, video titles) sits inside [translate="no"]
+ * and is never touched. Code that builds text outside the page (notifications) calls t().
+ */
+
 export type Lang = 'pt' | 'en';
 export type LangPref = Lang | 'auto';
 const KEY = 'misanthropy.lang';
 
 export const langPref = (): LangPref => {
   let v: string | null = null; try { v = localStorage.getItem(KEY); } catch { /* use default */ }
-  return v === 'pt' ? 'pt' : 'auto';
+  return v === 'pt' || v === 'en' ? v : 'auto';
 };
 // Portuguese unless English was chosen in Ajustes: a phone set to English must not flip the app
 export const lang: Lang = (() => { try { return langPref() === 'en' ? 'en' : 'pt'; } catch { return 'pt'; } })();
@@ -13,7 +21,7 @@ export const lang: Lang = (() => { try { return langPref() === 'en' ? 'en' : 'pt
 export const LOC = lang === 'en' ? 'en-US' : 'pt-BR';
 /** Switching language reloads the app: every screen, date and number comes back in the new language. */
 export function setLang(p: LangPref) {
-  if (p === 'auto') localStorage.removeItem(KEY); else localStorage.setItem(KEY, 'pt');
+  if (p === 'auto') localStorage.removeItem(KEY); else localStorage.setItem(KEY, p);
   location.reload();
 }
 
@@ -252,14 +260,14 @@ function lookup(s: string): string | null {
   if (hit !== undefined) return hit;
   for (const c of COMPILED) {
     const m = c.re.exec(s);
-    if (m) return c.ids.reduce((out, id, i) => out.replace(`{${id}}`, translateEnglish(m[i + 1])), c.en);
+    if (m) return c.ids.reduce((out, id, i) => out.replace(`{${id}}`, tr(m[i + 1])), c.en);
   }
   return null;
 }
 
 /** Translates one piece of interface text (keeps its surrounding spaces and punctuation). */
-export function translateEnglish(s: string): string {
-  if (!s) return s;
+export function tr(s: string): string {
+  if (lang === 'pt' || !s) return s;
   const m = memo.get(s);
   if (m !== undefined) return m ?? s;
   const lead = s.match(/^[\s·•|]*/)![0];
@@ -271,17 +279,53 @@ export function translateEnglish(s: string): string {
     if (out !== null) out = lead + out + (s.match(/\s*$/)![0]);
     else if (core) { const c = lookup(core); if (c !== null) out = lead + c + tail; }
     // "222 mil visualizações · há 1 dia": each part on its own
-    if (out === null && s.includes(' · ')) { const parts = s.split(' · '); const tp = parts.map(translateEnglish); if (tp.some((x, i) => x !== parts[i])) out = tp.join(' · '); }
+    if (out === null && s.includes(' · ')) { const parts = s.split(' · '); const tp = parts.map(tr); if (tp.some((x, i) => x !== parts[i])) out = tp.join(' · '); }
   }
   memo.set(s, out);
   if (memo.size > 5000) memo.clear();
   return out ?? s;
 }
-export function tr(s: string): string { return s; }
 /** t('Faltam {0} ml', 300): the Portuguese text is the key; for code that builds text outside the page. */
 export function t(pt: string, ...args: (string | number)[]): string {
   const s = args.reduce<string>((acc, a, i) => acc.replace(`{${i}}`, String(a)), pt);
   return tr(s);
 }
 
-export function startTranslator() { document.documentElement.lang = 'pt-BR'; }
+/* ───────── the page translator (English only) ───────── */
+const ATTRS = ['aria-label', 'placeholder', 'title', 'alt'];
+const skip = (el: Element | null) => !!el?.closest('[translate="no"], script, style, textarea, code, pre');
+const done = new WeakMap<Node, string>();
+function textNode(n: Text) {
+  const v = n.data;
+  if (done.get(n) === v) return;
+  if (skip(n.parentElement)) return;
+  const out = tr(v);
+  if (out !== v) n.data = out;
+  done.set(n, n.data);
+}
+function element(el: Element) {
+  if (el.closest('[translate="no"]')) return; // a textarea's own text is the user's, its placeholder is ours
+  for (const a of ATTRS) {
+    const v = el.getAttribute(a);
+    if (v) { const out = tr(v); if (out !== v) el.setAttribute(a, out); }
+  }
+}
+function walk(root: Node) {
+  if (root.nodeType === 3) { textNode(root as Text); return; }
+  if (root.nodeType !== 1) return;
+  element(root as Element);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) textNode(n as Text); else element(n as Element); }
+}
+export function startTranslator() {
+  document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
+  if (lang === 'pt') return;
+  walk(document.body);
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'characterData') textNode(m.target as Text);
+      else if (m.type === 'attributes') element(m.target as Element);
+      else m.addedNodes.forEach(walk);
+    }
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+}

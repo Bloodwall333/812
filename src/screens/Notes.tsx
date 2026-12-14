@@ -72,7 +72,7 @@ export function Notes({ active }: { active: boolean }) {
             transition={spring} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 8, marginTop: 12 }}>
             {list.map((n) => (
               <motion.button key={n.id} onClick={() => setOpenId(n.id)} whileTap={{ scale: 1.04 }} transition={spring}
-                className="card note-card" style={{ background: `linear-gradient(155deg,${coverAccent(n.id)},#161618 62%,#0e0e10)`, textAlign: 'left', minHeight: 128, minWidth: 0, marginTop: 0, padding: 12, display: 'flex', flexDirection: 'column', gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
+                className="card note-card" style={{ background: `linear-gradient(155deg,${coverAccent(n.id)},var(--ds-raised) 62%,var(--ds-surface))`, textAlign: 'left', minHeight: 128, minWidth: 0, marginTop: 0, padding: 12, display: 'flex', flexDirection: 'column', gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
                 <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                   <div className="clamp2 serif" style={{ fontWeight: 600, fontSize: 15.5, flex: 1 }}>{n.title || firstLine(n.body) || 'Sem título'}</div>

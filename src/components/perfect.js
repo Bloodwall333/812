@@ -20,7 +20,7 @@ import { REGULAR_ICONS } from './dockRegular.js';
   const SPR = { follow: [1100, 58], snap: [480, 30], size: [520, 26], fade: [380, 36], dock: [420, 26] };
 
   const ua = navigator.userAgent;
-  const REFRACT = /Chrome\/\d+/.test(ua) && !/iPhone|iPad|iPod/.test(ua) && CSS.supports("backdrop-filter", "blur(1px)");
+  export const REFRACT = /Chrome\/\d+/.test(ua) && !/iPhone|iPad|iPod/.test(ua) && CSS.supports("backdrop-filter", "blur(1px)");
   document.documentElement.classList.add(REFRACT ? "rf" : "fb");
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const NS = "http://www.w3.org/2000/svg";
@@ -115,7 +115,7 @@ import { REGULAR_ICONS } from './dockRegular.js';
         </filter>
         <filter id="lgD${id}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB" x="0" y="0" width="100" height="100">
           <feImage x="0" y="0" width="100" height="100" preserveAspectRatio="none" result="map"/>
-          <feDisplacementMap in="SourceGraphic" in2="map" scale="26" xChannelSelector="R" yChannelSelector="G"/>
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G"/>
         </filter>`;
       defs.firstElementChild.appendChild(g);
       fLens = g.querySelector(`#lgL${id}`); lensImg = fLens.querySelector("feImage");
@@ -176,7 +176,9 @@ import { REGULAR_ICONS } from './dockRegular.js';
         sizeFilter(fLens, lensImg, w, h);
         const data=document.documentElement.dataset;
         const strength=Number(data.glassStrength ?? P.refract),chroma=Number(data.glassChroma ?? P.chroma);
-        const s = (reduceMotion||data.glassLevel==="solid"||data.glassLevel==="blur"||data.tier==="lite"||data.blur==="off"?0:strength) * on;
+        const enabled=!(data.glassLevel==='solid'||data.glassLevel==='blur'||data.tier==='lite'||data.blur==='off'||matchMedia('(prefers-reduced-transparency: reduce)').matches);
+        const s = (enabled?strength:0) * (reduceMotion?0:on);
+        fDock.querySelector('feDisplacementMap').setAttribute('scale',enabled?String(strength*26/46):'0');
         dR.setAttribute("scale", s * (1 + chroma)); dG.setAttribute("scale", s); dB.setAttribute("scale", s * (1 - chroma));
       } else {
         const z = 1 + (Number(document.documentElement.dataset.glassZoom ?? P.magnify) - 1) * on;
@@ -251,7 +253,8 @@ import { REGULAR_ICONS } from './dockRegular.js';
     const resizeWatch = new ResizeObserver(() => { measure(); select(active, { animate: false, silent: true }); });
     resizeWatch.observe(dock);
     const hide=()=>{if(document.hidden && dragging)endDrag(null,true)}; document.addEventListener("visibilitychange",hide);
+    const refresh=()=>{if(dock.isConnected)render();};window.addEventListener('glasschange',refresh);
 
     measure(); select(0, { animate: false, silent: true });
-    return { el: dock, destroy(){resizeWatch.disconnect();document.removeEventListener("visibilitychange",hide);cancelAnimationFrame(raf);fLens?.parentNode?.remove();dock.remove()}, select: i => select(i,{silent:true}), get active() { return active; } };
+    return { el: dock, destroy(){resizeWatch.disconnect();window.removeEventListener('glasschange',refresh);document.removeEventListener("visibilitychange",hide);cancelAnimationFrame(raf);fLens?.parentNode?.remove();dock.remove()}, refresh, select: i => select(i,{silent:true}), get active() { return active; } };
   }

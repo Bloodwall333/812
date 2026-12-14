@@ -33,7 +33,7 @@ export function shortDate(k: string) {
   const today = todayKey();
   if (k === today) return 'Hoje';
   if (k === addDays(today, -1)) return 'Ontem';
-  return keyToDate(k).toLocaleDateString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return keyToDate(k).toLocaleDateString(LOC, { day: '2-digit', month: 'short' }).replace('.', '');
 }
 export function relTime(t: number) {
   const s = Math.round((Date.now() - t) / 1000);
@@ -70,3 +70,5 @@ export const fmtDur = (ms = 0) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
+
+export function fullDate(k:string){return keyToDate(k).toLocaleDateString(LOC,{day:'2-digit',month:'2-digit',year:'numeric'});}

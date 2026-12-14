@@ -1,6 +1,6 @@
 import {diagnostics} from '../lib/monitor';
 import { getReports } from '../lib/errors';
-import { ArchiveRestore, BellRing, Send, Languages, Bug, Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
+import { ArchiveRestore, BellRing, Send, Languages, Bug, Database, Download, Droplet, Gauge, Info, RefreshCw, Swords, Upload, Vibrate } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToast } from '../glass/ui';
 import { exportBackup, haptic, isNative } from '../lib/native';
@@ -13,7 +13,7 @@ import { currentVersion } from '../lib/updater';
 import { getState, replaceState, update, useSaveError, useStore } from '../lib/store';
 import { pl } from '../lib/text';
 import { ActivityBotSheet } from '../components/ActivityBot';
-import { LOC } from '../lib/i18n';
+import { LOC, langPref, setLang, type LangPref } from '../lib/i18n';
 import { GlassLab } from '../components/DesignSystem';
 
 declare const __APP_VERSION__: string;
@@ -66,16 +66,21 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <label className="lbl">Aparência e conforto</label>
       <div className="group">
         <div className="row">
-          <IconTile color="#BF5AF2"><Sparkles size={18} color="#fff" /></IconTile>
-          <span className="grow"><div className="title">Desfoque do vidro</div><div className="sub">Barra e painéis translúcidos · desligue para poupar bateria</div></span>
-          <GlassSwitch label="Desfoque do vidro" checked={s.glass === 'max'} onCheckedChange={(v) => update((x) => { x.settings.glass = v ? 'max' : 'balanced'; })} />
-        </div>
-        <div className="row">
           <IconTile color="#FF9F0A"><Vibrate size={18} color="#fff" /></IconTile>
           <span className="grow title">Vibração (háptico)</span>
           <GlassSwitch label="Vibração" checked={s.haptics} onCheckedChange={(v) => update((x) => { x.settings.haptics = v; })} />
         </div>
-        <div className="row"><IconTile color="#66666a"><Languages size={18} color="#fff" /></IconTile><span className="grow"><div className="title">Idioma</div><div className="sub">Português do Brasil</div></span></div>
+        <div className="row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
+          <IconTile color="#0A84FF"><Languages size={18} color="#fff" /></IconTile>
+          <span className="grow"><div className="title">Idioma</div><div className="sub">{langPref() === 'en' ? 'English' : 'Português'}</div></span>
+          <div style={{ display: 'flex', gap: 6, width: '100%' }} role="radiogroup" aria-label="Idioma">
+            {([['pt', 'Português'], ['en', 'English']] as [LangPref, string][]).map(([v, l]) => {
+              const on = (langPref() === 'en' ? 'en' : 'pt') === v;
+              return <button key={v} role="radio" aria-checked={on} className={'pill' + (on ? ' on' : '')} style={{ flex: 1, justifyContent: 'center' }}
+                onClick={() => { if (!on) { haptic.light(); setLang(v); } }}>{l}</button>;
+            })}
+          </div>
+        </div>
       </div>
       <GlassLab />
       <label className="lbl">Desempenho e versão</label>

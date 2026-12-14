@@ -214,7 +214,6 @@ function SaveErrorWatch() {
 }
 
 export default function App() {
-  const glass = useStore((s) => s.settings.glass);
   const [tab, setTab] = useState<TabId>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [visited, setVisited] = useState<Set<TabId>>(() => new Set(['home']));
@@ -295,8 +294,7 @@ export default function App() {
     return () => { subs.forEach((p) => p.then((h) => h.remove()).catch(() => {})); };
   }, []);
 
-  // "Desfoque" setting: floating glass keeps its backdrop blur, or turns opaque
-  useEffect(() => { document.documentElement.dataset.blur = glass === 'max' ? 'on' : 'off'; }, [glass]);
+  // GlassConfig owns the rendering preference; the legacy store value is used only for initial migration.
 
   launcherRef.current = launcher;
 

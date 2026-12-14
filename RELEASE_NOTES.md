@@ -1,7 +1,6 @@
-# Misanthropy 1.0.50 — Fase 1 / Design System
+# Misanthropy 1.0.50 — Fase 1 / revisão em validação
 
-- Base AMOLED compartilhada, títulos serifados, ambiente suave, cápsulas, espaçamento e estados de interface.
-- Português do Brasil como idioma da interface principal; sem tradução por mutação do DOM; horários compartilhados em 24h.
-- Dock com ícones oficiais Phosphor regular/inativo e fill/ativo; dimensões preservadas.
-- Laboratório experimental de vidro WebView, busca reutilizável, capas de notas e aviso de conexão.
-- Nenhuma remoção de módulos ou alteração de assinatura. Esta fase não migra a interface principal para Compose/Haze/AGSL; Cinema, Dev e busca universal não foram iniciados.
+- Base AMOLED, componentes compartilhados e laboratório experimental WebView.
+- Português por padrão e inglês opcional restaurado; sem remover a preferência anterior.
+- Publicação automática bloqueada durante auditoria. Não é uma versão aprovada.
+- React/Capacitor mantido; sem Haze/AGSL na WebView.
