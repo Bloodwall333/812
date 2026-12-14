@@ -1,3 +1,4 @@
+import {metric} from './monitor';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Browser } from '@capacitor/browser';
@@ -108,10 +109,14 @@ export async function http(url: string, opts: HttpOpts = {}): Promise<HttpResult
   const method = opts.method ?? 'GET';
   for (let attempt = 0; ; attempt++) {
     if (offline()) throw new Error('Sem conexão');
+    const began=performance.now();
+    if(attempt)metric('retry',attempt);
     let res: HttpResult;
     try {
       res = await httpOnce(url, opts, timeout);
+      metric('http',res.status,performance.now()-began);
     } catch (error) {
+      metric('http',0,performance.now()-began);
       if (offline()) throw new Error('Sem conexão');
       if (!shouldRetry(method, attempt, { error })) throw error;
       await new Promise((r) => setTimeout(r, retryDelay()));
@@ -145,11 +150,11 @@ export async function shareText(title: string, text: string, url?: string) {
 }
 
 /** Writes a JSON backup. On device it lands in Documents and opens the share sheet. */
-export async function exportBackup(json: string) {
-  const name = `812-backup-${new Date().toISOString().slice(0, 10)}.json`;
+export async function exportBackup(json: string, diagnostic=false) {
+  const name = diagnostic ? 'Misanthropy-diagnostico-'+Date.now()+'.json' : `812-backup-${new Date().toISOString().slice(0, 10)}.json`;
   if (isNative) {
     const res = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
-    try { await Share.share({ title: 'Backup Misanthropy', files: [res.uri], dialogTitle: 'Salvar backup' }); } catch { /* user closed */ }
+    try { await Share.share({ title: diagnostic?'Diagnóstico Misanthropy':'Backup Misanthropy', files: [res.uri], dialogTitle: diagnostic?'Salvar diagnóstico':'Salvar backup' }); } catch { /* user closed */ }
     try {
       await Filesystem.writeFile({ path: name, data: json, directory: Directory.Documents, encoding: Encoding.UTF8 });
     } catch { /* Documents may be restricted; the share sheet copy is enough */ }

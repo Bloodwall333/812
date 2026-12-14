@@ -1,3 +1,4 @@
+import {metric,square} from './lib/monitor';
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -231,6 +232,11 @@ export default function App() {
 
   const go = useCallback((t: TabId) => {
     if (!ORDER.includes(t)) return;
+    if(t==='music' && isNative){
+      metric('square',100);
+      void square.open().then(()=>metric('square',200)).catch(e=>{metric('square',500);report('native',e)});
+      return;
+    }
     setLauncher(false);
     lastIn.current[spaceOf(t)] = t;
     trackNav(t);

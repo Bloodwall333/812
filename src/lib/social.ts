@@ -1,3 +1,4 @@
+import {metric} from './monitor';
 import { report } from './errors';
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
@@ -211,6 +212,7 @@ async function doConnect() {
     })
     .on('presence', { event: 'sync' }, () => { const ids = Object.keys(ch.presenceState()); set({ online: ids.length, onlineIds: ids }); })
     .subscribe((s) => {
+      metric('socket',s==='SUBSCRIBED'?200:s==='CLOSED'?0:503);
       set({ live: s === 'SUBSCRIBED' ? 'live' : s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED' ? 'offline' : 'connecting' });
       if (s === 'SUBSCRIBED') {
         ch.track({ at: Date.now() }).catch(() => {});
@@ -275,7 +277,9 @@ const retries = new Map<string, () => Promise<void>>();
 function local(id: string, p: Partial<PubMsg>) { set({ msgs: st.msgs.map((m) => (m.id === id ? { ...m, ...p } : m)) }); }
 
 async function insert(id: string, row: Partial<PubMsg>) {
+  const began=performance.now();
   const { data, error } = await sb.from('mz_messages').insert({ id, ...row }).select().single();
+  metric('message',error?500:201,performance.now()-began);
   if (error) throw new Error(errMsg(error));
   set({ msgs: merge([data as PubMsg]) });
   saveCache();
@@ -373,7 +377,9 @@ export async function createPost(p: { file?: Blob | null; body?: string }) {
     await upload(media_path, prep.main);
     row = { ...row, kind: video ? 'video' : 'image', media_path, thumb_path, w: prep.w ?? null, h: prep.h ?? null, dur: prep.dur ?? null };
   } else if (!row.body) throw new Error('escreva algo ou escolha uma foto');
+  const began=performance.now();
   const { data, error } = await sb.from('mz_posts').insert({ id, ...row }).select().single();
+  metric('post',error?500:201,performance.now()-began);
   if (error) throw new Error(errMsg(error));
   return data as Post;
 }

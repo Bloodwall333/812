@@ -25,7 +25,10 @@ tree.write(manifest,encoding='utf-8',xml_declaration=True)
 pref=java/'data/PreferencesStore.kt'
 pref.write_text(pref.read_text().replace('getOrDefault(dev.lelonio.square.backend.BackendId.SPOTIFY)','getOrDefault(dev.lelonio.square.backend.BackendId.YOUTUBE_MUSIC)'))
 update=java/'update/Updater.kt'
-update.write_text(update.read_text().replace('suspend fun check() {','suspend fun check() {\n        _state.value = State.UpToDate\n        return\n'))
+u=update.read_text()
+start=u.index('    suspend fun check() {')
+end=u.index('\n    }',start)
+update.write_text(u[:start]+'    suspend fun check() {\n        _state.value = State.UpToDate'+u[end:])
 b=app/'build.gradle.kts'
 s=b.read_text()
 deps=s[s.index('\ndependencies {'):].split('\n}')[0]+'\n}'
@@ -71,3 +74,23 @@ for line in deps.splitlines():
     lines.append(('coreLibraryDesugaring ' if 'coreLibrary' in line else 'implementation ')+dep)
 for raw in re.findall('implementation\\("([^"]+)"\\)',deps):lines.append("implementation '"+raw+"'")
 Path('deps.gradle').write_text("dependencies {\n"+'\n'.join(dict.fromkeys(lines))+"\n}\n")
+# Keep a rolling window of player states and numeric Media3 errors. Never store a URI or a title.
+playback=java/'playback/PlaybackService.kt'
+state='override fun onPlaybackStateChanged(playbackState: Int) {'
+assert playback.read_text().count(state)==1
+playback.write_text(playback.read_text().replace(state,'''override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            recordPlayerEvent("error", error.errorCode)
+        }
+
+        private fun recordPlayerEvent(kind: String, code: Int) {
+            val prefs = this@PlaybackService.getSharedPreferences("player-health", 0)
+            val index = prefs.getInt("next", 0)
+            prefs.edit().putString("sample$index", "${System.currentTimeMillis()}:$kind:$code")
+                .putInt("next", (index + 1) % 64).apply()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            recordPlayerEvent("state", playbackState)''').replace('override fun onIsPlayingChanged(isPlaying: Boolean) = planEngineChange()', '''override fun onIsPlayingChanged(isPlaying: Boolean) {
+            recordPlayerEvent("playing", if (isPlaying) 1 else 0)
+            planEngineChange()
+        }'''))

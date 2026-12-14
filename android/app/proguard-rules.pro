@@ -23,3 +23,8 @@
 # 812 native plugins
 -keep class app.oitodoze.app812.** { *; }
 -keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
+
+# Manifest entry points verified against the final APK.
+-keepnames class dev.lelonio.square.SquareApplication
+-keepnames class dev.lelonio.square.ui.MainActivity
+-keepnames class dev.lelonio.square.playback.PlaybackService

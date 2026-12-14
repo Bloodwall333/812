@@ -66,8 +66,21 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" --install "platforms;android-37.0" "platform-tools" "build-tools;36.0.0" > /dev/null || echo "AGP will fetch missing SDK parts"
 
+      - uses: actions/cache/restore@v4
+        id: square-cache
+        with:
+          path: android/square-dist
+          key: square-arm64-${{ hashFiles('scripts/square.py','scripts/square.sh') }}
+
       - name: Square 2.13.0 • módulos nativos
+        if: steps.square-cache.outputs.cache-hit != 'true'
         run: bash scripts/square.sh
+
+      - uses: actions/cache/save@v4
+        if: steps.square-cache.outputs.cache-hit != 'true'
+        with:
+          path: android/square-dist
+          key: square-arm64-${{ hashFiles('scripts/square.py','scripts/square.sh') }}
 
       - name: Dependências
         run: npm ci
@@ -164,6 +177,14 @@ jobs:
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           APK=android/app/build/outputs/apk/release/app-release.apk
           test -f "$APK"
+          stat -c 'APK bytes: %s' "$APK"
+          unzip -Z1 "$APK" > packaged-files
+          grep -Fx 'lib/arm64-v8a/libsquarecore.so' packaged-files
+          grep -Fx 'lib/arm64-v8a/libspotstretch.so' packaged-files
+          "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > packaged-manifest
+          grep -F 'dev.lelonio.square.playback.PlaybackService' packaged-manifest
+          grep -F 'dev.lelonio.square.ui.MainActivity' packaged-manifest
+          grep -F 'dev.lelonio.square.SquareApplication' packaged-manifest
           "$BT/zipalign" -c 4 "$APK"
           "$BT/apksigner" verify --verbose --print-certs "$APK" | tee signature.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" signature.txt

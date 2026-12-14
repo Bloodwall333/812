@@ -1,3 +1,4 @@
+import {diagnostics} from '../lib/monitor';
 import { getReports } from '../lib/errors';
 import { ArchiveRestore, BellRing, Send, Languages, Bug, Database, Download, Droplet, Gauge, Info, RefreshCw, Sparkles, Swords, Upload, Vibrate } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -114,6 +115,13 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <IconTile color="#FF453A"><Bug size={18} color="#fff" /></IconTile>
           <span className="grow title">Diagnóstico de erros</span>
           <span className="sub">{getReports().length || 'nenhum'}</span>
+        </button>
+        <button className="row" onClick={async()=>{
+          try {await exportBackup(await diagnostics(),true);toast('Relatório gerado');}
+          catch {toast('Falha ao gerar diagnóstico');}
+        }}>
+          <IconTile color="#53535b"><Download size={18} color="#fff"/></IconTile>
+          <span className="grow"><div className="title">Baixar diagnóstico</div><div className="sub">Rede, envios, falhas e recuperações · sem mensagens</div></span>
         </button>
         {isNative && <AutoBackups open={open} />}
         <div className="row">

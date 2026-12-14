@@ -86,6 +86,14 @@ try {
   await p.getByRole('button', { name: 'Ajustes' }).click();
   await p.waitForTimeout(600);
   check('ajustes mostra lembretes', await p.getByRole('switch', { name: 'Lembrete de água' }).isVisible());
+  const fileReady=p.waitForEvent('download',{timeout:10000});
+  await p.getByText('Baixar diagnóstico',{exact:true}).click();
+  const download=await fileReady;
+  const {readFile}=await import('node:fs/promises');
+  const log=JSON.parse(await readFile(await download.path(),'utf8'));
+  check('diagnóstico local com eventos sem conteúdo',log.events.events.length>0 &&
+    log.events.events.every(e=>Object.keys(e).every(k=>['area','code','ms','at'].includes(k))) &&
+    !JSON.stringify(log).includes('Teste e2e'));
   check('ajustes mostra versão', await p.getByText(/Misanthropy · v\d/).first().isVisible());
   await p.context().close();
 

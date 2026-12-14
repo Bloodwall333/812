@@ -1,3 +1,4 @@
+import {startMonitor} from './lib/monitor';
 import '@fontsource-variable/inter/opsz.css';
 import '@fontsource-variable/source-serif-4';
 import { Component, StrictMode, type ReactNode } from 'react';
@@ -10,6 +11,7 @@ import { installHeal } from './lib/heal';
 import { installActivity } from './lib/activity';
 
 installErrorCapture();
+startMonitor();
 installHeal();
 installActivity();
 startTranslator();
