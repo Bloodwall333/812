@@ -1,0 +1,17 @@
+name: 812 catalogue
+on:
+  push:
+    branches: [fase-3]
+    paths: ['workers/edge/**','.github/workflows/catalogue.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx vitest run --config workers/edge/vitest.catalogue.config.js

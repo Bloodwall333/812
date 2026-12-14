@@ -9,7 +9,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
 import { useStore } from '../lib/store';
-import { unreadCount, useUx } from '../lib/ux';
 import type { Space as AppSpace } from './TabBar';
 export type LauncherSpace = AppSpace | 'intelligence';
 type Space = LauncherSpace;
@@ -20,8 +19,7 @@ export function socialPreview() {
   const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) || '') ?? d; } catch { return d; } };
   const pub = read<{ msgs?: { user_id: string; kind: string; body: string | null }[]; profiles?: Record<string, { nickname: string }> }>('misanthropy.pub.v1', {});
   const msgs = (pub.msgs ?? []).slice(-3).map((m) => ({ who: pub.profiles?.[m.user_id]?.nickname ?? 'membro', text: m.kind === 'text' ? m.body ?? '' : m.kind === 'image' ? 'Foto' : m.kind === 'video' ? 'Vídeo' : 'Áudio' }));
-  const thumbs: string[] = [];
-  return { msgs, thumbs };
+  return { msgs };
 }
 
 const ORDER_KEY = 'misanthropy.launcher.order';
@@ -247,13 +245,11 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
   const goalMl = useStore((s) => s.settings.waterGoal);
   const sessions = useStore((s) => s.sessions);
   const protocols = useStore((s) => s.protocols);
-  const ux = useUx((s) => s);
   const today = todayKey();
   const ml = useMemo(() => water.filter((w) => todayKey(new Date(w.t)) === today).reduce((a, w) => a + w.ml, 0), [water, today]);
   const days = useMemo(() => new Set(sessions.map((s) => s.date)), [sessions]);
   const soc = useMemo(socialPreview, []);
   const L = (ml / 1000).toFixed(2).replace('.', ',');
-  const unread = unreadCount(ux);
   const chrome = useTransform(zoom, [0, 0.35], [1, 0]);
   const fade = useTransform(zoom, [0.78, 1], [1, 0]);
 
@@ -291,12 +287,11 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
           </>
         ) : (
           <>
-            <div className="ln-thumbs">{soc.thumbs.length ? soc.thumbs.map((t, j) => <img key={j} src={t} alt="" decoding="async" />) : <span>Clipes</span>}</div>
             <div className="ln-chat" translate="no">
               {soc.msgs.length ? soc.msgs.map((m, j) => <p key={j}><b>{m.who}</b> {m.text}</p>) : <p>Chat público</p>}
             </div>
             <div className="ln-rows">
-              <div><span>Conexões UX</span><b>{unread ? `${unread} novas` : ux.threads.length ? `${ux.threads.length} conversas` : '—'}</b></div>
+              <div><span>Chat</span><b>{soc.msgs.length ? 'pronto' : '—'}</b></div>
             </div>
           </>
         )}

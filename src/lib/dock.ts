@@ -54,7 +54,7 @@ export function installDock() {
     const el = e.target;
     if (!(el instanceof HTMLElement)) return;
     let s = skip.get(el);
-    if (s === undefined) { s = !!el.closest('[role="dialog"], .viewer, .clips-pager'); skip.set(el, s); }
+    if (s === undefined) { s = !!el.closest('[role="dialog"], .viewer'); skip.set(el, s); }
     if (s) return;
     if (!el.closest('.app-pane[aria-hidden=false]')) return;
     pending = el;

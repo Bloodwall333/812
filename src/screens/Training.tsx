@@ -7,7 +7,9 @@ import { Sword } from '@phosphor-icons/react/Sword';
 import { Timer } from '@phosphor-icons/react/Timer';
 import { Trash } from '@phosphor-icons/react/Trash';
 import { X } from '@phosphor-icons/react/X';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { DesignState } from '../components/DesignSystem';
+const Calistenia = lazy(() => import('./Calistenia'));
 import { Belt } from '../components/Belt';
 import { Heatmap } from '../components/Heatmap';
 import { Screen, useFab } from '../components/Screen';
@@ -36,6 +38,7 @@ export function Training({ active }: { active: boolean }) {
   const [dayFilter, setDayFilter] = useState<string | null>(null);
   const [taskText, setTaskText] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [calisteniaOpen, setCalisteniaOpen] = useState(false);
   const confirm = useConfirm();
 
   useFab('treino', () => setSheet({}));
@@ -101,6 +104,8 @@ export function Training({ active }: { active: boolean }) {
   return (
     <Screen active={active} title="Treino" glow="#30D158"
       subtitle={sessions.length ? `${stats.streak > 0 ? pl(stats.streak, 'dia seguido', 'dias seguidos') : 'Sequência zerada'} · ${stats.week} de ${goal} nesta semana` : 'Registre o primeiro treino para começar a sequência'}>
+      <button className="card" style={{width:'100%',textAlign:'left'}} aria-expanded={calisteniaOpen} onClick={()=>setCalisteniaOpen(v=>!v)}><b>Calistenia</b><p className="footnote">Biblioteca, habilidades e rotina</p></button>
+      {calisteniaOpen && active && <Suspense fallback={<DesignState kind="loading" compact/>}><Calistenia /></Suspense>}
       {/* belt */}
       <button className="card" style={{ width: '100%', textAlign: 'left' }} onClick={() => setBeltOpen(true)}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>

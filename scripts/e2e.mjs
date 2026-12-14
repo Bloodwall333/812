@@ -31,7 +31,7 @@ async function enter(p, space = 'Casa') {
   await p.getByRole('button', { name: 'Abrir ' + space }).click(space === 'Casa' ? { position: { x: 24, y: 200 } } : {});
   await p.waitForTimeout(700);
 }
-const SPACE = { Hoje: 'Casa', Treino: 'Casa', Looksmax: 'Casa', Notas: 'Casa', Painel: 'Social', Clipes: 'Social', Chat: 'Social', 'Conexões UX': 'Social', Perfil: 'Social' };
+const SPACE = { Hoje: 'Casa', Treino: 'Casa', Looksmax: 'Casa', Notas: 'Casa', Painel: 'Social', Chat: 'Social', Perfil: 'Social' };
 // the dock shows every tab of the space it is in; the last button swaps space; create floats above
 async function nav(p, name, fab) {
   if (await p.locator('.chat-reveal').isVisible()) {
@@ -70,7 +70,7 @@ try {
   await p.getByRole('button', { name: 'Desfazer' }).first().click();
   await p.waitForTimeout(250);
   check('desfazer funciona', (await p.locator('.hero-pct').innerText()) === '0%');
-  for (const t of ['Treino', 'Chat', 'Clipes', 'Conexões UX', 'Painel', 'Ferramentas', 'OSINT', 'Arquivos', 'Estúdio', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) {
+  for (const t of ['Treino', 'Chat', 'Painel', 'Ferramentas', 'OSINT', 'Arquivos', 'Estúdio', 'Looksmax', 'Notas', 'Perfil', 'Hoje']) {
     await nav(p, t);
     if (t === 'Ferramentas') check('Sem console', await p.getByRole('tab', { name: 'Console' }).count() === 0);
   }
@@ -302,9 +302,14 @@ try {
   await p.goto(url);
   await p.waitForTimeout(1300);
   await enter(p);
-  await nav(p,'Clipes');
-  check('Clipes possui controles de pesquisa acessíveis', await p.getByRole('textbox', { name: 'Buscar vídeos longos', exact: true }).isVisible() && await p.getByRole('button', { name: 'Pesquisar vídeos longos', exact: true }).isVisible());
-  check('Clipes longos sem redes sociais',await p.getByText('Filosofia',{exact:true}).isVisible() && !(await p.locator('iframe[src*="tiktok"],iframe[src*="instagram"]').count()));
+  await nav(p,'Painel');
+  const socialTabs=p.locator('.tabbar .pf-row[role=tablist] > button[role=tab]');
+  check('dock social sem espaços vazios',await socialTabs.count()===4 && JSON.stringify(await socialTabs.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Painel','Chat','Perfil','Ir para Void']));
+  check('painel social só tem chat e perfil',await p.locator('.dash-tile').count()===2);
+  check('sem rotas retiradas',await p.getByRole('tab',{name:'Clipes',exact:true}).count()===0&&await p.getByRole('tab',{name:'Conexões UX',exact:true}).count()===0);
+  await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'ux'})));
+  await p.locator('#pane-home[aria-hidden=false]').waitFor();
+  check('rota antiga redireciona a Hoje',await p.locator('#pane-home[aria-hidden=false]').isVisible());
   await p.context().close();
 
   p=await page();

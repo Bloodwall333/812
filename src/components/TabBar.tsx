@@ -2,7 +2,6 @@ import {createDock,DOCKS} from './perfect.js';
 import './perfect.css';
 import { AnimatePresence, motion } from 'motion/react';
 import { MusicNotes } from '@phosphor-icons/react/MusicNotes';
-import { FilmSlate } from '@phosphor-icons/react/FilmSlate';
 import { FolderSimple } from '@phosphor-icons/react/FolderSimple';
 import { House } from '@phosphor-icons/react/House';
 import { SquaresFour } from '@phosphor-icons/react/SquaresFour';
@@ -17,13 +16,12 @@ import { Plus } from '@phosphor-icons/react/Plus';
 import { BookOpen } from '@phosphor-icons/react/BookOpen';
 import { Barbell } from '@phosphor-icons/react/Barbell';
 import { User } from '@phosphor-icons/react/User';
-import { Users } from '@phosphor-icons/react/Users';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { resetDock, useDockCollapsed } from '../lib/dock';
 
-export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'music' | 'dash' | 'clips' | 'chat' | 'ux' | 'perfil' | 'kit' | 'files' | 'studio' | 'osint';
+export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'music' | 'dash' | 'chat' | 'perfil' | 'kit' | 'files' | 'studio' | 'osint';
 export type Space = 'casa' | 'social' | 'void';
 export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space; fab?: string; fill?: boolean }[] = [
   { id: 'home', label: 'Hoje', Icon: House, space: 'casa', fab: 'Registrar água', fill: true },
@@ -32,9 +30,7 @@ export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space;
   { id: 'notas', label: 'Notas', Icon: Notebook, space: 'casa', fab: 'Nova nota' },
   { id: 'music', label: 'Música', Icon: MusicNotes, space: 'casa' },
   { id: 'dash', label: 'Painel', Icon: SquaresFour, space: 'social' },
-  { id: 'clips', label: 'Clipes', Icon: FilmSlate, space: 'social', fab: 'Compartilhar vídeo' },
   { id: 'chat', label: 'Chat', Icon: ChatCircle, space: 'social', fab: 'Câmera', fill: true },
-  { id: 'ux', label: 'Conexões UX', Icon: Users, space: 'social', fab: 'Nova publicação', fill: true },
   { id: 'perfil', label: 'Perfil', Icon: User, space: 'social', fab: 'Novo post', fill: true },
   { id: 'kit', label: 'Ferramentas', Icon: Wrench, space: 'void' },
   { id: 'osint', label: 'OSINT', Icon: GlobeHemisphereWest, space: 'void' },
@@ -91,8 +87,8 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
 
     return () => clearTimeout(hold.current);
   }, [tab, launcher]);
-  // chat has its own camera button and clips its action rail where the create button would sit
-  const fab = tab === 'home' || tab === 'chat' || tab === 'clips' ? undefined : TABS.find((t) => t.id === tab)?.fab;
+  // chat has its own camera button
+  const fab = tab === 'home' || tab === 'chat' ? undefined : TABS.find((t) => t.id === tab)?.fab;
   const host=useRef<HTMLDivElement>(null);
   const engine=useRef<ReturnType<typeof createDock>|null>(null);
   const choose=useRef((_i:number)=>{});

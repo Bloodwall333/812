@@ -3,7 +3,6 @@ import type { Icon } from '@phosphor-icons/react/dist/lib/types';
 import { Barbell } from '@phosphor-icons/react/Barbell';
 import { ChatCircle } from '@phosphor-icons/react/ChatCircle';
 import { ChatsCircle } from '@phosphor-icons/react/ChatsCircle';
-import { FilmSlate } from '@phosphor-icons/react/FilmSlate';
 import { FolderSimple } from '@phosphor-icons/react/FolderSimple';
 import { Graph } from '@phosphor-icons/react/Graph';
 import { House } from '@phosphor-icons/react/House';
@@ -15,12 +14,11 @@ import { Sparkle } from '@phosphor-icons/react/Sparkle';
 import { SquaresFour } from '@phosphor-icons/react/SquaresFour';
 import { Toolbox } from '@phosphor-icons/react/Toolbox';
 import { UserCircle } from '@phosphor-icons/react/UserCircle';
-import { UsersThree } from '@phosphor-icons/react/UsersThree';
 
 /** tab ids (TabBar TabId) plus the three spaces (casa/social/void) */
 export const TAB_GLYPHS: Record<string, Icon> = {
   home: House, treino: Barbell, pesquisa: Sparkle, notas: NotePencil,
-  dash: SquaresFour, clips: FilmSlate, chat: ChatCircle, ux: UsersThree, perfil: UserCircle,
+  dash: SquaresFour, chat: ChatCircle, perfil: UserCircle,
   kit: Toolbox, music: MusicNotes, files: FolderSimple, studio: Shapes, osint: Graph,
   casa: House, social: ChatsCircle, void: Planet,
 };
