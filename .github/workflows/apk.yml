@@ -21,8 +21,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Remains false until the remaining Part A implementation is validated.
-  BETA_READY: 'false'
   # SHA-256 of the official 812 signing certificate (key generation 2, from v1.0.8 on).
   # Empty = bootstrap: the first build creates the key and it must then be pinned here.
   # Never change it once set, unless every phone is meant to uninstall and reinstall the app.
@@ -277,7 +275,6 @@ jobs:
       - name: Publicar Release (download direto no celular)
         if: >-
           success() &&
-          env.BETA_READY == 'true' &&
           github.event_name == 'push' &&
           github.ref == 'refs/heads/claude/pensive-edison-hvky3q' &&
           steps.verify.outputs.official == 'true' &&
