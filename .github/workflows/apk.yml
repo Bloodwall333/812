@@ -88,6 +88,9 @@ jobs:
       - name: Dependências
         run: npm ci
 
+      - name: Verificar ícones
+        run: npm run check-icons
+
       - name: Verificação de tipos (TypeScript estrito)
         run: npm run typecheck
 
@@ -114,6 +117,9 @@ jobs:
           APP_BUILD: ${{ steps.ver.outputs.code }}
           APP_VERSION: ${{ steps.ver.outputs.version }}
         run: npx vite build
+
+      - name: Verificar orçamento do bundle
+        run: npm run check-bundle
 
       # Real browser over the built app: tabs, water/undo, search, notes persistence, midnight.
       # A failure here stops the build, so a broken version never reaches the phone.

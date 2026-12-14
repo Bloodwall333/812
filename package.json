@@ -10,7 +10,9 @@
     "icons": "node scripts/icons.mjs",
     "sync": "npm run build && npx cap sync android",
     "test": "vitest run",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "check-icons": "node scripts/check-icons.mjs",
+    "check-bundle": "node scripts/check-bundle.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
@@ -28,7 +30,6 @@
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "^2.120.0",
     "hls.js": "^1.7.5",
-    "lucide-react": "^1.90.0",
     "motion": "^15.0.2",
     "music-metadata": "^13.5.1",
     "react": "^19.3.1",
