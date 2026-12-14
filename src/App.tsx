@@ -1,6 +1,5 @@
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { motion } from 'motion/react';
 import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
@@ -23,7 +22,6 @@ const Dashboard = lazy(() => loadDash().then((m) => ({ default: memo(m.Dashboard
 const loadVoid = () => import('./screens/Void');
 const Kit = lazy(() => loadVoid().then((m) => ({ default: memo(m.Kit) })));
 const Osint = lazy(() => import('./screens/Osint').then((m) => ({ default: memo(m.Osint) })));
-const Term = lazy(() => import('./screens/Terminal').then((m) => ({ default: memo(m.Terminal) })));
 const Files = lazy(() => loadVoid().then((m) => ({ default: memo(m.Files) })));
 const Studio = lazy(() => loadVoid().then((m) => ({ default: memo(m.Studio) })));
 
@@ -140,7 +138,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'term', 'osint', 'files', 'studio'];
+const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'osint', 'files', 'studio'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -218,7 +216,6 @@ export default function App() {
   const tabRef = useRef(tab);
   const launcherRef = useRef(true);
   tabRef.current = tab;
-  const prevIndex = useRef(0);
   const [intro, setIntro] = useState(true);
   // the stacked "recents" view the app opens on
   const [launcher, setLauncher] = useState(true);
@@ -231,12 +228,12 @@ export default function App() {
   }, []);
 
   const go = useCallback((t: TabId) => {
+    if (!ORDER.includes(t)) return;
     setLauncher(false);
     lastIn.current[spaceOf(t)] = t;
     trackNav(t);
     if (t === tabRef.current) return;
-    prevIndex.current = ORDER.indexOf(tabRef.current);
-    holdMoving(300);
+    holdMoving(170);
     const swap = () => {
       setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
       setTab(t);
@@ -275,7 +272,6 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.blur = glass === 'max' ? 'on' : 'off'; }, [glass]);
 
   launcherRef.current = launcher;
-  const dir = ORDER.indexOf(tab) >= prevIndex.current ? 1 : -1;
 
   return (
     <OverlayProvider>
@@ -284,21 +280,8 @@ export default function App() {
             if (!visited.has(id)) return null;
             const on = id === tab;
             return (
-              // Panes stay rendered (opacity 0, inert) instead of visibility:hidden: un-hiding forced a
-              // style recalc + re-raster of the whole screen on every switch. Opacity/transform only → compositor.
-              <motion.section
-                key={id}
-                aria-hidden={!on}
-                inert={!on}
-                initial={false}
-                animate={on ? { opacity: 1, x: 0, scale: 1 } : { opacity: 0, x: -22 * dir, scale: 0.985 }}
-                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                // once faded out, a hidden pane stops being laid out and painted at all (keeps its state):
-                // seven full screens composited at opacity 0 were what made switching and scrolling stutter
-                onAnimationComplete={() => { const el = document.getElementById('pane-' + id); if (el) el.style.contentVisibility = id === tabRef.current ? 'visible' : 'hidden'; }}
-                onAnimationStart={() => { const el = document.getElementById('pane-' + id); if (el) el.style.contentVisibility = 'visible'; }}
-                id={'pane-' + id}
-                style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, willChange: on ? 'transform, opacity' : 'auto', contain: 'strict' }}
+              <section key={id} aria-hidden={!on} inert={!on} className="app-pane" id={'pane-' + id}
+                style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, contain: 'strict' }}
               >
                 <TabBoundary>
                   <Suspense fallback={null}>
@@ -312,13 +295,12 @@ export default function App() {
                     {id === 'dash' && <Dashboard active={on} goTo={go} />}
                     {id === 'ux' && <Ux active={on} />}
                     {id === 'kit' && <Kit active={on} />}
-                    {id === 'term' && <Term active={on} />}
                     {id === 'files' && <Files active={on} />}
                     {id === 'studio' && <Studio />}
                     {id === 'osint' && <Osint active={on} />}
                   </Suspense>
                 </TabBoundary>
-              </motion.section>
+              </section>
             );
           })}
         </main>

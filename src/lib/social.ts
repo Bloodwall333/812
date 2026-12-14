@@ -244,11 +244,16 @@ export async function catchUp() {
   if (data) { set({ msgs: merge(data.reverse()) }); fetchProfiles(data.map((m) => m.user_id)).catch(() => {}); saveCache(); }
 }
 
-export async function loadOlder() {
+let pendingHistory: Promise<void> | undefined;
+export function loadOlder() {
+  return pendingHistory ??= fetchHistory().finally(() => { pendingHistory = undefined; });
+}
+async function fetchHistory() {
   const first = st.msgs.find((m) => !m.status);
   if (!first || !st.more) return;
   const { data } = await sb.from('mz_messages').select('*').lt('created_at', first.created_at).order('created_at', { ascending: false }).limit(PAGE);
-  const list = (data ?? []).reverse();
+  if (!data) return; // A failed page can be retried on the next scroll.
+  const list = data.reverse();
   set({ msgs: merge(list), more: list.length === PAGE });
   fetchProfiles(list.map((m) => m.user_id)).catch(() => {});
 }

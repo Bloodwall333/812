@@ -41,12 +41,6 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // ship libbusybox.so extracted to nativeLibraryDir: the terminal (ShellPlugin) executes it from there
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
-    }
     buildTypes {
         release {
             signingConfig keystorePropsFile.exists() ? signingConfigs.release : signingConfigs.debug

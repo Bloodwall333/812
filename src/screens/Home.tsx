@@ -150,7 +150,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
       title={settings.name ? `${greet}, ${settings.name}` : greet}
       subtitle={longDate()}
       glow="#3D6BFF"
-      right={<GlassButton label="Ajustes" onClick={openSettings}><Settings2 size={20} /></GlassButton>}
+      right={<GlassButton className="home-settings" label="Ajustes" onClick={openSettings}><Settings2 size={20} /></GlassButton>}
     >
       {/* ───── week: date tiles ───── */}
       <div className="date-tiles">

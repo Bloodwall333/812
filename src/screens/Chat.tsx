@@ -735,7 +735,6 @@ export function Chat({ active }: { active: boolean }) {
   const [info, setInfo] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const live = useSocial((s) => s.live);
-  const online = useSocial((s) => s.online);
   const me = useSocial((s) => s.me);
   const [menu, setMenu] = useState(false);
   const confirm = useConfirm();
@@ -754,9 +753,9 @@ export function Chat({ active }: { active: boolean }) {
         </button>
         <div className="head-center">
           <button className={'head-capsule lg' + (menu ? ' open' : '')} aria-haspopup="menu" aria-expanded={menu} onClick={() => { haptic.select(); setMenu((v) => !v); }}>
-            <span className="head-title">{mode === 'pub' ? 'Chat público' : 'Só eu'}<ChevronDown size={14} className="head-chev" /></span>
+            <span className="head-title">{mode === 'pub' ? '6' : 'Só eu'}{mode !== 'pub' && <ChevronDown size={14} className="head-chev" />}</span>
             <span className="chat-sub">{mode === 'pub'
-              ? <><i className={'live-dot ' + live} />{live === 'live' ? (online > 1 ? `${online} online` : 'ao vivo') : live === 'offline' ? 'offline' : 'conectando…'}</>
+              ? <><i className={'live-dot ' + live} />{live === 'live' ? 'online' : live === 'offline' ? 'offline' : 'conectando…'}</>
               : 'salvo neste aparelho'}</span>
           </button>
           <AnimatePresence>

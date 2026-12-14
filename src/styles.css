@@ -1303,3 +1303,27 @@ input, textarea { caret-color: var(--blue); }
 .ux-acc-t > span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
 .ux-acc .pill { flex: none; }
 .ux-empty, .clip-empty span, .chat-empty p, .cm-note, .ux-note { text-wrap: pretty; }
+
+/* Only the outgoing and incoming panes change. No layout reads on tab switches. */
+.app-pane { opacity: 0; visibility: hidden; transition: opacity 110ms ease-out, visibility 0s 110ms; }
+.app-pane[aria-hidden=false] { opacity: 1; visibility: visible; transition: opacity 145ms ease-out; }
+@media (prefers-reduced-motion:reduce) { .app-pane, .app-pane[aria-hidden=false] { transition:none } }
+.xdock.dock { backdrop-filter:blur(16px) saturate(135%); background:linear-gradient(155deg,#303035b8,#101013de); box-shadow: inset 0 1px #ffffff38,inset 0 0 0 1px #ffffff12,0 6px 18px #0004 }
+.xdock .dock-btn:not(.on) { color:#c0c0c9 }
+.xdock .xdock-lens { background:linear-gradient(#ffffff30,#ffffff16); box-shadow:inset 0 1px #fff4,inset 0 -1px #fff1 }
+.xdock .dock-ico { transition:transform 140ms ease-out }
+.xdock .dock-btn:active .dock-ico { transform:scale(.9) }
+.home-settings.home-settings, .chat-head .head-capsule.lg {
+  background:linear-gradient(145deg,#ffffff29,transparent 55%,#ffffff0d),#19191dab !important;
+  backdrop-filter:blur(16px) saturate(145%); box-shadow:inset 0 1px #ffffff50,inset 0 0 0 1px #ffffff1a,0 4px 14px #0003;
+}
+.chat-head .head-capsule { min-width:108px; height:48px }
+.chat-head .head-title { font-size:17px; line-height:19px }
+.chat-head .chat-sub { font-size:11px; letter-spacing:.01em }
+.chat-screen .chat-list .msg .bubble { border-radius:11px; background:#3a3b42; box-shadow:0 1px 2px #0003; line-height:1.35 }
+.chat-screen .chat-list .msg.theirs .bubble { background:#202125 !important }
+.chat-screen .chat-list .msg.tail .bubble { border-bottom-right-radius:3px }
+.chat-screen .chat-list .msg.theirs.tail .bubble { border-radius:11px 11px 11px 3px }
+.chat-list .msg .bubble.text { padding:6px 10px 7px; overflow-wrap:anywhere }
+.chat-list .msg .bubble .meta:not(.on-media) { color:#c2c3cb; font-variant-numeric:tabular-nums }
+.chat-list .bubble-name .msg-name { font-size:13px; font-weight:650 }

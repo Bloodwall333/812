@@ -523,10 +523,24 @@ async function openAlex(q: string): Promise<Result[]> {
   });
 }
 
+async function crossref(q: string): Promise<Result[]> {
+  const r = await http(`https://api.crossref.org/works?filter=type:journal-article&rows=10&query.title=${encodeURIComponent(q)}&select=DOI,title,container-title,published`,
+    { json: true, timeout: 4500, headers: { 'User-Agent': API_UA } });
+  ok(r.status);
+  type Paper = { DOI?: string; title?: string[]; 'container-title'?: string[]; published?: { 'date-parts'?: number[][] } };
+  const papers: Paper[] = asJson(r.data)?.message?.items ?? [];
+  return papers.flatMap((p): Result[] => {
+    if (!p.title?.[0] || !p.DOI?.startsWith('10.')) return [];
+    const url = 'https://doi.org/' + p.DOI;
+    return [{ id: rid('studies', url), provider: 'studies', url, title: clean(p.title[0]),
+      site: 'Crossref', snippet: clean(p['container-title']?.[0] ?? ''), meta: String(p.published?.['date-parts']?.[0]?.[0] ?? '') }];
+  });
+}
+
 async function studies(q: string, x: Expanded): Promise<Result[]> {
   // Literature is in English: use the translation, plus each concept alone when the query mixes several.
   const qs = [...new Set([x.core, ...x.all.slice(1).reverse()])].slice(0, 3);
-  const jobs = [...qs.map((v) => europePmc(v)), openAlex(qs[0])];
+  const jobs = [...qs.map((v) => europePmc(v)), openAlex(qs[0]), crossref(qs[0])];
   let settled = await Promise.allSettled(jobs);
   let out = mergeHits(settled.map((s) => (s.status === 'fulfilled' ? s.value : [])));
   if (!out.length) {
@@ -750,5 +764,7 @@ export const externalSearches = (q: string) => [
   { label: 'Reddit', url: `https://www.reddit.com/search/?q=${encodeURIComponent(q)}` },
   { label: 'looksmax.org', url: `https://www.google.com/search?q=${encodeURIComponent(q + ' site:looksmax.org')}` },
   { label: 'YouTube', url: `https://m.youtube.com/results?search_query=${encodeURIComponent(q)}` },
+  { label: 'Google Acadêmico', url: `https://scholar.google.com/scholar?q=${encodeURIComponent(q)}` },
+  { label: 'SciELO', url: `https://search.scielo.org/?lang=pt&q=${encodeURIComponent(q)}` },
   { label: 'Bing', url: `https://www.bing.com/search?q=${encodeURIComponent(q)}` },
 ];

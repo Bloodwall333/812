@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
-import { House, MessagesSquare, Orbit, SquareTerminal, Wrench } from 'lucide-react';
+import { House, MessagesSquare, Orbit, FolderClosed, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
@@ -259,11 +259,11 @@ export function Launcher({ onOpen }: { onOpen: (s: Space) => void }) {
           <>
             <div className="ln-thumbs ln-void"><span><Wrench size={22} /></span></div>
             <div className="ln-chat" translate="no">
-              <p><b>Void</b> ferramentas, OSINT e console</p>
+              <p><b>Void</b> ferramentas, OSINT e arquivos</p>
             </div>
             <div className="ln-rows">
               <div><span><Wrench size={13} /> Ferramentas</span><b>35</b></div>
-              <div><span><SquareTerminal size={13} /> Console</span><b>pronto</b></div>
+              <div><span><FolderClosed size={13} /> Arquivos</span><b>pronto</b></div>
             </div>
           </>
         ) : (

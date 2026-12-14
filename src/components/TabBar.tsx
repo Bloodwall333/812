@@ -1,13 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Clapperboard, FolderClosed, House, LayoutGrid, Orbit, Shapes, SquareTerminal, Wrench, MessageCircle, MessagesSquare, NotebookPen, Radar, Plus, ScanFace, Swords, UserRound, Users,
+  Clapperboard, FolderClosed, House, LayoutGrid, Orbit, Shapes, Wrench, MessageCircle, MessagesSquare, NotebookPen, Radar, Plus, ScanFace, Swords, UserRound, Users,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { setDock, useDockCollapsed } from '../lib/dock';
 
-export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'dash' | 'clips' | 'chat' | 'ux' | 'perfil' | 'kit' | 'term' | 'files' | 'studio' | 'osint';
+export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'dash' | 'clips' | 'chat' | 'ux' | 'perfil' | 'kit' | 'files' | 'studio' | 'osint';
 export type Space = 'casa' | 'social' | 'void';
 export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space; fab?: string; fill?: boolean }[] = [
   { id: 'home', label: 'Hoje', Icon: House, space: 'casa', fab: 'Registrar água', fill: true },
@@ -20,15 +20,11 @@ export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space;
   { id: 'ux', label: 'Conexões UX', Icon: Users, space: 'social', fab: 'Nova publicação', fill: true },
   { id: 'perfil', label: 'Perfil', Icon: UserRound, space: 'social', fab: 'Novo post', fill: true },
   { id: 'kit', label: 'Ferramentas', Icon: Wrench, space: 'void' },
-  { id: 'term', label: 'Console', Icon: SquareTerminal, space: 'void' },
   { id: 'osint', label: 'OSINT', Icon: Radar, space: 'void' },
   { id: 'files', label: 'Arquivos', Icon: FolderClosed, space: 'void', fill: true },
   { id: 'studio', label: 'Estúdio', Icon: Shapes, space: 'void' },
 ];
-/** X's active home: a solid house with the door cut out */
-const HomeFilled = () => (
-  <svg width={26} height={26} viewBox="0 0 24 24" aria-hidden><path fill="currentColor" fillRule="evenodd" d="M10.6 2.6a2.2 2.2 0 0 1 2.8 0l7.4 6.1c.5.4.8 1 .8 1.7v9.4c0 1.2-1 2.2-2.2 2.2h-3.6V15a1.4 1.4 0 0 0-1.4-1.4h-4.8A1.4 1.4 0 0 0 8.2 15v7H4.4c-1.2 0-2.2-1-2.2-2.2v-9.4c0-.7.3-1.3.8-1.7z" /></svg>
-);
+import { TabGlyph } from './tabIcons';
 export const spaceOf = (t: TabId): Space => TABS.find((x) => x.id === t)?.space ?? 'casa';
 export const SPACES: { id: Space; label: string; Icon: typeof House; root: TabId }[] = [
   { id: 'casa', label: 'Casa', Icon: House, root: 'home' },
@@ -83,9 +79,9 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
               return (
                 <button key={t.id} role="tab" aria-selected={on} aria-label={t.label} title={t.label} className={'dock-btn' + (on ? ' on' : '')}
                   onClick={() => { if (!on) { haptic.select(); onChange(t.id); } }}>
-                  <motion.span animate={{ scale: on ? 1.06 : 1 }} transition={spring} className="dock-ico">
-                    {on && t.id === 'home' ? <HomeFilled /> : <t.Icon size={26} strokeWidth={on ? 2.2 : 1.9} absoluteStrokeWidth fill={on && t.fill ? 'currentColor' : 'none'} />}
-                  </motion.span>
+                  <span className="dock-ico">
+                    <TabGlyph id={t.id} active={on} size={26} />
+                  </span>
                 </button>
               );
             })}
@@ -93,7 +89,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
               onPointerDown={() => { held.current = false; clearTimeout(hold.current); hold.current = window.setTimeout(() => { held.current = true; haptic.medium(); onLauncher(); }, 420); }}
               onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
               onClick={() => { if (held.current) return; haptic.light(); onSpace(other.id); }}>
-              <span className="dock-ico"><other.Icon size={23} strokeWidth={1.8} absoluteStrokeWidth /></span>
+              <span className="dock-ico"><TabGlyph id={other.id} active={false} size={23} /></span>
             </button>
           </div>
         </motion.div>
