@@ -2,6 +2,8 @@
 // page error or broken core flow. Usage: npx vite build && node scripts/e2e.mjs
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { mkdir } from 'node:fs/promises';
+await mkdir('out',{recursive:true});
 
 const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'silent' });
 const url = 'http://localhost:4179/';
@@ -80,6 +82,7 @@ try {
       [...document.querySelectorAll('.perfect-host button svg')].every(icon => icon.clientWidth === 28);
   }));
 
+  await p.screenshot({path:'out/design-home.png'});
   // 2. Search survives switching sections
   await nav(p, 'Looksmax');
   await p.waitForTimeout(300);
@@ -127,6 +130,8 @@ try {
     !JSON.stringify(log).includes('Teste e2e'));
   check('ajustes mostra versão', await p.getByText(/Misanthropy · v\d/).first().isVisible());
   await p.locator('.ds-lab summary').click();
+  await p.locator('.ds-preview-dock .pf-dock').waitFor();
+  await p.locator('.ds-lab').screenshot({path:'out/design-glass-lab.png'});
   await p.locator('#ds-level').selectOption('solid');
   check('vidro sem blur aplicado',await p.evaluate(()=>document.documentElement.dataset.glassLevel==='solid'));
   await p.getByRole('radio',{name:'English',exact:true}).click();
@@ -239,6 +244,11 @@ try {
   await p.locator('.mu-mini').waitFor();
   check('importação local e miniplayer', (await p.locator('.mu-mini').innerText()).includes('Aurora'));
   await nav(p,'OSINT');
+  const osOffline=p.locator('#pane-osint .ds-state').filter({hasText:'As consultas de rede exigem conexão.'});
+  await p.context().setOffline(true);await osOffline.waitFor({state:'visible'});
+  check('OSINT mostra estado offline reativo',await osOffline.isVisible());
+  await p.context().setOffline(false);await osOffline.waitFor({state:'hidden'});
+  check('OSINT remove estado offline ao reconectar',await osOffline.count()===0);
   await p.locator('.acad summary').first().click();
   await p.locator('.acad button').first().click();
   await p.getByText('Estudo local',{exact:true}).click();

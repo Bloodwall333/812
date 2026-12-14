@@ -1,3 +1,4 @@
+import {useOnline} from '../lib/useOnline';
 import { Academic } from './Academic';
 import {
   Archive, Binary, Bug, Copy, Cpu, ExternalLink, FileJson, FileText, Fingerprint, Globe, Loader2, Lock, Mail, MapPin, Maximize2, Network, Radar,
@@ -25,6 +26,7 @@ const EMPTY: Graph = { nodes: [], edges: [] };
 const copy = async (t: string, toast: (m: string) => void) => { try { await navigator.clipboard.writeText(t); haptic.light(); toast('Copiado'); } catch { toast('Não deu para copiar'); } };
 
 export function Osint({ active }: { active: boolean }) {
+  const online=useOnline();
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -104,7 +106,7 @@ export function Osint({ active }: { active: boolean }) {
         <div className="vd-chips">{hist.map((h) => <button key={h.q} className="vd-chip" onClick={() => run(h.q)}><i className="os-dot" style={{ background: riskColor(h.risk) }} />{h.q}</button>)}</div>
       </>)}
 
-      {!navigator.onLine&&<DesignState kind="offline" description="As consultas de rede exigem conexão."/>}
+      {!online&&<DesignState kind="offline" description="As consultas de rede exigem conexão."/>}
       {!cur && <Academic />}
       {cur && (<>
         <div className="os-prog">

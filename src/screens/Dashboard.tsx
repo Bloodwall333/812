@@ -1,3 +1,4 @@
+import {useOnline} from '../lib/useOnline';
 import { motion } from 'motion/react';
 import { ArrowUpRight, Clapperboard, MessageCircle, UserRound, Users } from 'lucide-react';
 import { useMemo } from 'react';
@@ -11,6 +12,7 @@ import { unreadCount, useUx } from '../lib/ux';
 
 /** Social space home: one look at clips, chat and the UX inbox, each a door into its screen. */
 export function Dashboard({ active, goTo }: { active: boolean; goTo: (t: TabId) => void }) {
+  const online=useOnline();
   const soc = useMemo(socialPreview, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   const ux = useUx((s) => s);
   const unread = unreadCount(ux);
@@ -19,7 +21,7 @@ export function Dashboard({ active, goTo }: { active: boolean; goTo: (t: TabId) 
 
   return (
     <Screen title="Social" active={active} glow="#7B61FF" subtitle="Clipes, chat e as suas conexões">
-      {!navigator.onLine&&<DesignState kind="offline" description="As prévias locais permanecem disponíveis."/>}
+      {!online&&<DesignState kind="offline" description="As prévias locais permanecem disponíveis."/>}
       <div className="dash">
         <motion.button className="dash-tile dash-clips" {...tile(0)} whileTap={{ scale: 0.98 }} onClick={() => go('clips')}>
           <div className="dash-mosaic">{soc.thumbs.map((t, i) => <img key={i} src={t} alt="" decoding="async" />)}</div>

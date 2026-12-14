@@ -99,7 +99,9 @@ import { REGULAR_ICONS } from './dockRegular.js';
     const items = [...row.children], magItems = [...mag.firstElementChild.children];
 
     // filtros próprios desta barra
-    let fLens, lensImg, dR, dG, dB, fDock, dockImg;
+    let fLens, lensImg, dR, dG, dB, fDock, dockImg, dockDisplacement;
+    const transparencyQuery = matchMedia('(prefers-reduced-transparency: reduce)');
+    let reducedTransparency = transparencyQuery.matches;
     if (REFRACT) {
       const g = document.createElementNS(NS, "g");
       g.innerHTML = `
@@ -121,6 +123,7 @@ import { REGULAR_ICONS } from './dockRegular.js';
       fLens = g.querySelector(`#lgL${id}`); lensImg = fLens.querySelector("feImage");
       [dR, dG, dB] = fLens.querySelectorAll("feDisplacementMap");
       fDock = g.querySelector(`#lgD${id}`); dockImg = fDock.querySelector("feImage");
+      dockDisplacement = fDock.querySelector("feDisplacementMap");
       setHref(lensImg, LENS_MAP);
       const lensBF = `url(#lgL${id}) saturate(1.35) brightness(1.06)`;
       const bgBF = `blur(var(--ds-blur,16px)) saturate(1.9) brightness(1.04) url(#lgD${id})`;
@@ -176,12 +179,12 @@ import { REGULAR_ICONS } from './dockRegular.js';
         sizeFilter(fLens, lensImg, w, h);
         const data=document.documentElement.dataset;
         const strength=Number(data.glassStrength ?? P.refract),chroma=Number(data.glassChroma ?? P.chroma);
-        const enabled=!(data.glassLevel==='solid'||data.glassLevel==='blur'||data.tier==='lite'||data.blur==='off'||matchMedia('(prefers-reduced-transparency: reduce)').matches);
+        const enabled=!(data.glassLevel==='solid'||data.glassLevel==='blur'||data.tier==='lite'||data.blur==='off'||reducedTransparency);
         const s = (enabled?strength:0) * (reduceMotion?0:on);
-        fDock.querySelector('feDisplacementMap').setAttribute('scale',enabled?String(strength*26/46):'0');
+        dockDisplacement.setAttribute('scale',enabled?String(strength*26/46):'0');
         dR.setAttribute("scale", s * (1 + chroma)); dG.setAttribute("scale", s); dB.setAttribute("scale", s * (1 - chroma));
       } else {
-        const mode=document.documentElement.dataset;const zoom=mode.glassLevel==='solid'||mode.glassLevel==='blur'||mode.tier==='lite'||reduceMotion?1:Number(mode.glassZoom ?? P.magnify);
+        const mode=document.documentElement.dataset;const zoom=mode.glassLevel==='solid'||mode.glassLevel==='blur'||mode.tier==='lite'||reducedTransparency||reduceMotion?1:Number(mode.glassZoom ?? P.magnify);
         const z = 1 + (zoom - 1) * on;
         mag.style.opacity = on; mag.style.transformOrigin = `${S.x.v}px 50%`;
         mag.style.transform = `translate3d(${-left}px,${(h - L.h) / 2}px,0) scale(${z / sx},${z / sy})`;
@@ -255,7 +258,9 @@ import { REGULAR_ICONS } from './dockRegular.js';
     resizeWatch.observe(dock);
     const hide=()=>{if(document.hidden && dragging)endDrag(null,true)}; document.addEventListener("visibilitychange",hide);
     const refresh=()=>{if(dock.isConnected)render();};window.addEventListener('glasschange',refresh);
+    const transparencyChanged = e => { reducedTransparency = e.matches; refresh(); };
+    transparencyQuery.addEventListener('change',transparencyChanged);
 
     measure(); select(0, { animate: false, silent: true });
-    return { el: dock, destroy(){resizeWatch.disconnect();window.removeEventListener('glasschange',refresh);document.removeEventListener("visibilitychange",hide);cancelAnimationFrame(raf);fLens?.parentNode?.remove();dock.remove()}, refresh, select: i => select(i,{silent:true}), get active() { return active; } };
+    return { el: dock, destroy(){resizeWatch.disconnect();transparencyQuery.removeEventListener('change',transparencyChanged);window.removeEventListener('glasschange',refresh);document.removeEventListener("visibilitychange",hide);cancelAnimationFrame(raf);fLens?.parentNode?.remove();dock.remove()}, refresh, select: i => select(i,{silent:true}), get active() { return active; } };
   }

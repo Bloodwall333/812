@@ -16,8 +16,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: apk-${{ github.ref }}
-  cancel-in-progress: true
+  # Each run has an independent group; do not interrupt Android validation on push.
+  group: apk-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
   # SHA-256 of the official 812 signing certificate (key generation 2, from v1.0.8 on).

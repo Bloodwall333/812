@@ -140,7 +140,7 @@ export function Music({ active }: { active: boolean }) {
       <header className="vd-head"><div><h1>Música</h1><p>YouTube · Audius · prévias · biblioteca local</p></div></header>
       <OfflineBanner />
       <SearchField label="Pesquisar músicas" placeholder="Músicas, artistas, suas faixas…" value={q} onChange={setQ}/>
-      {busy&&<DesignState kind="loading"/>}
+      {busy&&<DesignState kind="loading" compact/>}
       {localHits.length>0 && <section className="mu-sec"><h3><HardDrive size={14}/> No aparelho</h3><List tracks={localHits}/></section>}
       {q.trim() && <Catalogue key={q.trim()} query={q.trim()} active={active} />}
       {err && <DesignState kind={online?'error':'offline'} description={err} action={()=>{setErr('');if(q.trim()){setBusy(true);void M.search(q.trim()).then(setRes).catch(()=>setErr('Audius indisponível.')).finally(()=>setBusy(false));}else{void M.dailyMix().then(m=>setMix(m.tracks)).catch(()=>setErr('Audius indisponível.'));}}}/>}
