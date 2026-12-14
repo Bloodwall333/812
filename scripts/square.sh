@@ -14,8 +14,8 @@ python3 "$base/scripts/square.py"
 # Only use the two JNI libraries signed by the same certificate pinned in Square's release workflow.
 curl -fLsS --retry 3 https://github.com/Lelonio/Square/releases/download/v2.13.0/square-2.13.0-arm64-v8a.apk -o upstream.apk
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-"$bt/apksigner" verify --print-certs upstream.apk > certificate
-grep -q '^Signer #1 certificate SHA-256 digest: 9f3469d5049fa93e6b63effd1ad10a1913c9a65b0f7c9a5f2f770cd8ea27cf0c$' certificate
+"$bt/apksigner" verify --print-certs upstream.apk | tee certificate
+grep -Eq '^Signer( #1)? certificate SHA-256 digest: 9f3469d5049fa93e6b63effd1ad10a1913c9a65b0f7c9a5f2f770cd8ea27cf0c$' certificate
 mkdir -p app/src/main/jniLibs/arm64-v8a
 unzip -jo upstream.apk lib/arm64-v8a/libsquarecore.so lib/arm64-v8a/libspotstretch.so -d app/src/main/jniLibs/arm64-v8a
 cp LICENSE app/src/main/assets/Square-GPL-3.txt
