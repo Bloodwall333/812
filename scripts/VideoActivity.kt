@@ -11,6 +11,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -87,7 +91,7 @@ private val white=Color.White
 private val dim=Color(0xffb6b5c1)
 private val surface=Color(0xff1a1a20)
 private fun Modifier.filmGlass()=clip(CircleShape).background(Brush.linearGradient(
-    listOf(Color(0xff35353e),Color(0xff17171b)))).border(1.dp,white.copy(alpha=.14f),CircleShape)
+    listOf(Color(0xff343339),Color(0xff16151a),Color(0xff232228)))).border(1.dp,white.copy(alpha=.22f),CircleShape)
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class VideoActivity : ComponentActivity() {
@@ -195,17 +199,15 @@ class VideoActivity : ComponentActivity() {
             if(!full) {
                 Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
                     IconButton(onClick={finish()},modifier=Modifier.filmGlass()) {Icon(PhosphorIcons.Regular.X,"Fechar",tint=white)}
-                    Text("Vídeos",fontSize=30.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp,color=white,modifier=Modifier.padding(start=14.dp).weight(1f))
-                    IconButton(onClick={page=2},modifier=Modifier.filmGlass()){Icon(PhosphorIcons.Regular.User,"Conta YouTube",tint=white)}
-                }
-                Row(Modifier.fillMaxWidth().filmGlass().padding(horizontal=14.dp), verticalAlignment=Alignment.CenterVertically) {
+                    Spacer(Modifier.width(10.dp))
+                    Row(Modifier.weight(1f).filmGlass().padding(start=16.dp),verticalAlignment=Alignment.CenterVertically) {
                     BasicTextField(input,{input=it.take(240)},Modifier.weight(1f).padding(vertical=13.dp),singleLine=true,
                         textStyle=TextStyle(color=white,fontSize=16.sp),cursorBrush=SolidColor(white),
                         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={find(input)}),
-                        decorationBox={inner->if(input.isEmpty())Text("Pesquisar ou colar link do YouTube",color=dim,fontSize=14.sp);inner()})
+                        decorationBox={inner->if(input.isEmpty())Text("Buscar ou colar link",color=dim,fontSize=14.sp);inner()})
                     IconButton(onClick={find(input)}){Icon(PhosphorIcons.Regular.MagnifyingGlass,"Pesquisar",tint=white)}
                 }
-                Spacer(Modifier.height(10.dp))
+                }
             }
             playing?.let { f ->
                 Box(if(full) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(16f/9).clip(RoundedCornerShape(18.dp))) {
@@ -224,12 +226,13 @@ class VideoActivity : ComponentActivity() {
                     if(page==0) item {
                         LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                             items(listOf("Música","Documentários","Tecnologia","Esportes","Jogos")) { tag ->
-                                Text(tag,Modifier.filmGlass().clickable{find(tag)}.padding(horizontal=16.dp,vertical=9.dp),color=white,fontSize=14.sp)
+                                val selected=term==tag
+                                Text(tag,Modifier.filmGlass().background(if(selected)white else Color.Transparent).clickable{find(tag)}.padding(horizontal=16.dp,vertical=9.dp),color=if(selected)Color.Black else white,fontSize=14.sp)
                             }
                         }
                     }
-                    item {
-                        Text(when(page){1->"Downloads";2->name ?: "Conta YouTube";else->term},color=white,fontWeight=FontWeight.Bold,fontSize=22.sp,maxLines=2)
+                    if(page==1 || page==2 || busy || titles.isEmpty()) item {
+                        if(page==1 || page==2) Text(when(page){1->"Downloads";2->name ?: "Conta YouTube";else->term},color=white,fontWeight=FontWeight.Bold,fontSize=22.sp,maxLines=2)
                         if(page==2) {
                             Text(if(name==null)"Use a mesma conta do YouTube Music." else "Histórico do YouTube Music",color=dim)
                             if(name==null || account.expired.value) Button(onClick={login=true;playing=null}) {Text("Entrar com Google")}
@@ -241,21 +244,31 @@ class VideoActivity : ComponentActivity() {
                         }
                     }
                     items(titles,key={it.id}) { f ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(surface).clickable{focus.clearFocus();playing=f}){
-                            if(playing==null) AsyncImage(model=f.image,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxWidth().aspectRatio(16f/9))
+                        val enter=remember(f.id){Animatable(0f)}
+                        LaunchedEffect(f.id){enter.animateTo(1f,tween(320))}
+                        Column(Modifier.fillMaxWidth().graphicsLayer {
+                            alpha=enter.value
+                            translationY=(1f-enter.value)*32f
+                            scaleX=.975f+.025f*enter.value
+                            scaleY=scaleX
+                        }.animateContentSize().clip(RoundedCornerShape(26.dp)).background(Brush.verticalGradient(listOf(Color(0xff242329),Color(0xff101014)))).border(1.dp,white.copy(alpha=.09f),RoundedCornerShape(26.dp)).clickable{focus.clearFocus();playing=f}){
+                            if(playing==null) Box(Modifier.fillMaxWidth().aspectRatio(16f/9)){
+                                AsyncImage(model=f.image,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Transparent,Color.Black.copy(alpha=.64f)))))
+                            }
                             Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
                                 if(playing!=null) AsyncImage(model=f.image,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.width(94.dp).height(60.dp).clip(RoundedCornerShape(12.dp)))
                                 Column(Modifier.weight(1f).padding(horizontal=8.dp)){
                                     Text(f.title,color=white,maxLines=2,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold)
                                     Text(f.author + if(f.seconds>0) " · %d:%02d".format(f.seconds/60,f.seconds%60) else "",color=dim,fontSize=13.sp,maxLines=1)
                                 }
-                                if(page!=1 || f.author.startsWith("Falhou")) IconButton(enabled=!saving,onClick={confirm=f}){ Icon(PhosphorIcons.Regular.Download,"Baixar",tint=white) }
+                                if(page!=1 || f.author.startsWith("Falhou")) IconButton(modifier=Modifier.filmGlass(),enabled=!saving,onClick={confirm=f}){ Icon(PhosphorIcons.Regular.Download,"Baixar",tint=white) }
                             }
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical=10.dp).filmGlass().padding(5.dp)) {
-                    listOf("Explorar","Offline","Conta").forEachIndexed { i,label ->
+                    listOf(0 to "Explorar",1 to "Offline",2 to "Conta").forEach { (i,label) ->
                         val fill by animateColorAsState(if(page==i) white.copy(alpha=.17f) else Color.Transparent,label="tab")
                         Column(Modifier.weight(1f).clip(CircleShape).background(fill).clickable{page=i;focus.clearFocus()}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally){
                             Icon(when(i){0->PhosphorIcons.Regular.House;1->PhosphorIcons.Regular.Download;else->PhosphorIcons.Regular.User},null,tint=if(page==i)white else dim)

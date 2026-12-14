@@ -1,3 +1,5 @@
+import {createDock,DOCKS} from './perfect.js';
+import './perfect.css';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Music2, Clapperboard, FolderClosed, House, LayoutGrid, Layers, PenTool, Wrench, MessageCircle, MessagesSquare, NotebookText, Globe2, Plus, BookOpen, Dumbbell, UserRound, Users,
@@ -48,8 +50,6 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   const scrolling = useDockCollapsed();
   const chat = tab === 'chat' && !launcher;
   const [expanded, expand] = useState(false);
-  const [preview, previewTab] = useState<number | null>(null);
-  const drag = useRef<{x:number; left:number; slot:number; pointer:number; index:number | null} | null>(null);
   const collapsed = chat ? !expanded : scrolling && !launcher;
   useEffect(() => {
     if (!chat) { expand(false); return; }
@@ -74,13 +74,38 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   const held = useRef(false);
   useLayoutEffect(() => {
     resetDock();
-    drag.current = null;
-    previewTab(null);
+
     return () => clearTimeout(hold.current);
   }, [tab, launcher]);
   // chat has its own camera button and clips its action rail where the create button would sit
   const fab = tab === 'chat' || tab === 'clips' ? undefined : TABS.find((t) => t.id === tab)?.fab;
-  const n = items.length + 1;
+  const host=useRef<HTMLDivElement>(null);
+  const engine=useRef<ReturnType<typeof createDock>|null>(null);
+  const choose=useRef((_i:number)=>{});
+  choose.current=i=>{
+    if (i<items.length) onChange(items[i].id);
+    else if (!held.current) { engine.current?.select(idx); onSpace(other.id); }
+  };
+  useLayoutEffect(()=>{
+    if(!host.current || launcher) return;
+    const icons=DOCKS[{void:0,social:1,casa:2}[space]];
+    const tabs=icons.map(([,icon],i)=>({icon,label:items[i]?.label ?? 'Ir para '+other.label}));
+    const dock=createDock(host.current,tabs,{onChange:(_,i)=>choose.current(i)});
+    engine.current=dock;
+    const swap=dock.el.querySelectorAll('button')[items.length];
+    swap.classList.add('swap');
+    const stop=()=>clearTimeout(hold.current);
+    dock.el.addEventListener('pointerdown',e=>{
+      held.current=false;stop();
+      if(swap.contains(e.target as Node)) hold.current=window.setTimeout(()=>{
+        held.current=true;haptic.medium();onLauncher();
+      },420);
+    });
+    for(const event of ['pointerup','pointercancel','lostpointercapture']) dock.el.addEventListener(event,stop);
+    dock.el.addEventListener('pointermove',e=>{if(e.clientX<swap.getBoundingClientRect().left)stop()});
+    return ()=>{stop();dock.destroy();engine.current=null};
+  },[space,launcher]);
+  useLayoutEffect(()=>{engine.current?.select(idx)},[space,idx,launcher]);
 
   return (
     <>
@@ -98,60 +123,9 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
         <MessageCircle size={22} fill="currentColor" />
       </button>}
       <div inert={launcher || collapsed} className={'tabbar' + (launcher ? ' away' : '')} aria-hidden={launcher || collapsed || undefined}>
-        <motion.div className="dock xdock" initial={false}
-          animate={{ y: collapsed ? 112 : 0, opacity: collapsed ? 0 : 1 }} transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-          onContextMenu={(e) => { e.preventDefault(); onLauncher(); }}>
-          {!launcher && <motion.span key={space} aria-hidden className="xdock-lens" style={{ width: `calc((100% - 12px) / ${n})` }} initial={false}
-            animate={{ x: `${(preview ?? idx) * 100}%` }} transition={{ type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }} />}
-          <div role="tablist" aria-label="Navegação" className="dock-row"
-            onPointerDown={e => {
-              if (!e.isPrimary) return;
-              const {left,width} = e.currentTarget.getBoundingClientRect();
-              drag.current = !width || (e.target as Element).closest('.swap') ? null
-                : {x:e.clientX, left, slot:width/n, pointer:e.pointerId, index:null};
-            }}
-            onPointerMove={e => {
-              const d = drag.current;
-              if (!d || d.pointer !== e.pointerId || !e.isPrimary || (!e.buttons && e.pointerType === 'mouse')) return;
-              if (d.index === null && Math.abs(e.clientX - d.x) < 8) return;
-              const row = e.currentTarget;
-              if (!row.hasPointerCapture(e.pointerId)) row.setPointerCapture(e.pointerId);
-              const next = Math.max(0, Math.min(items.length - 1, Math.floor((e.clientX - d.left) / d.slot)));
-              if (next !== d.index) { d.index = next; previewTab(next); }
-            }}
-            onPointerCancel={() => { drag.current = null; previewTab(null); }}
-            onLostPointerCapture={e => {
-              if (e.target === e.currentTarget && drag.current?.pointer === e.pointerId) {
-                drag.current = null; previewTab(null);
-              }
-            }}
-            onPointerUp={e => {
-              if (drag.current?.pointer !== e.pointerId) return;
-              const target = drag.current?.index;
-              drag.current = null;
-              previewTab(null);
-              if (target != null && target !== idx) { haptic.select(); onChange(items[target].id); }
-            }}>
-            {items.map((t) => {
-              const on = !launcher && t.id === tab;
-              return (
-                <button key={t.id} role="tab" aria-selected={on} aria-label={t.label} title={t.label} className={'dock-btn' + ((preview === null ? on : items[preview]?.id === t.id) ? ' on' : '')}
-                  onClick={() => { if (!on) haptic.select(); onChange(t.id); }}>
-                  <span className="dock-ico">
-                    <t.Icon size={24} strokeWidth={2.2} absoluteStrokeWidth />
-                  </span>
-                  <span className="dock-label">{t.id === 'pesquisa' ? 'Guia' : t.id === 'kit' ? 'Kit' : t.id === 'ux' ? 'UX' : t.label}</span>
-                </button>
-              );
-            })}
-            <button className="dock-btn swap" aria-label={`Ir para ${other.label} (segure para o início)`} title={other.label}
-              onPointerDown={() => { held.current = false; clearTimeout(hold.current); hold.current = window.setTimeout(() => { held.current = true; haptic.medium(); onLauncher(); }, 420); }}
-              onPointerCancel={() => clearTimeout(hold.current)} onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
-              onClick={() => { if (held.current) return; haptic.light(); onSpace(other.id); }}>
-              <span className="dock-ico"><other.Icon size={24} strokeWidth={2.2} absoluteStrokeWidth /></span><span className="dock-label">{other.label}</span>
-            </button>
-          </div>
-        </motion.div>
+        <motion.div className="xdock" ref={host} initial={false}
+          animate={{y:collapsed?112:0,opacity:collapsed?0:1}} transition={{type:'spring',stiffness:380,damping:36}}
+          onContextMenu={e=>e.preventDefault()} />
       </div>
     </>
   );

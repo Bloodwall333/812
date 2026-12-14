@@ -1,0 +1,2 @@
+export const DOCKS:string[][][];
+export function createDock(host:HTMLElement,tabs:{label:string;icon:string}[],opts:{onChange:(t:unknown,i:number)=>void}):{el:HTMLElement;destroy():void;select(i:number):void};

@@ -37,7 +37,7 @@ async function nav(p, name, fab) {
     await p.waitForTimeout(420);
   }
   let btn = p.getByRole('tab', { name, exact: true });
-  for (let i = 0; i < 3 && !(await btn.count()); i++) { await p.locator('.dock-btn.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
+  for (let i = 0; i < 3 && !(await btn.count()); i++) { await p.locator('.lg-item.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
   await btn.click();
   await p.waitForTimeout(350);
   if (fab) { await p.locator('.dock-fab').click(); await p.waitForTimeout(350); }
@@ -72,11 +72,11 @@ try {
   check('dock e página sincronizadas após toques rápidos', await p.evaluate(() => {
     const rect = el => el.getBoundingClientRect();
     const tab = document.querySelector('.xdock [aria-selected=true]');
-    const lens = document.querySelector('.xdock-lens');
+    const lens = document.querySelector('.xdock .lg-lens');
     return tab?.getAttribute('aria-label') === 'Hoje' &&
       document.querySelector('.app-pane[aria-hidden=false]')?.id === 'pane-home' &&
-      Math.abs(rect(lens).left - rect(tab).left) < 2 &&
-      [...document.querySelectorAll('.xdock .dock-ico svg')].every(icon => rect(icon).width === 24);
+      Math.abs(rect(lens).left + rect(lens).width/2 - rect(tab).left - rect(tab).width/2) < 2 &&
+      [...document.querySelectorAll('.xdock button svg')].every(icon => icon.clientWidth === 28);
   }));
 
   // 2. Search survives switching sections
