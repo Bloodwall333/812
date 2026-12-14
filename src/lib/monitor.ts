@@ -1,6 +1,6 @@
 declare const __APP_VERSION__: string;
 import {registerPlugin,Capacitor} from '@capacitor/core';
-export const square=registerPlugin<{open:()=>Promise<void>;console:()=>Promise<void>;videos:(options:{video?:string;topic?:string})=>Promise<void>;health:()=>Promise<{reports:number;last:number}>}>('SquareMusic');
+export const square=registerPlugin<{open:()=>Promise<void>;videos:(options:{video?:string;topic?:string})=>Promise<void>;health:()=>Promise<{reports:number;last:number}>}>('SquareMusic');
 type Area='yt'|'tt'|'rd'|'ig'|'pin'|'x'|'network'|'http'|'retry'|'socket'|'message'|'post'|'square'|'ui'|'cache'|'probe'|'runtime';
 let worker:Worker|undefined;
 let serial=0;

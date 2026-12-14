@@ -4,6 +4,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
+const Intelligence = lazy(() => import('./screens/Intelligence'));
 const loadNotes = () => import('./screens/Notes');
 const loadResearch = () => import('./screens/Research');
 const loadSettings = () => import('./screens/Settings');
@@ -116,7 +117,7 @@ class TabBoundary extends Component<{ children: ReactNode }, TabBoundaryState> {
 import { runFab, runFabSoon } from './components/Screen';
 import { Intro } from './components/Intro';
 import { SPACES, spaceOf, TabBar, type Space, type TabId } from './components/TabBar';
-import { Launcher } from './components/Launcher';
+import { Launcher, type LauncherSpace } from './components/Launcher';
 import { trackNav } from './lib/activity';
 import { UpdateCard } from './components/UpdateCard';
 import { handleBack, OverlayProvider, useToast } from './glass/ui';
@@ -223,6 +224,9 @@ export default function App() {
   const [intro, setIntro] = useState(true);
   // the stacked "recents" view the app opens on
   const [launcher, setLauncher] = useState(true);
+  const [intelligence, setIntelligence] = useState(false);
+  const intelligenceRef = useRef(false);
+  intelligenceRef.current = intelligence;
   const lastIn = useRef<Record<Space, TabId>>({ casa: 'home', social: 'dash', void: 'kit' });
   const endIntro = useCallback(() => {
     setIntro(false);
@@ -238,6 +242,7 @@ export default function App() {
 
   const go = useCallback((t: TabId) => {
     if (!ORDER.includes(t)) return;
+    setIntelligence(false);
     if(t==='music' && isNative){
       metric('square',100);
       void square.open().then(()=>metric('square',200)).catch(e=>{metric('square',500);report('native',e)});
@@ -258,6 +263,8 @@ export default function App() {
     startTransition(swap);
   }, []);
   const openSpace = useCallback((s: Space) => go(lastIn.current[s] ?? SPACES.find((x) => x.id === s)!.root), [go]);
+  const launchCard = useCallback((s: LauncherSpace) => { if (s === 'intelligence') setIntelligence(true); else openSpace(s); }, [openSpace]);
+  const closeIntelligence = useCallback(() => setIntelligence(false), []);
   const showLauncher = useCallback(() => setLauncher(true), []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
@@ -269,6 +276,7 @@ export default function App() {
     const subs = [
       CapApp.addListener('backButton', () => {
         if (handleBack()) return;
+        if (intelligenceRef.current) { setIntelligence(false); return; }
         if (launcherRef.current) { flush(); CapApp.minimizeApp().catch(() => {}); return; }
         // inside a space: back to its first screen, then out to the stacked spaces
         const root = SPACES.find((x) => x.id === spaceOf(tabRef.current))!.root;
@@ -323,7 +331,8 @@ export default function App() {
         {/* the chat draws its own header fade and keeps its composer above everything */}
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
-        {launcher && <Launcher onOpen={openSpace} />}
+        {launcher && !intelligence && <Launcher onOpen={launchCard} />}
+        {intelligence && <TabBoundary><Intelligence onClose={closeIntelligence} /></TabBoundary>}
         {visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>

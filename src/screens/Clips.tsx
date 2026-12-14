@@ -9,7 +9,6 @@ const themes=[
   ['Netflix','Bastidores e análises','Netflix Brasil análise de séries ensaio em vídeo','#652332'],
   ['Psicologia','Cognição e comportamento','psicologia comportamento humano palestra','#283957'],
   ['Documentários','Histórias brasileiras','documentário brasileiro completo cultura Brasil','#354b42'],
-  ['Cinema','Direção e roteiro','análise de cinema brasileiro roteiro vídeo ensaio','#3d3658'],
 ];
 export function Clips({active}:{active:boolean}){
   const [query,set]=useState(''),[error,report]=useState(false);

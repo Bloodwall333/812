@@ -1,7 +1,6 @@
-# Misanthropy 1.0.46
+# Misanthropy 1.0.47
 
-- Novo cartão Termux com console Android nativo, sessão PTY baseada nos componentes terminal-view e terminal-emulator do Termux e suporte a wallpaper.
-- Console em fase inicial: executa o shell Android (sh); o ambiente completo do Termux, pkg e APT ainda não estão disponíveis.
-- Clipes prioriza vídeos longos por temas, com pesquisa própria e sem os feeds do Instagram e TikTok.
-- Corrigida a ambiguidade dos controles de pesquisa e adicionada cobertura de regressão.
-- A base desta versão passou pelos testes web e pela abertura do APK no emulador Android, incluindo a sessão PTY e a saída do shell.
+- Intelligence: espaço de pesquisa documental com quatro conectores públicos, resultados internos, referências, cronologia, catálogo e exportação PDF.
+- Consultas explícitas de temas em fontes bibliográficas e científicas; sem busca de dados pessoais, contas ou acesso a conteúdo privado.
+- Termux e o shell Android removidos. Cinema e NetMirror retirados; Clipes permanece para vídeos.
+- Catálogo local de ferramentas de organização, colaboração, armazenamento e automação. Entradas de referência não são integrações de pesquisa.

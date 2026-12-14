@@ -48,8 +48,8 @@ try {
   let p = await page();
   await p.goto(url);
   await p.waitForTimeout(1300);
-  check('abre nos cinco cartões sem exibir Hoje',await p.locator('.ln-card').count()===5 && await p.getByRole('button',{name:'Abrir Termux'}).isVisible() &&
-    await p.getByRole('button',{name:'Abrir Vídeos'}).isVisible() && !(await p.locator('#pane-home').isVisible()));
+  check('quatro cartões, Intelligence substitui Termux e Cinema',await p.locator('.ln-card').count()===4 && await p.getByRole('button',{name:'Abrir Intelligence'}).isVisible() &&
+    await p.getByRole('button',{name:'Abrir Termux'}).count()===0 && await p.getByRole('button',{name:'Abrir Vídeos'}).count()===0 && !(await p.locator('#pane-home').isVisible()));
   await enter(p);
   await p.getByRole('button', { name: /^Bebi 250 ml/ }).click();
   await p.waitForTimeout(250);
@@ -233,6 +233,28 @@ try {
   await nav(p,'Clipes');
   check('Clipes possui controles de pesquisa acessíveis', await p.getByRole('textbox', { name: 'Buscar vídeos longos', exact: true }).isVisible() && await p.getByRole('button', { name: 'Pesquisar vídeos longos', exact: true }).isVisible());
   check('Clipes longos sem redes sociais',await p.getByText('Filosofia',{exact:true}).isVisible() && !(await p.locator('iframe[src*="tiktok"],iframe[src*="instagram"]').count()));
+  await p.context().close();
+
+  p=await page();
+  await p.route('https://api.crossref.org/**',r=>r.fulfill({json:{message:{items:[{title:['Energia solar: estudo'],DOI:'10.1234/test',published:{'date-parts':[[2020,3,1]]},publisher:'Instituição de teste'}]}}}));
+  await p.route('https://api.datacite.org/**',r=>r.fulfill({json:{data:[]}}));
+  await p.route('https://www.ebi.ac.uk/**',r=>r.fulfill({json:{resultList:{result:[]}}}));
+  await p.route('https://openlibrary.org/**',r=>r.fulfill({json:{docs:[]}}));
+  await p.goto(url);
+  await p.waitForTimeout(1400);
+  await p.getByRole('button',{name:'Mostrar Intelligence'}).click();
+  await p.waitForTimeout(800);
+  await p.getByRole('button',{name:'Abrir Intelligence'}).click();
+  await p.getByLabel('Tema documental').fill('energia solar');
+  await p.getByRole('button',{name:'Consultar fontes'}).click();
+  await p.getByText('Energia solar: estudo',{exact:true}).waitFor();
+  check('resultado interno com data e fonte',await p.getByText('2020-03-01',{exact:true}).isVisible());
+  const pdfReady=p.waitForEvent('download');
+  await p.getByRole('button',{name:'Exportar PDF'}).click();
+  const pdf=await pdfReady;
+  check('relatório PDF disponível',pdf.suggestedFilename().endsWith('.pdf'));
+  await p.getByRole('button',{name:'Catálogo',exact:true}).click();
+  check('catálogo local',await p.getByText('Taskboard',{exact:true}).isVisible());
   await p.context().close();
 
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));

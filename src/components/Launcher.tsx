@@ -1,14 +1,13 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
-import { Terminal, CirclePlay, Search, Download, House, MessagesSquare, Orbit, FolderClosed, Wrench } from 'lucide-react';
+import { Search, House, MessagesSquare, Orbit, FolderClosed, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
 import { useStore } from '../lib/store';
 import { unreadCount, useUx } from '../lib/ux';
 import type { Space as AppSpace } from './TabBar';
-import { square } from '../lib/monitor';
-import { isNative } from '../lib/native';
-type Space = AppSpace | 'videos' | 'termux';
+export type LauncherSpace = AppSpace | 'intelligence';
+type Space = LauncherSpace;
 import './launcher.css';
 
 /** what the caches already know about the social side: no network on launch */
@@ -21,20 +20,20 @@ export function socialPreview() {
 }
 
 const ORDER_KEY = 'misanthropy.launcher.order';
-const ALL: Space[] = ['casa', 'social', 'videos', 'void', 'termux'];
-const LABEL: Record<Space, string> = { casa: 'Casa', social: 'Social', void: 'Void', videos: 'Vídeos', termux:'Termux' };
+const ALL: Space[] = ['casa', 'social', 'void', 'intelligence'];
+const LABEL: Record<Space, string> = { casa: 'Casa', social: 'Social', void: 'Void', intelligence: 'Intelligence' };
 
 /* ───────── deck geometry ─────────
- * Every card sits on one closed path, parametrised by t ∈ [0, 5): 0 front, 1 and 2 middle, 3 back, and
- * (4, 5) the "pull" lane between back and front. The whole deck is driven by ONE motion value `p`
- * (deck position, in cards): card t = (slot − p) mod 5. Dragging right raises p: the front card
+ * Every card sits on one closed path, parametrised by t ∈ [0, 4): 0 front, 1 and 2 middle, 3 back, and
+ * (3, 4) the "pull" lane between back and front. The whole deck is driven by ONE motion value `p`
+ * (deck position, in cards): card t = (slot − p) mod 4. Dragging right raises p: the front card
  * follows the finger out to the right and tucks behind; dragging left lowers it: the back card
  * slides out to the left and swings in on top. Nothing here touches React state per frame. */
 type G = { x: number; y: number; s: number; ry: number; rz: number; sh: number };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const mix = (a: G, b: G, k: number): G => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), s: lerp(a.s, b.s, k), ry: lerp(a.ry, b.ry, k), rz: lerp(a.rz, b.rz, k), sh: lerp(a.sh, b.sh, k) });
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const wrap = (v: number) => ((v % 5) + 5) % 5;
+const wrap = (v: number) => ((v % ALL.length) + ALL.length) % ALL.length;
 /** finger travel (px) for one card step: the pulled card tracks the finger 1:1 */
 const stepOf = (W: number) => 1.8 * W;
 
@@ -54,10 +53,8 @@ function geo(t: number, dir: number, k: Keys): G {
   if (t < 1) return mix(k.front, k.mid, t);
   if (t < 2) return mix(k.mid, k.back, t - 1);
   if (t < 3) return mix(k.back, k.rear, t - 2);
-  const far = {...k.rear,x:k.rear.x*1.16,y:k.rear.y*1.17,s:.64,sh:.77};
-  if(t<4)return mix(k.rear,far,t-3);
   const out = dir >= 0 ? k.outR : k.outL;
-  return t < 4.5 ? mix(far, out, (t - 4) / 0.5) : mix(out, k.front, (t - 4.5) / 0.5);
+  return t < 3.5 ? mix(k.rear, out, (t - 3) / 0.5) : mix(out, k.front, (t - 3.5) / 0.5);
 }
 
 type Deck = { p: MotionValue<number>; rest: MotionValue<number>; zoom: MotionValue<number> };
@@ -82,7 +79,7 @@ function useCardMotion(slot: number, deck: Deck, dims: Dims, going: boolean, oth
       const u = Math.abs(d) % 1, fan = 4 * u * (1 - u);
       g.ry += -dir * 10 * fan; g.s *= 1 - 0.035 * fan;
       const z = deck.zoom.get(), en = e.get();
-      let op = clamp01(en * 2.2), zi = t >= 4.5 ? 20 : 10 - Math.floor(t);
+      let op = clamp01(en * 2.2), zi = t >= 3.5 ? 20 : 10 - Math.floor(t);
       if (going) {
         const f = mix(g, { x: dims.zx, y: dims.zy, s: dims.zs, ry: 0, rz: 0, sh: 0 }, z);
         Object.assign(g, f); zi = 30;
@@ -99,7 +96,7 @@ function useCardMotion(slot: number, deck: Deck, dims: Dims, going: boolean, oth
 
 function Pill({ s, slot, p, onPick, on }: { s: Space; slot: number; p: MotionValue<number>; onPick: () => void; on: boolean }) {
   // brightness follows the drag continuously: 1 when this card is in front
-  const a = useTransform(p, (v) => { const t = wrap(slot - v); return clamp01(1 - Math.min(t, 5 - t)); });
+  const a = useTransform(p, (v) => { const t = wrap(slot - v); return clamp01(1 - Math.min(t, ALL.length - t)); });
   return (
     <button type="button" className="ln-pill" aria-label={'Mostrar ' + LABEL[s]} aria-pressed={on} onClick={onPick}>
       <span className="ln-pill-t">{LABEL[s]}</span>
@@ -109,24 +106,24 @@ function Pill({ s, slot, p, onPick, on }: { s: Space; slot: number; p: MotionVal
 }
 
 /**
- * The app opens on the five spaces stacked like iOS's recent apps over true black.
+ * The app opens on the four spaces stacked like iOS's recent apps over true black.
  * Pull the deck sideways (or tap a back card) to bring a space to the front; tap the front card and it
  * zooms into the app.
  */
-export function Launcher({ onOpen }: { onOpen: (s: AppSpace) => void }) {
+export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
   const reduced = !!useReducedMotion();
   const [leaving, setLeaving] = useState<Space | null>(null);
   // slots are fixed for the life of the launcher; only the deck position moves
   const [base] = useState<Space[]>(() => {
     try {
       const o = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]');
-      if (Array.isArray(o) && o.length === 3 && !o.includes('videos')) o.push('videos');
-      if(Array.isArray(o) && o.length===4 && !o.includes('termux'))o.push('termux');
-      if (Array.isArray(o) && o.length === 5 && ALL.every(x => o.includes(x))) return o;
+      if (Array.isArray(o)) {
+        const migrated = [...new Set(o.map(x => x === 'termux' ? 'intelligence' : x).filter((x): x is Space => ALL.includes(x)))];
+        return [...migrated, ...ALL.filter(x => !migrated.includes(x))];
+      }
     } catch { /* use default order */ }
-    return ['social','casa','void','termux','videos'];
+    return ['social','casa','void','intelligence'];
   });
-  const [videoError, setVideoError] = useState(false);
   const p = useMotionValue(0), rest = useMotionValue(0), zoom = useMotionValue(0);
   const deck = useMemo<Deck>(() => ({ p, rest, zoom }), [p, rest, zoom]);
   const [front, setFront] = useState<Space>(base[0]);
@@ -146,7 +143,7 @@ export function Launcher({ onOpen }: { onOpen: (s: AppSpace) => void }) {
     return () => window.removeEventListener('resize', measure);
   }, []);
 
-  const tOf = (s: Space, at = goal.current) => Math.round(wrap(base.indexOf(s) - at)) % 5;
+  const tOf = (s: Space, at = goal.current) => Math.round(wrap(base.indexOf(s) - at)) % ALL.length;
   const settle = useCallback((target: number) => {
     rest.set(target);
     const order = [...ALL].sort((a, b) => wrap(base.indexOf(a) - target) - wrap(base.indexOf(b) - target));
@@ -165,14 +162,6 @@ export function Launcher({ onOpen }: { onOpen: (s: AppSpace) => void }) {
 
   const open = useCallback((s: Space) => {
     if (leavingRef.current) return;
-    if (s === 'videos' || s === 'termux') {
-      haptic.medium();
-      if (!isNative) { setVideoError(true); return; }
-      leavingRef.current = true;
-      setVideoError(false);
-      void (s==='termux'?square.console():square.videos({})).catch(() => setVideoError(true)).finally(() => { leavingRef.current = false; });
-      return;
-    }
     leavingRef.current = true;
     haptic.medium(); setLeaving(s);
     if (reduced) { setTimeout(() => onOpen(s), 60); return; }
@@ -185,11 +174,11 @@ export function Launcher({ onOpen }: { onOpen: (s: AppSpace) => void }) {
     if (leavingRef.current) return;
     const t = tOf(s);
     if (t === 0) { open(s); return; }
-    step(t > 2 ? t - 5 : t);
+    step(t > 2 ? t - ALL.length : t);
     leavingRef.current = true;
     setTimeout(() => { leavingRef.current = false; open(s); }, reduced ? 0 : 260);
   };
-  const jump = (s: Space) => { if (leavingRef.current) return; const t = tOf(s); if (t) step(t > 2 ? t - 5 : t); };
+  const jump = (s: Space) => { if (leavingRef.current) return; const t = tOf(s); if (t) step(t > 2 ? t - ALL.length : t); };
 
   // ── drag: the whole deck follows the finger, 1:1, rubber-band past one card ──
   const drag = useRef<{ id: number; x0: number; y0: number; p0: number; on: boolean; xs: { x: number; t: number }[]; armed: boolean } | null>(null);
@@ -265,7 +254,7 @@ export function Launcher({ onOpen }: { onOpen: (s: AppSpace) => void }) {
 
   const body = (s: Space) => (
     <>
-      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <MessagesSquare size={16} /> : s === 'videos' ? <CirclePlay size={16}/> : s==='termux'? <Terminal size={16}/> : <Orbit size={16} />}<span>{LABEL[s]}</span></div>
+      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <MessagesSquare size={16} /> : s === 'intelligence' ? <Search size={16}/> : <Orbit size={16} />}<span>{LABEL[s]}</span></div>
       <div className="ln-body">
         {s === 'casa' ? (
           <>
@@ -278,20 +267,11 @@ export function Launcher({ onOpen }: { onOpen: (s: AppSpace) => void }) {
               <div><span>Protocolos</span><b>{protocols.filter((x) => x.active).length}</b></div>
             </div>
           </>
-        ) : s === 'termux' ? (
+        ) : s === 'intelligence' ? (
           <>
-            <div className="video-art"><Terminal size={46}/></div>
-            <div className="ln-chat"><b>Console local</b><p>Android sh</p></div>
-            <div className="ln-rows"><div>Wallpaper personalizado</div></div>
-          </>
-        ) : s === 'videos' ? (
-          <>
-            <div className="video-art"><CirclePlay size={48} strokeWidth={1.65}/></div>
-            <div className="ln-chat"><b>Explorar</b><p>Cinema e biblioteca</p></div>
-            <div className="ln-rows">
-              <div><span><Search size={14}/> Pesquisar</span></div>
-              <div><span><Download size={14}/> Offline</span></div>
-            </div>
+            <div className="research-art"><Search size={46}/></div>
+            <div className="ln-chat"><b>Intelligence</b><p>Pesquisa documental</p></div>
+            <div className="ln-rows"><div>Fontes · Cronologia · PDF</div></div>
           </>
         ) : s === 'void' ? (
           <>
@@ -323,13 +303,13 @@ export function Launcher({ onOpen }: { onOpen: (s: AppSpace) => void }) {
     <motion.div className={'launcher' + (reduced ? ' ln-still' : '')} style={{ opacity: fade }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
       onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); } }}>
-      <motion.p className="ln-hint" style={{ opacity: chrome }}>{videoError ? 'Esta função requer o aplicativo Android atualizado.' : 'Arraste para trocar · toque para abrir'}</motion.p>
+      <motion.p className="ln-hint" style={{ opacity: chrome }}>Arraste para trocar · toque para abrir</motion.p>
       <div className="ln-stack" ref={stackRef}>
         {dims.W > 0 && ALL.map((s) => (
           <Card key={s} s={s} slot={base.indexOf(s)} deck={deck} dims={dims} reduced={reduced}
             going={leaving === s} other={!!leaving && leaving !== s}
             // back card lands first, the front one last and on top
-            entry={0.025 + (4 - base.indexOf(s)) * 0.045}
+            entry={0.025 + (ALL.length - 1 - base.indexOf(s)) * 0.045}
             onActivate={() => activate(s)}>
             {body(s)}
           </Card>

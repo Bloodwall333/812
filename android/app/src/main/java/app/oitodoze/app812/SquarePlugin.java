@@ -10,12 +10,6 @@ import java.io.File;
 
 @CapacitorPlugin(name="SquareMusic")
 public class SquarePlugin extends Plugin {
-    @PluginMethod public void console(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
-            getActivity().startActivity(new Intent(getActivity(),ConsoleActivity.class));
-            call.resolve();
-        });
-    }
     @PluginMethod public void open(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             try {
