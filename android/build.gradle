@@ -27,3 +27,12 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+allprojects {
+    repositories {
+        maven {
+            url = uri("https://jitpack.io")
+            content { includeGroupByRegex 'com[.]github[.](TeamNewPipe|MetrolistGroup).*' }
+        }
+    }
+}

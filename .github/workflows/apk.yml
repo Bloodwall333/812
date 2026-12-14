@@ -66,6 +66,9 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" --install "platforms;android-37" "platform-tools" > /dev/null || echo "AGP will fetch missing SDK parts"
 
+      - name: Square 2.13.0 • módulos nativos
+        run: bash scripts/square.sh
+
       - name: Dependências
         run: npm ci
 
