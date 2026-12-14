@@ -47,7 +47,7 @@ async function nav(p, name, fab) {
 
 try {
   const upgrade=await page({locale:'en-US'});
-  await upgrade.addInitScript(()=>localStorage.setItem('misanthropy.lang','en'));
+  await upgrade.addInitScript(()=>{localStorage.setItem('misanthropy.lang','en');localStorage.setItem('812.language.explicit.v2','en')});
   await upgrade.goto(url);await upgrade.waitForTimeout(1300);await enter(upgrade);
   check('upgrade com inglês legado abre em português',await upgrade.evaluate(()=>document.documentElement.lang==='pt-BR'&&localStorage.getItem('misanthropy.lang')==='pt'));
   await upgrade.context().close();
@@ -183,7 +183,7 @@ try {
   await p.getByRole('button',{name:'Abrir Casa'}).or(p.getByRole('button',{name:'Open Home'})).or(p.getByRole('button',{name:'Open Casa'})).first().click({position:{x:24,y:200}});
   await p.getByRole('button',{name:'Settings',exact:true}).or(p.getByRole('button',{name:'Ajustes',exact:true})).first().click();
   await p.getByRole('radio',{name:'Português',exact:true}).click();
-  await p.waitForFunction(()=>document.documentElement.lang==='pt-BR'&&localStorage.getItem('812.language.explicit.v2')==='pt');
+  await p.waitForFunction(()=>document.documentElement.lang==='pt-BR'&&localStorage.getItem('812.language.explicit.v3')==='pt');
   check('retorno ao português',await p.evaluate(()=>document.documentElement.lang==='pt-BR'));
   await p.context().close();
 

@@ -124,9 +124,9 @@ export function Training({ active }: { active: boolean }) {
 
       {/* stats — one quiet row */}
       <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 6, marginTop: 10 }}>
-        <div><div className="stat">{stats.streak}</div><div className="caption">sequência · rec. {stats.best}</div></div>
-        <div><div className="stat">{stats.week}<small>/{goal}</small></div><div className="caption">esta semana</div></div>
-        <div><div className="stat">{stats.matHours.toLocaleString(LOC)}<small>h</small></div><div className="caption">no tatame</div></div>
+        <div><div className="stat">{stats.streak}</div><div className="caption">Sequência · melhor {stats.best}</div></div>
+        <div><div className="stat">{stats.week}<small>/{goal}</small></div><div className="caption">Esta semana</div></div>
+        <div><div className="stat">{stats.hours.toLocaleString(LOC)}<small>h</small></div><div className="caption">Horas treinadas</div></div>
       </div>
 
       {/* months — big glass type over a color field */}

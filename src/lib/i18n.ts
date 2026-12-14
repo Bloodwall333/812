@@ -10,7 +10,7 @@
 export type Lang = 'pt' | 'en';
 export type LangPref = Lang | 'auto';
 const KEY = 'misanthropy.lang';
-const CHOICE = '812.language.explicit.v2';
+const CHOICE = '812.language.explicit.v3';
 
 export const langPref = (): LangPref => {
   try {
@@ -87,7 +87,7 @@ const EN: Record<string, string> = {
   'Branca': 'White', 'Cinza': 'Grey', 'Amarela': 'Yellow', 'Laranja': 'Orange', 'Verde': 'Green', 'Azul': 'Blue', 'Roxa': 'Purple', 'Marrom': 'Brown', 'Preta': 'Black', 'Coral': 'Coral', 'Vermelha': 'Red',
   'Leve': 'Light', 'Moderado': 'Moderate', 'Forte': 'Hard', 'Pesado': 'Heavy', 'Guerra': 'War',
   'dia seguido': 'day in a row', 'dias seguidos': 'days in a row', 'Sequência zerada': 'Streak reset', 'Registre o primeiro treino para começar a sequência': 'Log your first session to start the streak',
-  'Faixa': 'Belt', '· desde': '· since', 'sequência · rec.': 'streak · best', 'esta semana': 'this week', 'no tatame': 'on the mat', 'Limpar filtro': 'Clear filter',
+  'Faixa': 'Belt', '· desde': '· since', 'Sequência · melhor': 'Streak · best', 'Esta semana': 'This week', 'Horas treinadas': 'Hours trained', 'Limpar filtro': 'Clear filter',
   '· últimos 30 dias': '· last 30 days', 'Nenhum treino neste dia.': 'No training on this day.', 'Nenhum treino ainda.': 'No training yet.', 'Registrar neste dia': 'Log on this day',
   'Registrar treino': 'Log training', 'Tarefas de treino': 'Training tasks', 'Limpar concluídas?': 'Clear completed?', 'Limpar feitas': 'Clear done', 'Adicionar tarefa': 'Add task',
   'Ex.: drillar raspagem de gancho 50x': 'E.g. drill hook sweep 50x', 'Apagar tarefa': 'Delete task', 'Treino atualizado': 'Training updated', 'Editar treino': 'Edit training',
