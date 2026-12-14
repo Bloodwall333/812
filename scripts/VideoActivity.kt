@@ -240,7 +240,7 @@ class VideoActivity : ComponentActivity() {
                 }
             }
             if(!full){
-                if(page==3) Mirror(Modifier.weight(1f).fillMaxWidth()){page=0}
+                if(page==3) Mirror(Modifier.weight(1f).fillMaxWidth(),{page=0},{find("$it trailer oficial")})
                 else {
                 val list=androidx.compose.foundation.lazy.rememberLazyListState()
                 LaunchedEffect(term,page,retry){list.scrollToItem(0)}
@@ -392,13 +392,79 @@ class VideoActivity : ComponentActivity() {
         AndroidView(factory={web},modifier=Modifier.fillMaxSize())
     }
 
-    // Mobile category paths shared by the master and beta Flutter clients.
+    private data class Title(val name:String,val year:String,val poster:String?,val id:String?=null)
+
+    private fun catalog(section:Int,q:String):List<Title>{
+        val types=when(section){1->listOf("movie");2->listOf("series");else->listOf("movie","series")}
+        val suffix=if(q.isBlank()) "" else "/search="+Uri.encode(q)
+        return types.flatMap { type->
+            val path="https://v3-cinemeta.strem.io/catalog/$type/top$suffix.json"
+            val key="catalog45.$type"
+            val raw=runCatching {
+                val conn=java.net.URL(path).openConnection() as java.net.HttpURLConnection
+                try{
+                    conn.connectTimeout=3500;conn.readTimeout=4500
+                    val data=conn.inputStream.bufferedReader().use{it.readText()}
+                    val arr=JSONObject(data).getJSONArray("metas")
+                    if(q.isBlank() && arr.length()>0 && data.length<500000) library.edit().putString(key,data).apply()
+                    arr
+                }finally{conn.disconnect()}
+            }.getOrNull() ?: (if(q.isBlank()) library.getString(key,null)?.let{JSONObject(it).optJSONArray("metas")} else null)
+            (0 until minOf(raw?.length()?:0,35)).mapNotNull {i->
+                val o=raw?.optJSONObject(i)?:return@mapNotNull null
+                val name=o.optString("name").trim()
+                if(name.isEmpty()) null else Title(name,(if(type=="movie") "Filme" else "Série")+" · "+o.optString("releaseInfo"),o.optString("poster").takeIf{it.startsWith("https://")})
+            }
+        }.distinctBy{it.name to it.year}
+    }
+
     @android.annotation.SuppressLint("SetJavaScriptEnabled")
-    @Composable private fun Mirror(modifier:Modifier,close:()->Unit){
-        var section by remember {mutableIntStateOf(0)}
+    @Composable private fun Mirror(modifier:Modifier,close:()->Unit,trailers:(String)->Unit){
+        var section by rememberSaveable {mutableIntStateOf(0)}
+        var draft by rememberSaveable {mutableStateOf("")}
+        var query by rememberSaveable {mutableStateOf("")}
         var retry by remember {mutableIntStateOf(0)}
+        var watch by remember {mutableStateOf<String?>(null)}
+        val focus=LocalFocusManager.current
+        fun submit(text:String){focus.clearFocus();watch=null;draft=text;query=text.trim();retry++}
+        Column(modifier){
+            Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.weight(1f).filmGlass().padding(start=14.dp),verticalAlignment=Alignment.CenterVertically){
+                    BasicTextField(draft,{draft=it.take(120)},Modifier.weight(1f).padding(vertical=12.dp),singleLine=true,
+                        textStyle=TextStyle(color=white,fontSize=16.sp),cursorBrush=SolidColor(white),
+                        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+                        keyboardActions=KeyboardActions(onSearch={submit(draft)}),
+                        decorationBox={inner->if(draft.isEmpty())Text("Buscar filmes e séries",color=dim,fontSize=14.sp);inner()})
+                    if(draft.isNotEmpty()) IconButton(onClick={submit("")}){Icon(PhosphorIcons.Regular.X,"Limpar",tint=white)}
+                    IconButton(onClick={submit(draft)}){Icon(PhosphorIcons.Regular.MagnifyingGlass,"Buscar no Cinema",tint=white)}
+                }
+                TextButton(onClick=close){Text("Sair",color=white)}
+            }
+            Row(Modifier.fillMaxWidth().filmGlass().padding(4.dp)){
+                listOf("Início","Filmes","Séries").forEachIndexed {i,text->
+                    Box(Modifier.weight(1f).clip(CircleShape).background(if(i==section)white.copy(alpha=.16f) else Color.Transparent).clickable{section=i;submit("")}.padding(vertical=10.dp),contentAlignment=Alignment.Center){
+                        Text(text,color=if(i==section) white else dim,fontSize=14.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            key(section,query,retry,watch){
+                MirrorPage(Modifier.weight(1f).fillMaxWidth(),section,query,watch,{retry++},{watch=it},{submit(it)},trailers){
+                    when{watch!=null->watch=null;query.isNotEmpty()->submit("");else->close()}
+                }
+            }
+        }
+    }
+
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    @Composable private fun MirrorPage(modifier:Modifier,section:Int,query:String,watch:String?,refresh:()->Unit,play:(String)->Unit,search:(String)->Unit,trailers:(String)->Unit,back:()->Unit){
         var error by remember {mutableStateOf<String?>(null)}
         var loading by remember {mutableStateOf(true)}
+        var results by remember {mutableStateOf<List<Title>?>(null)}
+        var alternative by remember {mutableStateOf<List<Title>?>(null)}
+        var generation by remember {mutableIntStateOf(0)}
+        val scope=rememberCoroutineScope()
+        fun fail(reason:String){error=reason;loading=false}
         var overlay by remember {mutableStateOf<android.view.View?>(null)}
         var callback by remember {mutableStateOf<android.webkit.WebChromeClient.CustomViewCallback?>(null)}
         fun dismiss(){val old=callback;callback=null;overlay=null;old?.onCustomViewHidden()}
@@ -415,7 +481,37 @@ class VideoActivity : ComponentActivity() {
                         val u=r.url
                         return u.scheme!="https" || (r.isForMainFrame && u.host !in setOf("net50.cc","userver.net50.cc","a.netfree2.cc","netmirror.app","netmirror.com"))
                     }
-                    override fun onPageFinished(v:android.webkit.WebView,url:String){loading=false}
+                    override fun onPageStarted(v:android.webkit.WebView,url:String,icon:android.graphics.Bitmap?){
+                        generation++;loading=true;error=null
+                    }
+                    override fun onPageFinished(v:android.webkit.WebView,url:String){
+                        val current=generation
+                        scope.launch {
+                            delay(1200)
+                            if(current!=generation || error!=null) return@launch
+                            val json=Uri.parse(url).path?.endsWith("/search.php")==true
+                            val script=if(json) "document.body.innerText" else
+                                """Boolean(document.querySelector('video,iframe,[data-post],input,button') || Array.from(document.images).some(i=>i.naturalWidth>70) || document.body.innerText.trim().length>25)"""
+                            v.evaluateJavascript(script){value->
+                                if(current!=generation || error!=null)return@evaluateJavascript
+                                if(json){
+                                    val rows=runCatching{
+                                        val body=org.json.JSONTokener(value).nextValue() as String
+                                        val arr=JSONObject(body).getJSONArray("searchResult")
+                                        (0 until minOf(arr.length(),80)).mapNotNull{i->
+                                            val item=arr.optJSONObject(i)?:return@mapNotNull null
+                                            val id=item.optString("id")
+                                            val name=item.optString("t")
+                                            if(!id.matches(Regex("[a-zA-Z0-9_-]{1,80}")) || name.isBlank()) null
+                                            else Title(name,item.optString("y"),null,id)
+                                        }
+                                    }.getOrNull()
+                                    if(rows.isNullOrEmpty())fail(if(rows==null)"Pesquisa indisponível no NetMirror" else "Nenhum resultado no NetMirror")
+                                    else {results=rows;loading=false}
+                                }else if(value=="true")loading=false else fail("O NetMirror retornou uma página vazia")
+                            }
+                        }
+                    }
                     override fun onReceivedError(v:android.webkit.WebView,r:android.webkit.WebResourceRequest,e:android.webkit.WebResourceError){
                         if(r.isForMainFrame){error="Falha de conexão com o NetMirror";loading=false}
                     }
@@ -430,32 +526,54 @@ class VideoActivity : ComponentActivity() {
             }
         }
         DisposableEffect(web){onDispose{dismiss();web.stopLoading();web.webChromeClient=null;web.destroy()}}
-        LaunchedEffect(section,retry){
-            loading=true;error=null
-            val path=listOf("home","movies","series")[section]
-            web.loadUrl("https://net50.cc/mobile/$path?app=1")
-        }
-        BackHandler{when{overlay!=null->dismiss();web.canGoBack()->{error=null;web.goBack()};else->close()}}
-        Column(modifier){
-            Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-                Text("Misanthropy",Modifier.weight(1f),color=white,fontWeight=FontWeight.Bold,fontSize=23.sp)
-                TextButton(onClick={retry++}){Text("Atualizar")}
-                IconButton(onClick=close,modifier=Modifier.filmGlass()){Icon(PhosphorIcons.Regular.X,"Fechar")}
+        LaunchedEffect(web){
+            val path=when{
+                watch!=null->"watch/$watch"
+                query.isNotBlank()->"search.php?s="+Uri.encode(query)+"&t="+System.currentTimeMillis()/1000
+                else->listOf("home","movies","series")[section]+"?app=1"
             }
-            Row(Modifier.fillMaxWidth().filmGlass().padding(4.dp)){
-                listOf("Início","Filmes","Séries").forEachIndexed {i,text->
-                    Box(Modifier.weight(1f).clip(CircleShape).background(if(i==section)white.copy(alpha=.16f) else Color.Transparent).clickable{section=i}.padding(vertical=10.dp),contentAlignment=Alignment.Center){
-                        Text(text,color=if(i==section) white else dim,fontSize=14.sp)
+            web.loadUrl("https://net50.cc/mobile/$path")
+        }
+        LaunchedEffect(generation,loading){
+            if(loading){delay(9500);if(loading){web.stopLoading();fail("O NetMirror demorou para responder")}}
+        }
+        LaunchedEffect(error){
+            if(error!=null && watch==null) alternative=withContext(Dispatchers.IO){catalog(section,query)}
+        }
+        BackHandler{when{overlay!=null->dismiss();web.canGoBack() && error==null->web.goBack();else->back()}}
+        Box(modifier.clip(RoundedCornerShape(20.dp))){
+            AndroidView(factory={web},modifier=Modifier.fillMaxSize())
+            if(loading && error==null) Column(Modifier.fillMaxSize().background(Color.Black).padding(16.dp)){
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Consultando o NetMirror…",Modifier.padding(top=14.dp),color=dim)
+            }
+            if(error!=null || results!=null) LazyColumn(Modifier.fillMaxSize().background(Color.Black),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                item{
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Text(error ?: "NetMirror",Modifier.weight(1f),color=white,fontWeight=FontWeight.Bold)
+                        TextButton(onClick=refresh){Text("Atualizar")}
+                    }
+                    if(watch!=null) TextButton(onClick=back){Text("Voltar aos resultados")}
+                    if(query.isNotBlank()) TextButton(onClick={trailers(query)}){Text("Ver trailers no YouTube")}
+                    if(error!=null && watch==null){
+                        Text("Catálogo alternativo · Cinemeta",color=dim,fontSize=13.sp)
+                        if(alternative==null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else if(alternative.isNullOrEmpty())Text("Sem títulos disponíveis. Confira a conexão ou tente outra busca.",color=dim)
                     }
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(22.dp))){
-                AndroidView(factory={web},modifier=Modifier.fillMaxSize())
-                if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                error?.let {msg->Box(Modifier.fillMaxSize().background(surface),contentAlignment=Alignment.Center){
-                    TextButton(onClick={retry++}){Text("$msg · Tentar novamente")}
-                }}
+                items(results ?: alternative.orEmpty()){t->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(surface).clickable{
+                        if(t.id!=null)play(t.id) else search(t.name)
+                    }.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+                        if(t.poster!=null) AsyncImage(model=t.poster,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.padding(end=12.dp).width(64.dp).height(92.dp).clip(RoundedCornerShape(10.dp)))
+                        Column(Modifier.weight(1f)){
+                            Text(t.name,color=white,fontWeight=FontWeight.Bold)
+                            Text(t.year,color=dim,fontSize=13.sp)
+                            Text(if(t.id!=null)"Abrir no NetMirror" else "Buscar no NetMirror",color=white,fontSize=12.sp)
+                        }
+                        if(t.id==null)TextButton(onClick={trailers(t.name)}){Text("Trailer")}
+                    }
+                }
             }
         }
         overlay?.let {view->

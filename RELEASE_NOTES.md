@@ -1,5 +1,5 @@
-# Misanthropy 1.0.44
+# Misanthropy 1.0.45
 
-- Vídeos abre em tela cheia ao girar o aparelho ou tocar em Ampliar. Voltar sai da tela cheia.
-- Removido o botão que cobria os controles do YouTube.
-- Cinema integra a navegação web do NetMirror com Início, Filmes e Séries. A disponibilidade depende do serviço externo.
+- Cinema ganha busca própria por filmes e séries, com resultados em lista.
+- Páginas vazias, falhas e demora do NetMirror passam a mostrar opções de recuperação.
+- Cinemeta oferece informações alternativas de catálogo. Trailers são pesquisados separadamente no YouTube.

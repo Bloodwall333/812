@@ -29,3 +29,34 @@ if ! adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResum
   adb logcat -d | grep -E 'Uncaught|ANR in|WebViewFactory|Failed to load module' | tail -15 || true
   exit 1
 fi
+
+# Check the native Cinema UI with both networks disabled on the disposable emulator.
+adb shell cmd connectivity airplane-mode enable
+python3 - <<'PY'
+import subprocess as sp,time,re,xml.etree.ElementTree as ET
+def adb(*args):
+    return sp.check_output(["adb","shell",*args],timeout=25)
+def find(label,tap=False):
+    for _ in range(4):
+        time.sleep(2)
+        adb("uiautomator","dump","/sdcard/cinema.xml")
+        root=ET.fromstring(adb("cat","/sdcard/cinema.xml"))
+        for node in root.iter("node"):
+            if label in (node.get("text","")+node.get("content-desc","")):
+                if tap:
+                    x,y,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
+                    adb("input","tap",str((x+r)//2),str((y+b)//2))
+                print("Cinema OK",label)
+                return
+    raise AssertionError((label,[n.get("text") for n in root.iter("node") if n.get("text")][:20]))
+find("Cinema",True)
+time.sleep(11)
+find("Buscar filmes e séries",True)
+adb("input","text","Matrix")
+adb("input","keyevent","66")
+time.sleep(11)
+find("Matrix")
+find("Atualizar")
+find("Ver trailers")
+PY
+adb shell cmd connectivity airplane-mode disable
