@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 adb install "$1"
+adb shell pm grant app.oitodoze.app812 android.permission.POST_NOTIFICATIONS
 for run in 1 2; do
   adb shell am force-stop app.oitodoze.app812
   adb logcat -c
@@ -12,29 +13,19 @@ for run in 1 2; do
 done
 
 # Exercise the non-exported activity through the launcher on a clean install.
-adb shell uiautomator dump /sdcard/deck.xml >/dev/null
-adb exec-out cat /sdcard/deck.xml > deck.xml
-python3 - <<'PY'
-import re,subprocess,xml.etree.ElementTree as ET,time
-def tap(x,y):
-    subprocess.run(['adb','shell','input','tap',str(int(x)),str(int(y))],check=True)
-nodes=list(ET.parse('deck.xml').iter('node'))
-def bounds(node):
-    return list(map(int,re.findall(r'\d+',node.get('bounds',''))))
-button=next((node for node in nodes if 'Mostrar Vídeos' in (node.get('content-desc','')+node.get('text',''))),None)
-if button is not None:
-    x,y,r,b=bounds(button)
-    tap((x+r)/2,(y+b)/2)
-else:
-    # Default emulator density and the pill row centre, 54dp above the bottom inset.
-    wm=subprocess.check_output(['adb','shell','wm','size']).decode()
-    w,h=map(int,re.findall(r'(\d+)x(\d+)',wm)[-1])
-    dp=int(re.findall(r'\d+',subprocess.check_output(['adb','shell','wm','density']).decode())[-1])/160
-    tap(w/2+40*dp,h-100*dp)
-time.sleep(1)
-w,h=map(int,re.findall(r'(\d+)x(\d+)',subprocess.check_output(['adb','shell','wm','size']).decode())[-1])
-tap(w*.63,h*.56)
-PY
-sleep 7
+# One swipe to the previous card on the default deck, independent of nav bar insets.
+size=$(adb shell wm size | tr -d '\r' | tail -1 | awk '{print $NF}')
+w=${size%x*}
+h=${size#*x}
+adb shell input swipe "$((w*3/4))" "$((h/2))" "$((w/4))" "$((h/2))" 480
+sleep 3
+adb shell input tap "$((w*63/100))" "$((h/2))"
+sleep 8
 adb logcat -b crash -d | tail -70
-adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*VideoActivity'
+adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity)' || true
+if ! adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*VideoActivity'; then
+  adb shell uiautomator dump /sdcard/deck.xml || true
+  adb exec-out cat /sdcard/deck.xml | grep -oE '(text|content-desc)="[^"]+"' | head -35 || true
+  adb logcat -d | grep -E 'Uncaught|ANR in|WebViewFactory|Failed to load module' | tail -15 || true
+  exit 1
+fi
