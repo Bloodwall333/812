@@ -46,7 +46,7 @@ export function Osint({ active }: { active: boolean }) {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [findings, setFindings] = useState<Finding[]>([]);
-  const [graph, setGraph] = useState<TreeStructure>(EMPTY);
+  const [graph, setGraph] = useState<Graph>(EMPTY);
   const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [view, setView] = useState<'res' | 'graph'>('res');
@@ -224,7 +224,7 @@ const GLYPH: Partial<Record<EntityType, typeof Globe>> = {
 
 function GraphView({ graph: full, active, pos, onSelect }: { graph: Graph; active: boolean; pos: Map<string, { x: number; y: number }>; onSelect: (e: Entity) => void }) {
   const [hide, setHide] = useState<Set<EntityType>>(() => new Set());
-  const graph = useMemo<TreeStructure>(() => {
+  const graph = useMemo<Graph>(() => {
     if (!hide.size) return full;
     const nodes = full.nodes.filter((n) => n.data?.root || !hide.has(n.type)), ids = new Set(nodes.map((n) => n.id));
     return { ...full, nodes, edges: full.edges.filter(([a, b]) => ids.has(a) && ids.has(b)) };
