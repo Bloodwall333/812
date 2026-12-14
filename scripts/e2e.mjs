@@ -180,8 +180,10 @@ try {
   check('nome digitado permanece em português',await p.locator('#pane-home h1 [translate=no]').textContent()==='Comentários');
   check('canal beta persistiu após reload',await p.evaluate(()=>localStorage.getItem('812.update.channel')==='beta'));
   check('persistência do laboratório após reload',await p.evaluate(()=>document.documentElement.dataset.glassLevel==='solid'));
-  await p.evaluate(()=>localStorage.setItem('misanthropy.lang','pt'));
-  await p.reload();await p.waitForTimeout(1300);
+  await p.getByRole('button',{name:'Abrir Casa'}).or(p.getByRole('button',{name:'Open Home'})).or(p.getByRole('button',{name:'Open Casa'})).first().click({position:{x:24,y:200}});
+  await p.getByRole('button',{name:'Settings',exact:true}).or(p.getByRole('button',{name:'Ajustes',exact:true})).first().click();
+  await p.getByRole('radio',{name:'Português',exact:true}).click();
+  await p.waitForFunction(()=>document.documentElement.lang==='pt-BR'&&localStorage.getItem('812.language.explicit.v2')==='pt');
   check('retorno ao português',await p.evaluate(()=>document.documentElement.lang==='pt-BR'));
   await p.context().close();
 
