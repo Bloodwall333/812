@@ -9,7 +9,8 @@ import { askNotifications, notificationsAllowed } from '../lib/reminders';
 import { fullDate } from '../lib/date';
 import type { Reminders as RemindersT } from '../lib/store';
 import { perfStats, perfTier, setTier } from '../lib/perf';
-import { currentVersion } from '../lib/updater';
+import { currentVersion,updateChannel,setUpdateChannel,type Channel } from '../lib/updater';
+import { VersionNews } from '../components/VersionNews';
 import { getState, replaceState, update, useSaveError, useStore } from '../lib/store';
 import { pl } from '../lib/text';
 import { ActivityBotSheet } from '../components/ActivityBot';
@@ -87,6 +88,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <div className="group">
         <PerfRow />
         <VersionRow />
+        <ChannelRow />
+        <VersionNews manual />
       </div>
 
       <label className="lbl">Integrações</label>
@@ -295,4 +298,9 @@ function VersionRow() {
       <span className="grow"><div className="title">Procurar atualização</div><div className="sub">Misanthropy v{v || '…'}</div></span>
     </button>
   );
+}
+
+function ChannelRow(){
+ const [channel,setChannel]=useState(updateChannel);
+ return <div className="row" style={{display:'block'}}><div className="title">Canal de atualização</div><div role="radiogroup" aria-label="Canal de atualização" style={{display:'flex',gap:6,margin:'10px 0'}}>{(['stable','beta'] as Channel[]).map(c=><button key={c} role="radio" aria-checked={channel===c} className={'pill'+(channel===c?' on':'')} onClick={()=>{setUpdateChannel(c);setChannel(c);}}>{c==='stable'?'Estável':'Beta'}</button>)}</div><p className="footnote">Beta recebe a versão após os testes automáticos; Estável só depois de promovida.</p></div>;
 }

@@ -75,6 +75,8 @@ export function UpdateCard() {
     const t = setTimeout(() => check(), 500);
     const manual = () => check(true, true);
     window.addEventListener('update:check', manual);
+    const channelChanged=()=>{if(['download','verify','install','permission'].includes(phaseRef.current))return;relRef.current=null;setRel(null);void check(true,true);};
+    window.addEventListener('update:channel',channelChanged);
     const subs: Promise<{ remove: () => void }>[] = [];
     if (isNative) {
       subs.push(CapApp.addListener('resume', () => {
@@ -93,7 +95,7 @@ export function UpdateCard() {
         }
       }));
     }
-    return () => { clearTimeout(t); window.removeEventListener('update:check', manual); subs.forEach((p) => p.then((s) => s.remove()).catch(() => {})); };
+    return () => { clearTimeout(t); window.removeEventListener('update:check', manual);window.removeEventListener('update:channel',channelChanged); subs.forEach((p) => p.then((s) => s.remove()).catch(() => {})); };
   }, [check, install, toast, show]);
 
   const later = () => {
@@ -167,6 +169,7 @@ export function UpdateCard() {
                       <span className="tag" style={{ height: 20, padding: '0 8px', gap: 4, fontSize: 11, background: 'rgba(255,255,255,.12)', color: 'rgba(235,235,245,.75)' }}>
                         <ShieldCheck size={12} />assinada
                       </span>
+                      {rel.prerelease&&<span className="tag" translate="no">beta</span>}
                     </div>
                   </div>
                 </div>

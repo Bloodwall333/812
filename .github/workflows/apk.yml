@@ -232,7 +232,7 @@ jobs:
 
       - name: Notas da versão
         run: |
-          { cat RELEASE_NOTES.md; echo; echo "APK assinado e verificado (apksigner v2/v3 + zipalign + SHA-256). O app avisa e instala sozinho; ou baixe o \`.apk\` abaixo."; } > release-body.md
+          cp RELEASE_NOTES.md release-body.md
 
       - uses: actions/upload-artifact@v4
         with:

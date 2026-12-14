@@ -140,10 +140,13 @@ try {
   await p.locator('.ds-lab').screenshot({path:'out/design-glass-lab.png'});
   await p.locator('#ds-level').selectOption('solid');
   check('vidro sem blur aplicado',await p.evaluate(()=>document.documentElement.dataset.glassLevel==='solid'));
+  await p.getByRole('radio',{name:'Beta',exact:true}).click();
+  check('canal beta salvo',await p.evaluate(()=>localStorage.getItem('812.update.channel')==='beta'));
   await p.getByRole('radio',{name:'English',exact:true}).click();
   await p.waitForLoadState('domcontentloaded');
   await p.waitForTimeout(1300);
   check('preferência de idioma após reload',await p.evaluate(()=>document.documentElement.lang==='en'&&localStorage.getItem('misanthropy.lang')==='en'));
+  check('canal beta persistiu após reload',await p.evaluate(()=>localStorage.getItem('812.update.channel')==='beta'));
   check('persistência do laboratório após reload',await p.evaluate(()=>document.documentElement.dataset.glassLevel==='solid'));
   await p.evaluate(()=>localStorage.setItem('misanthropy.lang','pt'));
   await p.reload();await p.waitForTimeout(1300);

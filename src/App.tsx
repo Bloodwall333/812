@@ -1,3 +1,4 @@
+import { VersionNews } from './components/VersionNews';
 import {metric,square} from './lib/monitor';
 import { DesignState, OfflineNotice } from './components/DesignSystem';
 import { App as CapApp } from '@capacitor/app';
@@ -340,6 +341,7 @@ export default function App() {
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />
+      <VersionNews />
         <SaveErrorWatch />
         <SystemBridge go={go} />
         <SocialBridge go={go} />

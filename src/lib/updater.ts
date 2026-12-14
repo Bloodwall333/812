@@ -5,7 +5,16 @@ import { LOC } from './i18n';
 
 /** GitHub Releases is the update channel: tag v1.0.N ⇔ versionCode N. */
 export const REPO = 'Bloodwall333/812';
-const API = `https://api.github.com/repos/${REPO}/releases/latest`;
+const API = `https://api.github.com/repos/${REPO}/releases`;
+const CHANNEL_KEY = '812.update.channel';
+export type Channel = 'stable' | 'beta';
+export function updateChannel(): Channel { try { return localStorage.getItem(CHANNEL_KEY)==='beta'?'beta':'stable'; } catch { return 'stable'; } }
+export function setUpdateChannel(channel: Channel) {
+  if (channel===updateChannel()) return;
+  localStorage.setItem(CHANNEL_KEY,channel);
+  for(const k of [SNOOZE_KEY,CHECK_KEY,CACHE_KEY])localStorage.removeItem(k);
+  window.dispatchEvent(new Event('update:channel'));
+}
 const SNOOZE_KEY = '812.update.snooze';
 const SEEN_KEY = '812.update.seen';
 const CHECK_KEY = '812.update.checked';
@@ -51,6 +60,7 @@ export const Updater: UpdaterPlugin = isNative ? native : fake;
 export interface Release {
   build: number;
   version: string;
+  prerelease: boolean;
   notes: string[];
   apkUrl: string;
   apkSize: number;
@@ -87,29 +97,33 @@ export function parseNotes(body: string): string[] {
 interface GhAsset { name: string; browser_download_url: string; size: number }
 interface GhRelease { tag_name: string; body?: string; html_url: string; published_at: string; draft?: boolean; prerelease?: boolean; assets: GhAsset[] }
 
-export async function fetchLatest(): Promise<Release | null> {
-  const r = await http(API, { json: true, timeout: 10000, headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'app812-updater' } });
-  if (r.status !== 200) throw new Error(`GitHub ${r.status}`);
-  const g = r.data as GhRelease;
-  if (!g || g.draft || g.prerelease) return null;
-  const m = /^v?\d+\.\d+\.(\d+)$/.exec(g.tag_name ?? '');
-  const apk = g.assets?.find((a) => /\.apk$/i.test(a.name));
-  if (!m || !apk || !/^https:\/\/github\.com\//.test(apk.browser_download_url)) return null;
-  const sha = g.assets.find((a) => a.name === apk.name + '.sha256');
-  return {
-    build: parseInt(m[1], 10),
-    version: g.tag_name.replace(/^v/, ''),
-    notes: parseNotes(g.body ?? ''),
-    apkUrl: apk.browser_download_url,
-    apkSize: apk.size,
-    shaUrl: sha?.browser_download_url,
-    pageUrl: g.html_url,
-    date: g.published_at,
-  };
+export function pickRelease(list: unknown, channel: Channel): Release | null {
+  if (!Array.isArray(list)) return null;
+  const releases: Release[]=[];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const g=item as GhRelease;
+    if (g.draft || (channel !== 'beta' && g.prerelease)) continue;
+    const m=/^v?1\.0\.(\d+)$/.exec(g.tag_name??'');
+    if (!m || !Array.isArray(g.assets)) continue;
+    const build=Number(m[1]);
+    if (!Number.isSafeInteger(build) || build<=0) continue;
+    const apk=g.assets.find(a=>a && typeof a.name==='string' && /\.apk$/i.test(a.name) && typeof a.browser_download_url==='string' && a.browser_download_url.startsWith('https://github.com/'+REPO+'/releases/download/') && Number.isFinite(a.size) && a.size>0);
+    if (!apk) continue;
+    const sha=g.assets.find(a=>a?.name===apk.name+'.sha256' && typeof a.browser_download_url==='string' && a.browser_download_url.startsWith('https://github.com/'+REPO+'/releases/download/'));
+    releases.push({build,version:g.tag_name.replace(/^v/,''),prerelease:!!g.prerelease,notes:parseNotes(typeof g.body==='string'?g.body:''),apkUrl:apk.browser_download_url,apkSize:apk.size,shaUrl:sha?.browser_download_url,pageUrl:typeof g.html_url==='string'?g.html_url:'https://github.com/'+REPO+'/releases',date:g.published_at??''});
+  }
+  return releases.sort((a,b)=>b.build-a.build)[0]??null;
 }
 
-function offerable(rel: Release | null, cur: { build: number }, force: boolean): Release | null {
-  if (!rel || !(rel.build > cur.build) || cur.build === 0) return null;
+export async function fetchLatest(channel=updateChannel()): Promise<Release | null> {
+  const r=await http(API+(channel==='beta'?'?per_page=15':'/latest'),{json:true,timeout:8000,headers:{Accept:'application/vnd.github+json','User-Agent':'app812-updater'}});
+  if(r.status!==200)throw new Error('GitHub '+r.status);
+  return pickRelease(channel==='beta'?r.data:[r.data],channel);
+}
+
+export function offerable(rel: Release | null, cur: { build: number }, force: boolean): Release | null {
+  if (!rel || (updateChannel()==='stable' && rel.prerelease) || !(rel.build > cur.build) || cur.build === 0) return null;
   try {
     const s = JSON.parse(localStorage.getItem(SNOOZE_KEY) || 'null') as { build: number; until: number } | null;
     if (!force && s && s.build === rel.build && s.until > Date.now()) return null;
@@ -129,9 +143,11 @@ export async function cachedUpdate(): Promise<Release | null> {
 export async function checkForUpdate(force = false): Promise<Release | null> {
   const now = Date.now();
   if (!force && now - Number(localStorage.getItem(CHECK_KEY) || 0) < MIN_GAP_MS) return cachedUpdate();
-  const [cur, rel] = await Promise.all([currentVersion(), fetchLatest()]);
+  const channel=updateChannel();
+  const [cur, rel] = await Promise.all([currentVersion(), fetchLatest(channel)]);
+  if (channel!==updateChannel()) return null;
   localStorage.setItem(CHECK_KEY, String(now));
-  if (rel) localStorage.setItem(CACHE_KEY, JSON.stringify(rel));
+  if (rel) localStorage.setItem(CACHE_KEY, JSON.stringify(rel)); else localStorage.removeItem(CACHE_KEY);
   return offerable(rel, cur, force);
 }
 
