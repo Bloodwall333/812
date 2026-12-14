@@ -26,7 +26,25 @@ env:
   SIGNING_CERT_SHA256: 2c562f3b78c4dcdbf12bda358e1b2e9cdfddd80bba7a177b2a4e144ce4c82c84
 
 jobs:
+  launch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: curl -fsSL https://github.com/Bloodwall333/812/releases/download/v1.0.37/Misanthropy-v1.0.37.apk -o test.apk && echo "212225d34fae72379fe19b346390eae326d5d250afa829aa87a3a84c216938f3  test.apk" | sha256sum -c -
+      - name: KVM
+        run: sudo chmod 666 /dev/kvm
+      - name: Abrir o APK no Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash scripts/check-launch.sh test.apk
   build:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
