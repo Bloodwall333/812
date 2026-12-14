@@ -169,6 +169,11 @@ try {
   await p.waitForTimeout(1400);
   await enter(p);
   await nav(p, 'Música');
+  const query = p.getByLabel("Pesquisar músicas");
+  await query.fill("gorila roxo Matue");
+  await p.getByText("Gorilla Roxo",{exact:true}).first().click();
+  check("Gorilla Roxo abre dentro do app", (await p.locator(".mu-embed iframe").getAttribute("src"))?.includes("open.spotify.com/embed/track/0bV0LtjtZH76gD0ujPYS3n"));
+  await query.fill("");
   await p.getByText('Biblioteca', {exact:true}).first().click();
   const wav = Buffer.alloc(44 + 160000);
   wav.write('RIFF'); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);

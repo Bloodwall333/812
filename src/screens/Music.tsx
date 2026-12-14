@@ -1,3 +1,4 @@
+import { Catalogue } from './Catalogue';
 import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react';
 import {
   Check, ChevronDown, CloudOff, Download, GripVertical, Heart, HardDrive, ListMusic, ListPlus, Loader2, MoreHorizontal, Pause, Play, Plus, Repeat, Repeat1,
@@ -94,6 +95,7 @@ export function Music({ active }: { active: boolean }) {
   const [tick, setTick] = useState(0);
   const likeIds = M.useLib((s) => s.likes);
   const offline = M.useLib((s) => s.offline);
+  const localHits=useMemo(()=>M.searchOffline(q),[q,offline]);
   const online = M.useLib((s) => s.online);
   const recent = useMemo(() => { const seen = new Set<string>(); return M.history().filter((p) => !seen.has(p.id) && seen.add(p.id)).map((p) => M.known(p.id)).filter(Boolean).slice(0, 20) as Track[]; }, [tick, offline]); // eslint-disable-line react-hooks/exhaustive-deps
   const liked = useMemo(() => likeIds.map(M.known).filter(Boolean) as Track[], [likeIds, offline]);
@@ -121,10 +123,11 @@ export function Music({ active }: { active: boolean }) {
     let stale = false;
     setBusy(false); setRes(null); setErr('');
     if (!t) return;
+    if (/^(https?:|spotify:)/i.test(t)) return;
     const h = setTimeout(async () => {
       setBusy(true);
       try { const result=await M.search(t); if(!stale)setRes(result); }
-      catch { if(!stale){setRes({local:M.searchOffline(t), artists:[], tracks:[]}); setErr('Audius indisponível. Exibindo a biblioteca local.')} }
+      catch { if(!stale){setRes({local:M.searchOffline(t), artists:[], tracks:[]}); setErr('Audius indisponível.')} }
       finally { if(!stale)setBusy(false); }
     }, 350);
     return () => {stale=true;clearTimeout(h)};
@@ -133,15 +136,16 @@ export function Music({ active }: { active: boolean }) {
 
   return (
     <div className="vd screen mu">
-      <header className="vd-head"><div><h1>Música</h1><p>Audius · biblioteca local · letras e efeitos</p></div></header>
+      <header className="vd-head"><div><h1>Música</h1><p>YouTube · Audius · prévias · biblioteca local</p></div></header>
       <OfflineBanner />
       <label className="vd-search"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Músicas, artistas, suas faixas…" enterKeyHint="search" aria-label="Pesquisar músicas" />
         {busy ? <Loader2 className="spin" size={16} /> : q && <button onClick={() => setQ('')} aria-label="Limpar"><X size={15} /></button>}</label>
+      {localHits.length>0 && <section className="mu-sec"><h3><HardDrive size={14}/> No aparelho</h3><List tracks={localHits}/></section>}
+      {q.trim() && <Catalogue key={q.trim()} query={q.trim()} active={active} />}
       {err && <p className="vd-err">{err}</p>}
       {q ? (
         res && (
           <>
-            {res.local.length > 0 && <section className="mu-sec"><h3><HardDrive size={14} /> No aparelho</h3><List tracks={res.local} /></section>}
             {res.artists.length > 0 && (
               <div className="mu-artists">{res.artists.map((a) => (
                 <button key={a.id} onClick={() => openArtist(a.id, a.name)}>
@@ -149,7 +153,7 @@ export function Music({ active }: { active: boolean }) {
                 </button>))}</div>
             )}
             {res.tracks.length > 0 && <List tracks={res.tracks} />}
-            {!res.tracks.length && !res.local.length && <p className="vd-empty">Nada encontrado para “{q}”.</p>}
+            {!res.tracks.length && !res.local.length && <p className="vd-empty">Sem resultados adicionais no Audius.</p>}
           </>
         )
       ) : (
