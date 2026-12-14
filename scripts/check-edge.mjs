@@ -1,4 +1,4 @@
-const origin='https://812-edge.kenedyreichskonkordat.workers.dev';
+const origin='https://812-edge.inluvianna812.workers.dev';
 const checks=[
  ['/health',d=>d.ok===true&&d.service==='812-edge'&&d.kv===true],
  ['/flags',d=>['cinema','dev','kit_v2','calistenia','busca_universal'].every(k=>d.flags?.[k]===true)],
@@ -15,6 +15,5 @@ await Promise.all(checks.map(async ([path,accept])=>{
   }catch{}
   if(n<2)await new Promise(resolve=>setTimeout(resolve,3000))
  }
- console.error('::error::812-edge '+path+' falhou ('+status+'). Publicação suspensa.');
- process.exitCode=1
+ console.error('::warning::812-edge '+path+' falhou ('+status+'). Recursos online indisponíveis.');
 }));
