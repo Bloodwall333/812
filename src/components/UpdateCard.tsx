@@ -1,7 +1,7 @@
 import { App as CapApp } from '@capacitor/app';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'motion/react';
-import { DownloadSimple as ArrowDownToLine } from '@phosphor-icons/react/DownloadSimple';
-import { ArrowClockwise as RotateCw } from '@phosphor-icons/react/ArrowClockwise';
+import { DownloadSimple } from '@phosphor-icons/react/DownloadSimple';
+import { ArrowClockwise } from '@phosphor-icons/react/ArrowClockwise';
 import { ShieldCheck } from '@phosphor-icons/react/ShieldCheck';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -192,10 +192,10 @@ export function UpdateCard() {
                   </motion.button>
                   <motion.button whileTap={{ scale: 0.96 }} className="btn-beige" disabled={busy}
                     onClick={() => (phase === 'permission' ? install() : phase === 'error' && downloaded.current ? install() : update())}>
-                    {phase === 'error' ? <><RotateCw size={17} /> Tentar de novo</>
+                    {phase === 'error' ? <><ArrowClockwise size={17} /> Tentar de novo</>
                       : phase === 'permission' ? <>Instalar</>
                       : busy ? <><span className="spin" style={{ width: 16, height: 16, borderRadius: 99, border: '2px solid rgba(40,28,10,.25)', borderTopColor: '#2a1d08' }} /> Atualizando</>
-                      : <><ArrowDownToLine size={17} /> Atualizar</>}
+                      : <><DownloadSimple size={17} /> Atualizar</>}
                   </motion.button>
                 </div>
 

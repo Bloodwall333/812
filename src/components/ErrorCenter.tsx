@@ -1,21 +1,21 @@
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { AnimatePresence, motion } from 'motion/react';
-import { WarningOctagon as AlertOctagon } from '@phosphor-icons/react/WarningOctagon';
+import { WarningOctagon } from '@phosphor-icons/react/WarningOctagon';
 import { Bug } from '@phosphor-icons/react/Bug';
-import { CheckCircle as CheckCircle2 } from '@phosphor-icons/react/CheckCircle';
+import { CheckCircle } from '@phosphor-icons/react/CheckCircle';
 import { Copy } from '@phosphor-icons/react/Copy';
 import { Database } from '@phosphor-icons/react/Database';
-import { DownloadSimple as Download } from '@phosphor-icons/react/DownloadSimple';
+import { DownloadSimple } from '@phosphor-icons/react/DownloadSimple';
 import { Gauge } from '@phosphor-icons/react/Gauge';
 import { HardDrive } from '@phosphor-icons/react/HardDrive';
 import { Hourglass } from '@phosphor-icons/react/Hourglass';
-import { Package as PackageX } from '@phosphor-icons/react/Package';
-import { Broadcast as RadioTower } from '@phosphor-icons/react/Broadcast';
-import { DeviceMobile as Smartphone } from '@phosphor-icons/react/DeviceMobile';
+import { Package } from '@phosphor-icons/react/Package';
+import { Broadcast } from '@phosphor-icons/react/Broadcast';
+import { DeviceMobile } from '@phosphor-icons/react/DeviceMobile';
 import { Clock } from '@phosphor-icons/react/Clock';
-import { Trash as Trash2 } from '@phosphor-icons/react/Trash';
-import { WifiSlash as WifiOff } from '@phosphor-icons/react/WifiSlash';
+import { Trash } from '@phosphor-icons/react/Trash';
+import { WifiSlash } from '@phosphor-icons/react/WifiSlash';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Sheet, spring, useToast } from '../glass/ui';
 import { clearReports, getReports, reportJson, subscribeIncidents, type ErrKind, type ErrReport } from '../lib/errors';
@@ -24,15 +24,15 @@ import { LOC } from '../lib/i18n';
 
 const LOOK: Record<ErrKind, { icon: ReactNode; color: string }> = {
   crash: { icon: <Bug size={18} />, color: '#FF453A' },
-  render: { icon: <AlertOctagon size={18} />, color: '#FF453A' },
+  render: { icon: <WarningOctagon size={18} />, color: '#FF453A' },
   promise: { icon: <Hourglass size={18} />, color: '#FF9F0A' },
   latency: { icon: <Clock size={18} />, color: '#FFD60A' },
-  network: { icon: <WifiOff size={18} />, color: '#FF9F0A' },
+  network: { icon: <WifiSlash size={18} />, color: '#FF9F0A' },
   freeze: { icon: <Gauge size={18} />, color: '#BF5AF2' },
-  realtime: { icon: <RadioTower size={18} />, color: '#64D2FF' },
+  realtime: { icon: <Broadcast size={18} />, color: '#64D2FF' },
   quota: { icon: <HardDrive size={18} />, color: '#FF9F0A' },
-  chunk: { icon: <PackageX size={18} />, color: '#64D2FF' },
-  native: { icon: <Smartphone size={18} />, color: '#FF9F0A' },
+  chunk: { icon: <Package size={18} />, color: '#64D2FF' },
+  native: { icon: <DeviceMobile size={18} />, color: '#FF9F0A' },
   storage: { icon: <Database size={18} />, color: '#FF453A' },
 };
 const look = (k: ErrKind) => LOOK[k] ?? LOOK.crash; // reports saved by a newer build may carry a kind we do not know
@@ -131,7 +131,7 @@ export function ErrorCenter() {
             style={{ left: '50%', right: 'auto', x: '-50%', maxWidth: 'calc(100vw - 24px)', padding: '7px 14px 7px 8px', gap: 8, borderRadius: 999 }}
             initial={{ y: -40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -30, opacity: 0, scale: 0.94 }} transition={spring}
             onClick={() => { setSel(fixed); setFixed(null); setOpen(true); }}>
-            <span className="err-ico" style={{ width: 28, height: 28, borderRadius: 99, color: HEALED, background: HEALED + '22' }}><CheckCircle2 size={17} /></span>
+            <span className="err-ico" style={{ width: 28, height: 28, borderRadius: 99, color: HEALED, background: HEALED + '22' }}><CheckCircle size={17} /></span>
             <span className="grow" style={{ minWidth: 0 }}><b>Corrigido automaticamente</b><small>{fixed.healed}</small></span>
           </motion.button>
         )}
@@ -163,13 +163,13 @@ export function ErrorCenter() {
               <div className="err-msg mono">{cur.message}</div>
               {cur.healed && (
                 <div className="err-msg" style={{ marginTop: 8, color: HEALED, display: 'flex', gap: 7, alignItems: 'center' }}>
-                  <CheckCircle2 size={15} /> {cur.healed}{cur.healedAt ? ` · ${when(cur.healedAt)}` : ''}
+                  <CheckCircle size={15} /> {cur.healed}{cur.healedAt ? ` · ${when(cur.healedAt)}` : ''}
                 </div>
               )}
             </div>
 
             <div className="err-actions">
-              <motion.button whileTap={{ scale: 0.96 }} className="cta" onClick={() => run(() => exportJson(`misanthropy-erro-${cur.id}.json`, json))}><Download size={17} /> Exportar JSON</motion.button>
+              <motion.button whileTap={{ scale: 0.96 }} className="cta" onClick={() => run(() => exportJson(`misanthropy-erro-${cur.id}.json`, json))}><DownloadSimple size={17} /> Exportar JSON</motion.button>
               <motion.button whileTap={{ scale: 0.96 }} className="pill big" onClick={() => run(() => navigator.clipboard.writeText(json), 'JSON copiado')}><Copy size={16} /> Copiar</motion.button>
             </div>
 
@@ -184,7 +184,7 @@ export function ErrorCenter() {
                 const l = look(r.kind);
                 return (
                   <button key={r.id} className={'err-row' + (r.id === cur.id ? ' on' : '')} onClick={() => { haptic.select(); setSel(r); }}>
-                    <span className="err-ico" style={{ color: r.healed ? HEALED : l.color, background: (r.healed ? HEALED : l.color) + '1f' }}>{r.healed ? <CheckCircle2 size={18} /> : l.icon}</span>
+                    <span className="err-ico" style={{ color: r.healed ? HEALED : l.color, background: (r.healed ? HEALED : l.color) + '1f' }}>{r.healed ? <CheckCircle size={18} /> : l.icon}</span>
                     <span className="grow"><b>{r.title}</b><small>{r.healed ? '✓ ' + r.healed : r.message}</small></span>
                     <span className="footnote mono">{when(r.at)}</span>
                   </button>
@@ -192,8 +192,8 @@ export function ErrorCenter() {
               })}
             </div>
             <div className="err-actions">
-              <button className="pill big" style={{ flex: 1 }} onClick={() => run(() => exportJson(`misanthropy-erros-${Date.now()}.json`, reportJson(list)))}><Download size={15} /> Exportar todos</button>
-              <button className="pill big danger" style={{ flex: 1 }} onClick={() => { clearReports(); setList([]); setSel(null); toast('Registro limpo'); }}><Trash2 size={15} /> Limpar</button>
+              <button className="pill big" style={{ flex: 1 }} onClick={() => run(() => exportJson(`misanthropy-erros-${Date.now()}.json`, reportJson(list)))}><DownloadSimple size={15} /> Exportar todos</button>
+              <button className="pill big danger" style={{ flex: 1 }} onClick={() => { clearReports(); setList([]); setSel(null); toast('Registro limpo'); }}><Trash size={15} /> Limpar</button>
             </div>
           </div>
         )}

@@ -1,9 +1,9 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
-import { MagnifyingGlass as Search } from '@phosphor-icons/react/MagnifyingGlass';
+import { MagnifyingGlass } from '@phosphor-icons/react/MagnifyingGlass';
 import { House } from '@phosphor-icons/react/House';
-import { ChatsCircle as MessagesSquare } from '@phosphor-icons/react/ChatsCircle';
-import { Planet as Orbit } from '@phosphor-icons/react/Planet';
-import { FolderSimple as FolderClosed } from '@phosphor-icons/react/FolderSimple';
+import { ChatsCircle } from '@phosphor-icons/react/ChatsCircle';
+import { Planet } from '@phosphor-icons/react/Planet';
+import { FolderSimple } from '@phosphor-icons/react/FolderSimple';
 import { Wrench } from '@phosphor-icons/react/Wrench';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { streak, todayKey } from '../lib/date';
@@ -259,7 +259,7 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
 
   const body = (s: Space) => (
     <>
-      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <MessagesSquare size={16} /> : s === 'intelligence' ? <Search size={16}/> : <Orbit size={16} />}<span>{LABEL[s]}</span></div>
+      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <ChatsCircle size={16} /> : s === 'intelligence' ? <MagnifyingGlass size={16}/> : <Planet size={16} />}<span>{LABEL[s]}</span></div>
       <div className="ln-body">
         {s === 'casa' ? (
           <>
@@ -274,7 +274,7 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
           </>
         ) : s === 'intelligence' ? (
           <>
-            <div className="research-art"><Search size={46}/></div>
+            <div className="research-art"><MagnifyingGlass size={46}/></div>
             <div className="ln-chat"><b>Intelligence</b><p>Pesquisa documental</p></div>
             <div className="ln-rows"><div>Fontes · Cronologia · PDF</div></div>
           </>
@@ -286,7 +286,7 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
             </div>
             <div className="ln-rows">
               <div><span><Wrench size={13} /> Ferramentas</span><b>35</b></div>
-              <div><span><FolderClosed size={13} /> Arquivos</span><b>pronto</b></div>
+              <div><span><FolderSimple size={13} /> Arquivos</span><b>pronto</b></div>
             </div>
           </>
         ) : (

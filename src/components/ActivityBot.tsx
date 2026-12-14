@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Robot as Bot } from '@phosphor-icons/react/Robot';
-import { ArrowSquareOut as ExternalLink } from '@phosphor-icons/react/ArrowSquareOut';
+import { Robot } from '@phosphor-icons/react/Robot';
+import { ArrowSquareOut } from '@phosphor-icons/react/ArrowSquareOut';
 import { Eye } from '@phosphor-icons/react/Eye';
-import { EyeSlash as EyeOff } from '@phosphor-icons/react/EyeSlash';
-import { ArrowsClockwise as RefreshCw } from '@phosphor-icons/react/ArrowsClockwise';
-import { PaperPlaneTilt as Send } from '@phosphor-icons/react/PaperPlaneTilt';
-import { LinkBreak as Unlink } from '@phosphor-icons/react/LinkBreak';
+import { EyeSlash } from '@phosphor-icons/react/EyeSlash';
+import { ArrowsClockwise } from '@phosphor-icons/react/ArrowsClockwise';
+import { PaperPlaneTilt } from '@phosphor-icons/react/PaperPlaneTilt';
+import { LinkBreak } from '@phosphor-icons/react/LinkBreak';
 import { GlassSwitch, Sheet, useConfirm, useToast } from '../glass/ui';
 import { haptic, openUrl } from '../lib/native';
 import { useStore } from '../lib/store';
@@ -62,7 +62,7 @@ export function ActivityBotSheet({ open, onClose }: { open: boolean; onClose: ()
     <Sheet open={open} onClose={onClose} title="Bot de atividade" height="full" solid>
       <div className="ab">
         <div className="ab-hero">
-          <div className="ab-hero-icon"><Bot size={26} /></div>
+          <div className="ab-hero-icon"><Robot size={26} /></div>
           <div>
             <div className="ab-hero-title">Seu feed ao vivo no Telegram</div>
             <div className="ab-hero-sub">
@@ -80,7 +80,7 @@ export function ActivityBotSheet({ open, onClose }: { open: boolean; onClose: ()
                 {linked ? (status.enabled === false ? 'Vinculado · pausado' : 'Vinculado') : 'Falta o chat'}
                 {status.bot_username && (
                   <button type="button" className="ab-link" onClick={() => openUrl('https://t.me/' + status.bot_username)}>
-                    @{status.bot_username} <ExternalLink size={12} />
+                    @{status.bot_username} <ArrowSquareOut size={12} />
                   </button>
                 )}
               </div>
@@ -99,14 +99,14 @@ export function ActivityBotSheet({ open, onClose }: { open: boolean; onClose: ()
             <div className="ab-actions">
               {linked && (
                 <button type="button" className="ab-btn" disabled={!!busy} onClick={() => void run('test', sendActivityTest, 'Teste enviado ao Telegram')}>
-                  <Send size={15} /> {busy === 'test' ? 'Enviando…' : 'Enviar teste'}
+                  <PaperPlaneTilt size={15} /> {busy === 'test' ? 'Enviando…' : 'Enviar teste'}
                 </button>
               )}
               <button type="button" className="ab-btn" disabled={!!busy} aria-label="Atualizar status" onClick={() => void run('refresh', refreshActivityStatus)}>
-                <RefreshCw size={15} className={busy === 'refresh' ? 'ab-spin' : undefined} />
+                <ArrowsClockwise size={15} className={busy === 'refresh' ? 'ab-spin' : undefined} />
               </button>
               <button type="button" className="ab-btn danger" disabled={!!busy} onClick={() => void unlink()}>
-                <Unlink size={15} /> Desvincular
+                <LinkBreak size={15} /> Desvincular
               </button>
             </div>
           </section>
@@ -123,7 +123,7 @@ export function ActivityBotSheet({ open, onClose }: { open: boolean; onClose: ()
               ))}
             </ol>
             <button type="button" className="ab-link ab-father" onClick={() => openUrl('https://t.me/BotFather')}>
-              Abrir o @BotFather <ExternalLink size={12} />
+              Abrir o @BotFather <ArrowSquareOut size={12} />
             </button>
 
             <label className="lbl" htmlFor="ab-token">Token do bot</label>
@@ -131,7 +131,7 @@ export function ActivityBotSheet({ open, onClose }: { open: boolean; onClose: ()
               <input id="ab-token" className="field mono" type={show ? 'text' : 'password'} value={token} placeholder="123456789:AA…"
                 autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setToken(e.target.value)} />
               <button type="button" className="ab-eye" aria-label={show ? 'Esconder token' : 'Mostrar token'} onClick={() => setShow(!show)}>
-                {show ? <EyeOff size={17} /> : <Eye size={17} />}
+                {show ? <EyeSlash size={17} /> : <Eye size={17} />}
               </button>
             </div>
             {ux.same && (
