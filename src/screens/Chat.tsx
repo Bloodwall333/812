@@ -413,7 +413,7 @@ function Composer({ active, bottom, onHeight, onText, onFiles, onAudio, suggest,
               {sugg.map((p) => (
                 <button key={p.id} className="mention-row" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(p)}>
                   <Avatar p={p} size={30} />
-                  <span className="grow"><b>{p.nickname}</b> <span className="caption">@{p.username}</span></span>
+                  <span className="grow" translate="no"><b>{p.nickname}</b> <span className="caption">@{p.username}</span></span>
                 </button>
               ))}
             </motion.div>

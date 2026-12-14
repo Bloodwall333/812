@@ -22,7 +22,7 @@ export function runFabSoon(tab: string, tries = 8) {
 
 /** iOS-style screen: large serif title that hands over to a centered inline title on scroll. */
 export function Screen({ title, subtitle, right, active, children, glow }: {
-  title: string; subtitle?: ReactNode; right?: ReactNode; active: boolean; children: ReactNode; glow?: string;
+  title: ReactNode; subtitle?: ReactNode; right?: ReactNode; active: boolean; children: ReactNode; glow?: string;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const raf = useRef(0);

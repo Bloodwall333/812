@@ -139,7 +139,7 @@ export function Training({ active }: { active: boolean }) {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: 8 }}>
               {stats.byMod.map(([m, n]) => (
                 <span key={m} className="caption" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--label2)' }}>
-                  <span style={{ width: 8, height: 8, borderRadius: 9, background: modColor(m) }} />{m} {n}
+                  <span style={{ width: 8, height: 8, borderRadius: 9, background: modColor(m) }} /><span translate={MODALITIES.some(x=>x===m)?"yes":"no"}>{m}</span> {n}
                 </span>
               ))}
               <span className="caption">· últimos 30 dias</span>
@@ -171,8 +171,8 @@ export function Training({ active }: { active: boolean }) {
                   {isGrappling(s.type) ? <Swords size={18} color="#fff" /> : <Dumbbell size={18} color="#fff" />}
                 </span>
                 <span className="grow">
-                  <div className="title">{s.type}</div>
-                  <div className="sub">{shortDate(s.date)} · {s.minutes} min{s.notes ? ' · ' + s.notes : ''}</div>
+                  <div className="title" translate={MODALITIES.some(m=>m===s.type)?"yes":"no"}>{s.type}</div>
+                  <div className="sub">{shortDate(s.date)} · {s.minutes} min{s.notes && <> · <span translate="no">{s.notes}</span></>}</div>
                 </span>
                 <span style={{ display: 'flex', gap: 3 }}>
                   {[1, 2, 3, 4, 5].map((i) => <span key={i} style={{ width: 5, height: 14, borderRadius: 3, background: i <= s.intensity ? modColor(s.type) : 'rgba(255,255,255,.12)' }} />)}

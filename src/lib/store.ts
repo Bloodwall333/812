@@ -37,7 +37,6 @@ export interface Settings {
   waterGoal: number;
   cupSize: number;
   presets: number[];
-  glass: 'max' | 'balanced';
   haptics: boolean;
   trainingGoalWeek: number;
   providers: string[];
@@ -96,7 +95,6 @@ const defaults = (): State => ({
     waterGoal: 3000,
     cupSize: 250,
     presets: [150, 250, 350, 500],
-    glass: 'max',
     haptics: true,
     trainingGoalWeek: 4,
     providers: [...ALL_PROVIDERS],
@@ -146,7 +144,6 @@ export function sanitize(raw: unknown): State {
       waterGoal: Math.round(num(s.waterGoal, d.settings.waterGoal, 250, 10000)),
       cupSize: Math.round(num(s.cupSize, d.settings.cupSize, 10, 3000)),
       presets: presets.length ? presets : d.settings.presets,
-      glass: s.glass === 'balanced' ? 'balanced' : 'max',
       haptics: bool(s.haptics, true),
       trainingGoalWeek: Math.round(num(s.trainingGoalWeek, 4, 1, 14)),
       providers: providers.length ? (s.providersV === 2 || providers.includes('guides') ? providers : [...providers, 'guides']) : d.settings.providers,

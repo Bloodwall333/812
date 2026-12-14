@@ -147,7 +147,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
   return (
     <Screen
       active={active}
-      title={settings.name ? `${greet}, ${settings.name}` : greet}
+      title={settings.name ? <>{greet}, <span translate="no">{settings.name}</span></> : greet}
       subtitle={longDate()}
       glow="#3D6BFF"
       right={<GlassButton className="home-settings" label="Ajustes" onClick={openSettings}><Settings2 size={20} /></GlassButton>}
@@ -296,8 +296,8 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
                     {done && <Check size={16} strokeWidth={3} color="#000" />}
                   </motion.span>
                   <span className="grow">
-                    <div className="title" style={{ textDecoration: done ? 'line-through' : 'none', color: done ? 'var(--label2)' : '#fff' }}>{p.name}</div>
-                    <div className="sub">{[p.dose, p.frequency, p.area].filter(Boolean).join(' · ')}</div>
+                    <div translate="no" className="title" style={{ textDecoration: done ? 'line-through' : 'none', color: done ? 'var(--label2)' : '#fff' }}>{p.name}</div>
+                    <div translate="no" className="sub">{[p.dose, p.frequency, p.area].filter(Boolean).join(' · ')}</div>
                   </span>
                   <span className="caption">{adherence(p.doses, p.startDate)}%</span>
                 </button>
@@ -371,7 +371,7 @@ function CounterCard({ c, onEdit }: { c: Counter; onEdit: () => void }) {
       <button onClick={onEdit} style={{ display: 'block', width: '100%', textAlign: 'left' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ width: 8, height: 8, borderRadius: 9, background: c.color }} />
-          <span className="footnote" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
+          <span translate="no" className="footnote" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
         </div>
         <motion.div key={c.value} initial={{ y: -6, opacity: 0.4 }} animate={{ y: 0, opacity: 1 }} transition={spring} className="stat" style={{ marginTop: 4 }}>
           {c.value.toLocaleString(LOC)}{c.goal > 0 && <small>/{c.goal.toLocaleString(LOC)}</small>}

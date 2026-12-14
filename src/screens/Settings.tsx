@@ -6,7 +6,7 @@ import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToas
 import { exportBackup, haptic, isNative } from '../lib/native';
 import { listBackups, readBackup, type BackupInfo } from '../lib/persist';
 import { askNotifications, notificationsAllowed } from '../lib/reminders';
-import { shortDate } from '../lib/date';
+import { fullDate } from '../lib/date';
 import type { Reminders as RemindersT } from '../lib/store';
 import { perfStats, perfTier, setTier } from '../lib/perf';
 import { currentVersion } from '../lib/updater';
@@ -240,15 +240,15 @@ function AutoBackups({ open }: { open: boolean }) {
       <button className="row" onClick={() => setShow((v) => !v)}>
         <IconTile color="#FF9F0A"><ArchiveRestore size={18} color="#fff" /></IconTile>
         <span className="grow"><div className="title">Backups automáticos</div>
-          <div className="sub">{list.length ? `${pl(list.length, 'cópia diária', 'cópias diárias')} · última ${shortDate(list[0].date).toLowerCase()}` : 'uma cópia por dia, últimos 14 dias'}</div></span>
+          <div className="sub">{list.length ? `${pl(list.length, 'cópia diária', 'cópias diárias')} · última ${fullDate(list[0].date).toLowerCase()}` : 'uma cópia por dia, últimos 14 dias'}</div></span>
       </button>
       {show && list.map((b) => (
         <button key={b.name} className="row plain" onClick={async () => {
-          if (!(await confirm({ title: `Restaurar ${shortDate(b.date)}?`, message: 'Os dados atuais serão trocados por essa cópia.', confirm: 'Restaurar', destructive: true }))) return;
+          if (!(await confirm({ title: `Restaurar ${fullDate(b.date)}?`, message: 'Os dados atuais serão trocados por essa cópia.', confirm: 'Restaurar', destructive: true }))) return;
           try { replaceState(await readBackup(b.name)); haptic.success(); toast('Backup restaurado'); }
           catch { toast('Não consegui ler essa cópia'); }
         }}>
-          <span className="grow title mono" style={{ fontSize: 15 }}>{shortDate(b.date)} <span className="sub">· {b.date}</span></span>
+          <span className="grow title mono" style={{ fontSize: 15 }}>{fullDate(b.date)}</span>
           <span className="caption">{b.size ? `${Math.max(1, Math.round(b.size / 1024))} KB` : ''}</span>
         </button>
       ))}

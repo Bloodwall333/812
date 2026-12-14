@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeftRight, NotebookPen, Pin, PinOff, Share2, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SearchField } from '../components/DesignSystem';
+import { SearchField, DesignState } from '../components/DesignSystem';
 import { coverAccent } from '../lib/design';
 import { Screen, useFab } from '../components/Screen';
 import { Glass } from '../glass/Glass';
@@ -63,9 +63,7 @@ export function Notes({ active }: { active: boolean }) {
       <AnimatePresence mode="popLayout" initial={false}>
         {list.length === 0 ? (
           <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="card empty" style={{ marginTop: 14 }}>
-            <NotebookPen size={34} strokeWidth={1.6} />
-            <div>{query ? 'Nada encontrado.' : 'Bloco vazio.'}</div>
-            {!query && <button className="pill on" style={{ marginTop: 12 }} onClick={() => create()}><NotebookPen size={16} /> Escrever</button>}
+            <DesignState kind="empty" title={query?'Nada encontrado.':'Bloco vazio.'} description={query?'Tente outro termo.':'Crie a primeira nota deste bloco.'} action={query?undefined:()=>create()} actionLabel="Escrever"/>
           </motion.div>
         ) : (
           <motion.div key={book} initial={{ opacity: 0, x: book === 'treino' ? 30 : -30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}

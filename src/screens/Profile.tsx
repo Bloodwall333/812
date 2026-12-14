@@ -146,7 +146,7 @@ function PostViewer({ post, author, own, onClose, onDeleted }: { post: Post | nu
             initial={{ scale: 0.92 }} animate={{ scale: 1 }} exit={{ scale: 0.94, opacity: 0 }} transition={spring}>
             {post.kind === 'video' && post.media_path ? <video src={publicUrl(post.media_path)} controls autoPlay playsInline className="viewer-media" />
               : post.kind === 'image' && post.media_path ? <img src={publicUrl(post.media_path)} alt="" className="viewer-media" />
-              : <div className="pv-text serif">{post.body}</div>}
+              : <div className="pv-text serif" translate="no">{post.body}</div>}
           </motion.div>
           <div className="viewer-bar top">
             <button className="viewer-btn" aria-label="Fechar" onClick={onClose}><X size={20} /></button>
@@ -224,7 +224,7 @@ function ProfileBody({ userId, own, onEdit, onPost, onMention, reloadKey }: {
         )}
       </div>
       <div className="pf-info">
-        {p?.bio ? <div className="pf-row"><div className="pf-val">{p.bio}</div><div className="pf-lab">bio</div></div> : null}
+        {p?.bio ? <div className="pf-row"><div className="pf-val" translate="no">{p.bio}</div><div className="pf-lab">bio</div></div> : null}
         <div className="pf-row"><div className="pf-val">@{p?.username ?? ''}</div><div className="pf-lab">username</div></div>
         <div className="pf-row pf-nums">
           <span><b className="mono">{posts?.length ?? '–'}</b>posts</span>
@@ -245,7 +245,7 @@ function ProfileBody({ userId, own, onEdit, onPost, onMention, reloadKey }: {
           {(posts ?? Array.from({ length: 6 }, () => null)).map((x, i) => x ? (
             <motion.button key={x.id} className="pf-tile" onClick={() => setOpen(x)}
               initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...spring, delay: Math.min(i, 12) * 0.025 }}>
-              {x.kind === 'text' ? <span className="pf-tile-text">{x.body}</span>
+              {x.kind === 'text' ? <span className="pf-tile-text" translate="no">{x.body}</span>
                 : <Thumb src={publicUrl(x.thumb_path ?? x.media_path!)} video={x.kind === 'video' && x.media_path ? publicUrl(x.media_path) : undefined} />}
               {x.kind === 'video' && <span className="pf-tile-badge"><Play size={11} fill="#fff" strokeWidth={0} />{x.dur ? fmtDur(x.dur) : ''}</span>}
             </motion.button>
