@@ -62,6 +62,10 @@ try {
   check('data da Home em português',await p.locator('#pane-home .renaissance-subtitle').innerText()===await p.evaluate(()=>{const d=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return d[0].toUpperCase()+d.slice(1)}));
   await p.getByRole('button', { name: /^Bebi 250 ml/ }).click();
   await p.waitForTimeout(250);
+  check('Home sem FAB sobreposto e ação de água com alvo de 48px',await p.locator('.dock-fab').count()===0&&await p.getByRole('button',{name:/^Bebi 250 ml/}).evaluate(el=>el.getBoundingClientRect().height>=48));
+  const trainingSwitch=p.getByRole('switch',{name:'Treinei hoje'});
+  await trainingSwitch.scrollIntoViewIfNeeded();
+  check('interruptor de treino acessível',await trainingSwitch.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||el.contains(hit)}));
   check('água registra', (await p.locator('.hero-pct').innerText()) === '8%');
   await p.getByRole('button', { name: 'Desfazer' }).first().click();
   await p.waitForTimeout(250);

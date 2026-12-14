@@ -92,7 +92,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
     return () => clearTimeout(hold.current);
   }, [tab, launcher]);
   // chat has its own camera button and clips its action rail where the create button would sit
-  const fab = tab === 'chat' || tab === 'clips' ? undefined : TABS.find((t) => t.id === tab)?.fab;
+  const fab = tab === 'home' || tab === 'chat' || tab === 'clips' ? undefined : TABS.find((t) => t.id === tab)?.fab;
   const host=useRef<HTMLDivElement>(null);
   const engine=useRef<ReturnType<typeof createDock>|null>(null);
   const choose=useRef((_i:number)=>{});

@@ -43,3 +43,6 @@ html:is([data-glass-level=solid],[data-tier=lite],[data-blur=off]) .ds-preview-d
 @media (prefers-reduced-transparency: reduce){
  html:root :is(.glass-float,.blur-bg,.pf-bg,.pf-lens),html:root .tabbar :is(.pf-bg,.pf-lens),html:root .ds-preview-dock .pf-bg,html:root .ds-preview :is(.pf-bg,.pf-lens){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--ds-raised)!important;}
 }
+
+/* Home already has an inline water action; no floating control may cover its switches. */
+#pane-home .cta,#pane-home .dock-chip{min-height:48px}#pane-home .dock-chip.round{min-width:48px;flex-basis:48px}
