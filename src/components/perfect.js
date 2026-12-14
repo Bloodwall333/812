@@ -4,7 +4,7 @@ import { REGULAR_ICONS } from './dockRegular.js';
 
   export const DOCKS = [
     [["Kit","wrench"],["OSINT","globe-hemisphere-west"],["Arquivos","folder"],["Estúdio","pen-nib"],["Home","house"]],
-    [["Dashboard","squares-four"],["Clips","film-slate"],["Chat","chat-circle"],["UX","users"],["Profile","user"],["Void","stack"]],
+    [["Dashboard","squares-four"],["Chat","chat-circle"],["Profile","user"],["Void","stack"]],
     [["Today","house"],["Training","barbell"],["Guia","book-open"],["Notes","notebook"],["Música","music-note"],["Social","chats-circle"]],
   ];
 
