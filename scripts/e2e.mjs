@@ -299,6 +299,7 @@ try {
   await p.context().close();
 
   p=await page();
+  await p.route('https://812-edge.inluvianna812.workers.dev/flags',r=>r.fulfill({json:{flags:{cinema:false,dev:false,kit_v2:true,calistenia:true,busca_universal:true}}}));
   await p.goto(url);
   await p.waitForTimeout(1300);
   await enter(p);
@@ -341,6 +342,10 @@ try {
   p=await page({hasTouch:true});
   await p.route('https://812-edge.inluvianna812.workers.dev/flags',r=>r.fulfill({json:{flags:{cinema:true,kit_v2:true,calistenia:true,dev:true,busca_universal:true}}}));
   await p.goto(url);await enter(p);
+  await nav(p,'Painel');
+  const enabledSocial=p.locator('.tabbar .pf-row[role=tablist] > button[role=tab]');
+  check('dock social inclui Cinema sem espaços vazios',await enabledSocial.count()===5 && JSON.stringify(await enabledSocial.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Painel','Chat','Cinema','Perfil','Ir para Void']));
+  await nav(p,'Hoje');
   const target=p.locator('.tabbar .pf-row > button').first(),box=await target.boundingBox();
   await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();await p.waitForTimeout(650);await p.mouse.up();
   const field=p.getByLabel('Buscar no aparelho');
