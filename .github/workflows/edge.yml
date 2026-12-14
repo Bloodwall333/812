@@ -19,6 +19,10 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - name: Verificar health publicado
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 3 --max-time 15 https://812-edge.kenedyreichskonkordat.workers.dev/health | tee /tmp/812-health.json
+          node -e "const h=require('/tmp/812-health.json');if(!h.ok||h.service!=='812-edge'||!h.kv)process.exit(1)"
       - name: Deploy 812-edge
         if: github.event_name == 'push' && github.ref == 'refs/heads/claude/pensive-edison-hvky3q'
         env:
