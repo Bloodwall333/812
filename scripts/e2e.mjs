@@ -130,7 +130,13 @@ try {
     !JSON.stringify(log).includes('Teste e2e'));
   check('ajustes mostra versão', await p.getByText(/Misanthropy · v\d/).first().isVisible());
   await p.locator('.ds-lab summary').click();
-  await p.locator('.ds-preview-dock .pf-dock').waitFor();
+  const labDock=p.locator('.ds-preview-dock .pf-dock');
+  await labDock.waitFor({state:'visible'});
+  const labBounds=await labDock.boundingBox();
+  check('prévia de vidro tem dimensões úteis',!!labBounds&&labBounds.width>=144&&labBounds.height>=48);
+  await labDock.getByRole('tab',{name:'Prévia notas'}).click();
+  await p.waitForTimeout(350);
+  check('prévia responde à seleção',await labDock.getByRole('tab',{name:'Prévia notas'}).getAttribute('aria-selected')==='true');
   await p.locator('.ds-lab').screenshot({path:'out/design-glass-lab.png'});
   await p.locator('#ds-level').selectOption('solid');
   check('vidro sem blur aplicado',await p.evaluate(()=>document.documentElement.dataset.glassLevel==='solid'));
