@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft, ChevronRight, Copy, FolderPlus, Loader2, Pencil, Play, Plus, Rocket, Save,
-  Share, Trash2, X,
+  Share, Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Segmented, Sheet, spring, useConfirm, useToast } from '../glass/ui';
