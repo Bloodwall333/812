@@ -50,6 +50,7 @@ describe('quota pruning', () => {
     'misanthropy.ux.threads': '[]',
     'misanthropy.music.likes': '["a"]',
     'misanthropy.clips.saved': '[{"id":"c"}]',
+    'misanthropy.clips.v3': JSON.stringify({ feed: 'z'.repeat(9000) }),
     'misanthropy.chat.v1': '{}',
     'misanthropy.vfs': JSON.stringify({ 'docs/big.txt': { d: 'y'.repeat(20000), b: false, t: 1 } }),
     'misanthropy.void.map': 'Projeto',
@@ -57,7 +58,7 @@ describe('quota pruning', () => {
     '812.perf.tier': 'lite',
   };
   const caches: Record<string, string> = {
-    'misanthropy.clips.v3': JSON.stringify({ feed: 'z'.repeat(9000) }),
+    'misanthropy.music.mix': JSON.stringify({ feed: 'z'.repeat(9000) }),
     'misanthropy.pub.v1': JSON.stringify({ msgs: Array(50).fill('m') }),
     '812.previews': '[["u","p"]]',
     'misanthropy.music.tracks': JSON.stringify({ a: { id: 'a', title: 'Liked' }, b: { id: 'b', title: 'x'.repeat(3000) } }),
@@ -68,15 +69,15 @@ describe('quota pruning', () => {
     const freed = pruneCaches(s);
     expect(freed).toBeGreaterThan(9000);
     for (const [k, v] of Object.entries(user)) expect(s.getItem(k)).toBe(v);
-    expect(s.getItem('misanthropy.clips.v3')).toBeNull();
+    expect(s.getItem('misanthropy.music.mix')).toBeNull();
     expect(s.getItem('misanthropy.pub.v1')).toBeNull();
     // liked tracks keep their metadata (the likes list needs it); the rest goes
     expect(JSON.parse(s.getItem('misanthropy.music.tracks')!)).toEqual({ a: { id: 'a', title: 'Liked' } });
   });
   it('skips the key being written', () => {
     const s = mem({ ...caches });
-    pruneCaches(s, 'misanthropy.clips.v3');
-    expect(s.getItem('misanthropy.clips.v3')).toBe(caches['misanthropy.clips.v3']);
+    pruneCaches(s, 'misanthropy.music.mix');
+    expect(s.getItem('misanthropy.music.mix')).toBe(caches['misanthropy.music.mix']);
   });
   it('cache and protected lists never overlap', () => {
     for (const k of CACHE_KEYS) expect(isProtectedKey(k)).toBe(false);

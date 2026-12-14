@@ -80,8 +80,6 @@ export function reloadForChunk(deps: { session?: Pick<Storage, 'getItem' | 'setI
  * re-download, never user data. Anything not listed here is never touched by the pruner.
  */
 export const CACHE_KEYS = [
-  'misanthropy.clips.v3', // clip feed cache
-  'misanthropy.clips.seen', // "already shown" ids for the feed shuffle
   'misanthropy.pub.v1', // public chat messages/profiles (refetched on open)
   '812.previews', // link preview cache
   '812.update.cache', // last release manifest
@@ -98,7 +96,7 @@ export const PROTECTED_KEYS = [
   'misanthropy.void.map', 'misanthropy.void.term', 'misanthropy.void.deploy', 'misanthropy.launcher.order', 'misanthropy.lang',
   'misanthropy.oauth.pending', '812.perf.tier',
 ];
-const PROTECTED_PREFIXES = ['812.state', 'misanthropy.ux.', 'misanthropy.void.'];
+const PROTECTED_PREFIXES = ['812.state', 'misanthropy.ux.', 'misanthropy.clips.', 'misanthropy.void.'];
 export const isProtectedKey = (k: string) => PROTECTED_KEYS.includes(k) || PROTECTED_PREFIXES.some((p) => k.startsWith(p));
 
 const TRACKS = 'misanthropy.music.tracks';
