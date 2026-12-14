@@ -38,6 +38,10 @@
 
         </activity>
 
+        <receiver android:name=".TrainingWidget" android:label="Treino de hoje" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/training_widget_info"/>
+        </receiver>
         <receiver android:name=".UpdateReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

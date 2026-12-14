@@ -20,3 +20,17 @@ describe('migration backup',()=>{
   expect(()=>parseLegacy({format:'812bak',schema:1,state:{v:1},legacy:{'misanthropy.ux.accounts':'x'}})).toThrow();
  });
 });
+
+import {snapshotAll,restoreAll} from '../../src/lib/trainingBackup';
+import {createRepository} from '../../src/lib/localRecords';
+it('preserva treino e rejeita coleções não autorizadas antes de escrever',async()=>{
+ const db=createRepository('workouts'),hidden=createRepository('kit-history');
+ await hidden.put('item',{value:'private-input'});
+ const row={skill:'Pushups',date:'2026-12-01',success:true,values:[6,7,8],unit:'reps'};
+ await db.put('abc',row);
+ const b=decodeLegacy(encodeLegacy(await snapshotAll({v:1})).buffer);
+ expect(JSON.stringify(b)).not.toContain('private-input');
+ await db.clear();await restoreAll(b);expect((await db.list())[0].payload).toEqual(row);
+ await expect(restoreAll({...b,training:Object.assign(b.training!,{vault:[]})})).rejects.toThrow();
+ expect((await db.list())[0].payload).toEqual(row)
+});

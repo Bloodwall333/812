@@ -1,5 +1,6 @@
 import {storageCapabilities,vault} from '../lib/localRecords';
-import {snapshotLegacy,encodeLegacy,decodeLegacy,restoreLegacy} from '../lib/legacyBackup';
+import {snapshotAll,restoreAll} from '../lib/trainingBackup';
+import {encodeLegacy,decodeLegacy} from '../lib/legacyBackup';
 import {diagnostics} from '../lib/monitor';
 import { getReports } from '../lib/errors';
 import { Archive } from '@phosphor-icons/react/Archive';
@@ -127,7 +128,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <div className="group">
         <button className="row" onClick={async () => {
           try {
-            const name = await exportArchive(encodeLegacy(snapshotLegacy({...getState()})));
+            const name = await exportArchive(encodeLegacy(await snapshotAll({...getState()})));
             haptic.success(); toast('Backup gerado: ' + name);
           } catch (e) { toast('Falha ao exportar: ' + (e instanceof Error ? e.message : '')); }
         }}>
@@ -168,7 +169,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           const data = archived?.state??JSON.parse(await f.text());
           if (typeof data !== 'object' || data === null || data.v !== 1) throw new Error('arquivo não é um backup do Misanthropy');
           if (await confirm({ title: 'Substituir dados?', message: archived?`O backup contém ${Object.keys(archived.legacy).length} conjuntos de dados legados. Os dados atuais serão trocados pelos do backup; credenciais não são importadas.`:'Os dados atuais serão trocados pelos do backup.', confirm: 'Importar', destructive: true })) {
-            if(archived)restoreLegacy(archived);
+            if(archived)await restoreAll(archived);
             replaceState(data);
             haptic.success(); toast('Backup restaurado');
           }

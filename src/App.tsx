@@ -156,6 +156,8 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
   const toast = useToast();
   useEffect(() => {
     if (!isNative) return;
+    let closed=false,stop:(()=>void)|undefined;
+    void import('./lib/calistenia/widget').then(m=>{if(!closed)stop=m.syncWidget()}).catch(()=>{});
     const open = (url: string) => {
       const what = url.replace(/^app812:\/\/+/i, '').split(/[/?#]/)[0].toLowerCase();
       if (retiredRoute(what)) { go('home'); return; }
@@ -163,6 +165,7 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
         const ml = getState().settings.cupSize;
         addWater(ml); go('home'); toast(`+${ml} ml registrado`);
       } else if (what === 'treino') { go('treino'); runFabSoon('treino'); }
+      else if (what === 'rotina') {sessionStorage.setItem('812.training','1');go('treino');window.dispatchEvent(new Event('812:jump'))}
       else if (what === 'nota') { go('notas'); runFabSoon('notas'); }
       else if (what === 'pesquisa') go('pesquisa');
       else if (what === 'chat') go('chat');
@@ -171,7 +174,7 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
     const sub = CapApp.addListener('appUrlOpen', (e) => open(e.url));
     installReminders((t, msg) => { go(t); if (msg) toast(msg); });
     installDurableStore().then(() => dailyBackup()).catch(() => {});
-    return () => { sub.then((h) => h.remove()).catch(() => {}); };
+    return () => { closed=true;stop?.();sub.then((h) => h.remove()).catch(() => {}); };
   }, [go, toast]);
   return null;
 }

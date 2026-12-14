@@ -121,6 +121,41 @@ public class LocalRecordsPlugin extends Plugin {
             call.resolve();
         } catch (Exception e) { call.reject("Não foi possível limpar os registros", "DB_WRITE"); }
     }
+    @PluginMethod public synchronized void restoreTraining(PluginCall call) {
+        try {
+            JSONObject data = call.getObject("data");
+            if (data == null || data.length() != 5) throw new IllegalArgumentException();
+            SQLiteDatabase d = db();
+            d.beginTransaction();
+            try {
+                for (String table : Arrays.asList("workouts", "routines", "parks", "skills", "pain")) {
+                    JSONArray rows = data.getJSONArray(table);
+                    d.delete("records","collection=?",new String[]{table});
+                    for (int i = 0; i < rows.length(); i++) {
+                        JSONObject row = rows.getJSONObject(i);
+                        String id = row.getString("id"), payload = row.getJSONObject("payload").toString();
+                        if (!id.matches("[A-Za-z0-9_.:-]{1,128}") || payload.length()>262144) throw new IllegalArgumentException();
+                        ContentValues v = new ContentValues();
+                        v.put("collection",table); v.put("id",id);
+                        v.put("updated",row.getLong("updated")); v.put("payload",payload);
+                        d.insertOrThrow("records",null,v);
+                    }
+                }
+                d.setTransactionSuccessful();
+            } finally { d.endTransaction(); }
+            call.resolve();
+        } catch (Exception e) { call.reject("Falha ao importar treinos","RESTORE"); }
+    }
+
+    @PluginMethod public void refreshTraining(PluginCall call) {
+        try {
+            JSONArray titles = call.getArray("titles");
+            if (titles == null || titles.length()!=7) throw new IllegalArgumentException();
+            TrainingWidget.save(getContext(),titles,call.getInt("streak",0));
+            call.resolve();
+        } catch (Exception e) { call.reject("Widget indisponível","WIDGET"); }
+    }
+
     private String engine;
     private boolean trigrams;
     private void ensureIndex(SQLiteDatabase d){

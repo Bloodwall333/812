@@ -12,6 +12,8 @@ export interface RecordRepository<T extends RecordValue> {
   clear(): Promise<void>;
 }
 interface NativeRecords {
+  restoreTraining(options:{data:unknown}):Promise<void>;
+  refreshTraining(options:{titles:string[];streak:number}):Promise<void>;
   indexDocuments(o:{documents:unknown[];begin:boolean;end:boolean}):Promise<void>;
   lookup(o:{query:string}):Promise<{ids:string[]}>;
   capabilities(): Promise<StorageCapabilities>;
@@ -50,7 +52,10 @@ export async function storageCapabilities(): Promise<StorageCapabilities> {
 export function createRepository<T extends RecordValue>(collection: Collection): RecordRepository<T> {
   if (!memory.has(collection)) memory.set(collection, new Map());
   const local = memory.get(collection)!;
-  const notify=()=>{if(typeof window!=='undefined'&&['prompts','repos','cinema'].includes(collection))window.dispatchEvent(new Event('812:records'))};
+  const notify=()=>{if(typeof window==='undefined')return;
+    if(['prompts','repos','cinema'].includes(collection))window.dispatchEvent(new Event('812:records'));
+    if(['routines','workouts','parks'].includes(collection))window.dispatchEvent(new Event('812:training'))
+  };
   return {
     async put(id, value) {
       validId(id);

@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/workout_widget"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:padding="14dp" android:orientation="vertical"
+ android:gravity="center_vertical" android:background="@drawable/training_widget_surface">
+ <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TREINO DE HOJE" android:textColor="#BABAC0" android:textSize="11sp" android:letterSpacing="0.09"/>
+ <TextView android:id="@+id/workout_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFF" android:textSize="19sp" android:textStyle="bold"/>
+ <TextView android:id="@+id/workout_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#D0D0D4" android:textSize="13sp"/>
+</LinearLayout>

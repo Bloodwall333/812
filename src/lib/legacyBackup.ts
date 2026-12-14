@@ -4,7 +4,7 @@ export const LEGACY_DATA_KEYS = [
  'misanthropy.ux.threads','misanthropy.ux.replies','misanthropy.ux.seen','misanthropy.ux.tg','misanthropy.ux.order',
 ] as const;
 const keys = new Set<string>(LEGACY_DATA_KEYS);
-export interface LegacyBackup { format:'812bak'; schema:1; state:Record<string,unknown>; legacy:Record<string,string> }
+export interface LegacyBackup { training?:import('./trainingBackup').TrainingBackup; format:'812bak'; schema:1; state:Record<string,unknown>; legacy:Record<string,string> }
 type StorageIO=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 export function snapshotLegacy(state:Record<string,unknown>,storage:StorageIO=localStorage):LegacyBackup {
  const legacy:Record<string,string>={};
