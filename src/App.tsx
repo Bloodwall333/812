@@ -1,7 +1,7 @@
 import {metric,square} from './lib/monitor';
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
 const loadNotes = () => import('./screens/Notes');
@@ -218,7 +218,8 @@ export default function App() {
   const [visited, setVisited] = useState<Set<TabId>>(() => new Set(['home']));
   const tabRef = useRef(tab);
   const launcherRef = useRef(true);
-  tabRef.current = tab;
+  const requested = useRef<TabId>('home');
+  useLayoutEffect(() => { tabRef.current = tab; }, [tab]);
   const [intro, setIntro] = useState(true);
   // the stacked "recents" view the app opens on
   const [launcher, setLauncher] = useState(true);
@@ -227,7 +228,13 @@ export default function App() {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    idle(() => { loadDash(); loadChat(); loadProfile(); loadResearch(); loadNotes(); loadSettings(); loadClips(); loadUx(); setTimeout(() => import('./lib/clips').then((m) => m.prefetchFeed()).catch(() => {}), 6000); });
+    const queue = [loadDash, loadChat, loadResearch, loadNotes, loadProfile, loadClips, loadUx, loadVoid];
+    const warm = () => {
+      const next = queue.shift();
+      if (next) void next().catch(() => {}).finally(() => idle(warm));
+    };
+    idle(warm);
+    setTimeout(() => import('./lib/clips').then(m => m.prefetchFeed()).catch(() => {}), 6000);
   }, []);
 
   const go = useCallback((t: TabId) => {
@@ -237,18 +244,19 @@ export default function App() {
       void square.open().then(()=>metric('square',200)).catch(e=>{metric('square',500);report('native',e)});
       return;
     }
-    setLauncher(false);
     lastIn.current[spaceOf(t)] = t;
     trackNav(t);
-    if (t === tabRef.current) return;
+    if (requested.current === t && !launcherRef.current) return;
+    requested.current = t;
     holdMoving(170);
     const swap = () => {
+      setLauncher(false);
       setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
       setTab(t);
     };
     // from the launcher the pane must swap in the same commit, or the old pane flashes under the zoom;
     // from the tab bar the swap renders without blocking the touch
-    if (launcherRef.current) swap(); else startTransition(swap);
+    startTransition(swap);
   }, []);
   const openSpace = useCallback((s: Space) => go(lastIn.current[s] ?? SPACES.find((x) => x.id === s)!.root), [go]);
   const showLauncher = useCallback(() => setLauncher(true), []);
@@ -284,6 +292,7 @@ export default function App() {
   return (
     <OverlayProvider>
         <main style={{ position: 'fixed', inset: 0 }}>
+          <Suspense fallback={null}>
           {ORDER.map((id) => {
             if (!visited.has(id)) return null;
             const on = id === tab;
@@ -292,7 +301,6 @@ export default function App() {
                 style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, contain: 'strict' }}
               >
                 <TabBoundary>
-                  <Suspense fallback={null}>
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
                     {id === 'music' && <Music active={on} />}
@@ -307,11 +315,11 @@ export default function App() {
                     {id === 'files' && <Files active={on} />}
                     {id === 'studio' && <Studio />}
                     {id === 'osint' && <Osint active={on} />}
-                  </Suspense>
                 </TabBoundary>
               </section>
             );
           })}
+          </Suspense>
         </main>
         {/* the chat draws its own header fade and keeps its composer above everything */}
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />

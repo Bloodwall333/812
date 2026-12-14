@@ -223,3 +223,101 @@ edit(player,'val ours = uri.startsWith(YouTubeBackend.TRACK_PREFIX)','''if(uri.s
             mediaItem.buildUpon().setMimeType("application/x-mpegURL").build())
         val ours = uri.startsWith(YouTubeBackend.TRACK_PREFIX)''')
 edit('ui/SquareApp.kt','playlist.kind == MainViewModel.DetailKind.ARTIST &&\n                            !offlineNow','playlist.kind in listOf(MainViewModel.DetailKind.ARTIST, MainViewModel.DetailKind.PLAYLIST) &&\n                            !offlineNow')
+
+# A Google URL may contain the Music origin as its continue parameter.
+# A finished navigation is valid only on the actual HTTPS Music origin.
+login='backend/youtube/YouTubeLoginScreen.kt'
+edit(login,'import kotlinx.coroutines.launch','''import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull''')
+edit(login,'    var completing by remember', '''    var problem by remember { mutableStateOf<String?>(null) }
+    var generation by remember { mutableStateOf(0) }
+    var completing by remember''')
+edit(login,'    val close: () -> Unit = {','''    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            val old = webViewHolder[0]
+            webViewHolder[0] = null
+            old?.stopLoading()
+            old?.webViewClient = WebViewClient()
+            old?.webChromeClient = null
+            if (completing) account.reapply()
+        }
+    }
+    fun isMusicPage(address: String?): Boolean {
+        val uri = address?.let { android.net.Uri.parse(it) } ?: return false
+        return uri.scheme == "https" && uri.host == "music.youtube.com" &&
+            uri.port in listOf(-1, 443) && uri.userInfo == null
+    }
+    val close: () -> Unit = {
+        generation++''')
+edit(login,'if (cookie.isBlank()) {\n            close()','''if (cookie.isBlank()) {
+            problem = "O YouTube Music ainda não confirmou o acesso."''')
+edit(login,'                account.save(','''                completing = false
+                account.save(''')
+f=java/login
+s=f.read_text()
+i=s.index('            YouTube.accountInfo()')
+j=s.index('\n        }\n    }',i)
+s=s[:i]+'''            var rejected = false
+            val verified = withTimeoutOrNull(15000L) {
+                val check = YouTube.accountInfo()
+                coroutineContext.ensureActive()
+                val message = check.exceptionOrNull()?.message.orEmpty()
+                rejected = "401" in message || "403" in message
+                check.getOrNull()?.name ?: if (!rejected)
+                    YouTube.accounts().getOrNull()?.firstOrNull()?.name
+                else null
+            }
+            coroutineContext.ensureActive()
+            if (!verified.isNullOrBlank()) {
+                keep(verified)
+            } else {
+                account.reapply()
+                completing = false
+                problem = if (rejected) "O YouTube recusou a sessão. Entre novamente pelo Google."
+                    else "Não foi possível confirmar a conta. Confira a conexão e tente novamente."
+            }''' + s[j:]
+i=s.index('                                // Landing back')
+j=s.index('                                // The page',i)
+s=s[:i]+'''                                if (completing || problem != null || webViewHolder[0] !== view ||
+                                    !isMusicPage(url) || !isMusicPage(view.url) || url != view.url) return
+                                val navigation = generation
+''' + s[j:]
+f.write_text(s)
+edit(login,'                                url?.let', '''                                generation++
+                                url?.let''')
+edit(login,'                                    val ids = runCatching', '''                                    if (generation != navigation || view !== webViewHolder[0] ||
+                                        view.url != url || !isMusicPage(view.url) || completing || problem != null)
+                                        return@evaluateJavascript
+                                    val ids = runCatching''')
+edit(login,'                        settings.javaScriptEnabled = true','''                        settings.domStorageEnabled = true
+                        settings.javaScriptEnabled = true''')
+edit(login,'            // The account being checked', '''            problem?.let { reason ->
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF101012))
+                    .clickable(enabled = false) {}, contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(24.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        Text(reason, color = ink)
+                        androidx.compose.material3.TextButton(onClick = {
+                            generation++
+                            problem = null
+                            webViewHolder[0]?.loadUrl(SIGN_IN_URL)
+                        }) { Text("Tentar novamente", color = ink) }
+                    }
+                }
+            }
+            // The account being checked''')
+edit(login,'if (view?.canGoBack() == true) view.goBack() else complete()', '''if (problem == null && !completing && view?.canGoBack() == true) view.goBack() else close()''')
+# A tab bar can change its layout while the screen remains composed.
+bar='ui/glass/LiquidBottomTabs.kt'
+edit(bar,'(widthPx.floatValue - 8f.dp.toPx()) / tabsCount','((widthPx.floatValue - 8f.dp.toPx()) / tabsCount).coerceAtLeast(1f)')
+edit(bar,'var currentIndex by remember(selectedTabIndex)', '''val latestSelection = androidx.compose.runtime.rememberUpdatedState(onTabSelected)
+        var currentIndex by remember(tabsCount)''')
+edit(bar,'val dampedDragAnimation = remember(animationScope)', 'val dampedDragAnimation = remember(animationScope, tabsCount, density, isLtr)')
+edit(bar,'onTabSelected(targetIndex)','latestSelection.value(targetIndex)')
+edit(bar,'val interactiveHighlight = remember(animationScope)', 'val interactiveHighlight = remember(animationScope, dampedDragAnimation)')
+edit(bar,'pressedScale = 78f / 56f','pressedScale = 1.21f')
+edit(bar,'val velocity = dampedDragAnimation.velocity / 10f','val velocity = (dampedDragAnimation.velocity / 10f).coerceIn(-0.16f, 0.16f)')
+edit('ui/SquareApp.kt','private const val TAB_SETTLE_MS = 120','private const val TAB_SETTLE_MS = 64')
+edit('ui/SquareApp.kt','it * step / 16','it * step / 24')
+edit('ui/SquareApp.kt','tween(180, delayMillis = TAB_SETTLE_MS + TAB_EXIT_MS / 2)','tween(150, delayMillis = TAB_SETTLE_MS)')

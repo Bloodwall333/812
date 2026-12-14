@@ -1,6 +1,5 @@
-# Misanthropy 1.0.39
+# Misanthropy 1.0.40
 
-- Música com papel de parede, busca integrada do SoundCloud e acesso ao download de playlists compatíveis.
-- Clipes com enquadramento estável e filtros para TikTok, Instagram e vídeos compartilhados no Looksmax.org.
-- Chat AMOLED. Toque no círculo para mostrar a dock por cinco segundos. Cada interação reinicia a contagem.
-- Navegação por arraste, ícones vetoriais e organização do Void.
+- YouTube Music aguarda o retorno do Google antes de validar a conta. Se a confirmação falhar, a tela permite tentar novamente.
+- Dock com ícones vetoriais de tamanho fixo e seleção estável ao arrastar e alternar entre espaços.
+- Transições mais curtas na música e carregamento gradual das páginas para reduzir interrupções.

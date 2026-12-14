@@ -2,10 +2,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Music2, Clapperboard, FolderClosed, House, LayoutGrid, Layers, PenTool, Wrench, MessageCircle, MessagesSquare, NotebookText, Globe2, Plus, BookOpen, Dumbbell, UserRound, Users,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
-import { setDock, useDockCollapsed } from '../lib/dock';
+import { resetDock, useDockCollapsed } from '../lib/dock';
 
 export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'music' | 'dash' | 'clips' | 'chat' | 'ux' | 'perfil' | 'kit' | 'files' | 'studio' | 'osint';
 export type Space = 'casa' | 'social' | 'void';
@@ -49,7 +49,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   const chat = tab === 'chat' && !launcher;
   const [expanded, expand] = useState(false);
   const [preview, previewTab] = useState<number | null>(null);
-  const drag = useRef<{x:number; index:number | null} | null>(null);
+  const drag = useRef<{x:number; left:number; slot:number; pointer:number; index:number | null} | null>(null);
   const collapsed = chat ? !expanded : scrolling && !launcher;
   useEffect(() => {
     if (!chat) { expand(false); return; }
@@ -68,10 +68,16 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
     };
   }, [chat, expanded]);
   const idx = Math.max(0, items.findIndex((t) => t.id === tab));
-  useEffect(() => { setDock(false); }, [tab, launcher]);
+
 
   const hold = useRef(0);
   const held = useRef(false);
+  useLayoutEffect(() => {
+    resetDock();
+    drag.current = null;
+    previewTab(null);
+    return () => clearTimeout(hold.current);
+  }, [tab, launcher]);
   // chat has its own camera button and clips its action rail where the create button would sit
   const fab = tab === 'chat' || tab === 'clips' ? undefined : TABS.find((t) => t.id === tab)?.fab;
   const n = items.length + 1;
@@ -93,27 +99,34 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
       </button>}
       <div inert={launcher || collapsed} className={'tabbar' + (launcher ? ' away' : '')} aria-hidden={launcher || collapsed || undefined}>
         <motion.div className="dock xdock" initial={false}
-          animate={{ y: collapsed ? 'calc(100% + 40px)' : '0%', opacity: collapsed ? 0 : 1 }} transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+          animate={{ y: collapsed ? 112 : 0, opacity: collapsed ? 0 : 1 }} transition={{ type: 'spring', stiffness: 380, damping: 36 }}
           onContextMenu={(e) => { e.preventDefault(); onLauncher(); }}>
-          {!launcher && <motion.span aria-hidden className="xdock-lens" style={{ width: `calc((100% - 12px) / ${n})` }} initial={false}
+          {!launcher && <motion.span key={space} aria-hidden className="xdock-lens" style={{ width: `calc((100% - 12px) / ${n})` }} initial={false}
             animate={{ x: `${(preview ?? idx) * 100}%` }} transition={{ type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }} />}
           <div role="tablist" aria-label="Navegação" className="dock-row"
             onPointerDown={e => {
               if (!e.isPrimary) return;
-              drag.current = (e.target as Element).closest('.swap') ? null : {x:e.clientX, index:null};
+              const {left,width} = e.currentTarget.getBoundingClientRect();
+              drag.current = !width || (e.target as Element).closest('.swap') ? null
+                : {x:e.clientX, left, slot:width/n, pointer:e.pointerId, index:null};
             }}
             onPointerMove={e => {
               const d = drag.current;
-              if (!d || !e.isPrimary || (!e.buttons && e.pointerType === 'mouse')) return;
+              if (!d || d.pointer !== e.pointerId || !e.isPrimary || (!e.buttons && e.pointerType === 'mouse')) return;
               if (d.index === null && Math.abs(e.clientX - d.x) < 8) return;
               const row = e.currentTarget;
               if (!row.hasPointerCapture(e.pointerId)) row.setPointerCapture(e.pointerId);
-              const rect = row.getBoundingClientRect();
-              const next = Math.max(0, Math.min(items.length - 1, Math.floor((e.clientX - rect.left) * n / rect.width)));
+              const next = Math.max(0, Math.min(items.length - 1, Math.floor((e.clientX - d.left) / d.slot)));
               if (next !== d.index) { d.index = next; previewTab(next); }
             }}
             onPointerCancel={() => { drag.current = null; previewTab(null); }}
-            onPointerUp={() => {
+            onLostPointerCapture={e => {
+              if (e.target === e.currentTarget && drag.current?.pointer === e.pointerId) {
+                drag.current = null; previewTab(null);
+              }
+            }}
+            onPointerUp={e => {
+              if (drag.current?.pointer !== e.pointerId) return;
               const target = drag.current?.index;
               drag.current = null;
               previewTab(null);
@@ -123,9 +136,9 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
               const on = !launcher && t.id === tab;
               return (
                 <button key={t.id} role="tab" aria-selected={on} aria-label={t.label} title={t.label} className={'dock-btn' + ((preview === null ? on : items[preview]?.id === t.id) ? ' on' : '')}
-                  onClick={() => { if (!on) { haptic.select(); onChange(t.id); } }}>
+                  onClick={() => { if (!on) haptic.select(); onChange(t.id); }}>
                   <span className="dock-ico">
-                    <t.Icon size={23} strokeWidth={2.25} fill={on && t.fill ? "currentColor" : "none"} />
+                    <t.Icon size={24} strokeWidth={2.2} absoluteStrokeWidth />
                   </span>
                   <span className="dock-label">{t.id === 'pesquisa' ? 'Guia' : t.id === 'kit' ? 'Kit' : t.id === 'ux' ? 'UX' : t.label}</span>
                 </button>
@@ -135,7 +148,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
               onPointerDown={() => { held.current = false; clearTimeout(hold.current); hold.current = window.setTimeout(() => { held.current = true; haptic.medium(); onLauncher(); }, 420); }}
               onPointerCancel={() => clearTimeout(hold.current)} onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
               onClick={() => { if (held.current) return; haptic.light(); onSpace(other.id); }}>
-              <span className="dock-ico"><other.Icon size={22} strokeWidth={2} /></span><span className="dock-label">{other.label}</span>
+              <span className="dock-ico"><other.Icon size={24} strokeWidth={2.2} absoluteStrokeWidth /></span><span className="dock-label">{other.label}</span>
             </button>
           </div>
         </motion.div>

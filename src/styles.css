@@ -1305,8 +1305,8 @@ input, textarea { caret-color: var(--blue); }
 .ux-empty, .clip-empty span, .chat-empty p, .cm-note, .ux-note { text-wrap: pretty; }
 
 /* Only the outgoing and incoming panes change. No layout reads on tab switches. */
-.app-pane { opacity: 0; visibility: hidden; transition: opacity 110ms ease-out, visibility 0s 110ms; }
-.app-pane[aria-hidden=false] { opacity: 1; visibility: visible; transition: opacity 145ms ease-out; }
+.app-pane { opacity: 0; visibility: hidden; transition: opacity 155ms ease-out, visibility 0s 155ms; }
+.app-pane[aria-hidden=false] { opacity: 1; visibility: visible; transition: opacity 165ms cubic-bezier(.2,.7,.25,1); }
 @media (prefers-reduced-motion:reduce) { .app-pane, .app-pane[aria-hidden=false] { transition:none } }
 .xdock.dock { backdrop-filter:blur(16px) saturate(135%); background:linear-gradient(155deg,#303035b8,#101013de); box-shadow: inset 0 1px #ffffff38,inset 0 0 0 1px #ffffff12,0 6px 18px #0004 }
 .xdock .dock-btn:not(.on) { color:#c0c0c9 }
@@ -1345,7 +1345,7 @@ input, textarea { caret-color: var(--blue); }
 .tabbar .xdock.dock {
   height:64px;max-width:490px;isolation:isolate;
   background:linear-gradient(158deg,#ffffff26,#aaa2cc0a 54%,#ffffff13),#15151e75;
-  backdrop-filter:blur(22px) saturate(185%) brightness(.84);
+  backdrop-filter:blur(16px) saturate(170%) brightness(.85);
   box-shadow:inset 0 1px #ffffff54,inset 0 0 0 1px #ffffff21,inset 0 -2px 5px #ffffff0c,0 7px 24px #0006;
 }
 .tabbar .xdock .dock-row {touch-action:pan-y}
@@ -1353,8 +1353,8 @@ input, textarea { caret-color: var(--blue); }
 .tabbar .xdock .dock-btn.swap:before {display:none}
 .tabbar .xdock .dock-btn:not(.on) {color:#e1def6}
 .tabbar .xdock .dock-label {font-size:clamp(9px,2.55vw,11px);font-weight:660;line-height:1.15;letter-spacing:-.02em}
-.tabbar .xdock .dock-btn.on .dock-ico {transform:scale(1.09)}
-.tabbar .xdock .dock-btn:active .dock-ico {transform:scale(1.19)}
+.tabbar .xdock .dock-btn.on .dock-ico {transform:translateY(-1px)}
+.tabbar .xdock .dock-btn:active .dock-ico {transform:translateY(1px)}
 .tabbar .xdock .xdock-lens:before {
   width:100%;height:100%;border-radius:999px;
   background:linear-gradient(160deg,#ffffff36,#14141c30 47%,#ffffff14);
@@ -1375,3 +1375,12 @@ html[data-kb] .chat-reveal {display:none}
 .vd-list .vd-row-t {gap:4px}
 .vd-list .vd-row>svg:first-child {padding:8px;width:36px;height:36px;background:#ffffff0d;border-radius:13px;flex:none}
 .clips .clip-stage .clip-progress {bottom:0}
+
+.tabbar .xdock.dock {clip-path:inset(0 round 999px);overflow:hidden}
+.tabbar .xdock .dock-btn {grid-template-rows:24px 13px;grid-template-columns:minmax(0,1fr);overflow:visible}
+.tabbar .xdock .dock-ico,.tabbar .xdock .dock-ico svg {width:24px;height:24px;display:block;overflow:visible}
+.tabbar .xdock .dock-label {max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabbar .xdock .xdock-lens {border-radius:999px}
+.tabbar .xdock .xdock-lens:before {height:48px;max-width:74px}
+.tabbar .xdock .xdock-lens:before,.tabbar .xdock .dock-ico {transition:transform 145ms ease-out}
+@media(prefers-reduced-motion:reduce){.tabbar .xdock *,.tabbar .xdock *:before {transition:none}}

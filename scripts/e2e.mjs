@@ -61,6 +61,22 @@ try {
   }
   check('troca de abas sem erro', errors.length === 0, errors.join(' | '));
 
+  // Interrupted navigation should settle on the last tab, with its lens aligned.
+  await p.evaluate(() => {
+    const tabs = document.querySelectorAll('.xdock [role=tab]');
+    for (const i of [1,2,3,1,0]) tabs[i].click();
+  });
+  await p.waitForTimeout(550);
+  check('dock e página sincronizadas após toques rápidos', await p.evaluate(() => {
+    const rect = el => el.getBoundingClientRect();
+    const tab = document.querySelector('.xdock [aria-selected=true]');
+    const lens = document.querySelector('.xdock-lens');
+    return tab?.getAttribute('aria-label') === 'Hoje' &&
+      document.querySelector('.app-pane[aria-hidden=false]')?.id === 'pane-home' &&
+      Math.abs(rect(lens).left - rect(tab).left) < 2 &&
+      [...document.querySelectorAll('.xdock .dock-ico svg')].every(icon => rect(icon).width === 24);
+  }));
+
   // 2. Search survives switching sections
   await nav(p, 'Looksmax');
   await p.waitForTimeout(300);

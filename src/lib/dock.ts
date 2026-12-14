@@ -18,6 +18,14 @@ export const useDockCollapsed = () => useSyncExternalStore((f) => { subs.add(f);
 const last = new WeakMap<Element, number>();
 const skip = new WeakMap<Element, boolean>();
 let down = 0;
+let scrolling: HTMLElement | null = null;
+export function resetDock() {
+  if (raf) cancelAnimationFrame(raf);
+  raf = 0;
+  pending = scrolling = null;
+  down = 0;
+  setDock(false);
+}
 let installed = false;
 let pending: HTMLElement | null = null;
 let raf = 0;
@@ -26,17 +34,16 @@ function frame() {
   raf = 0;
   const el = pending;
   pending = null;
-  if (!el) return;
+  if (!el || !el.isConnected || el.closest('.app-pane[aria-hidden=true], .chat-list')) return;
+  if (scrolling !== el) { scrolling = el; down = 0; }
   const y = el.scrollTop;
   const prev = last.get(el);
   last.set(el, y);
   if (prev === undefined || y === prev) return; // horizontal rails keep scrollTop
-  // the chat lives at the bottom: there, "down" means reading back up
-  const inverted = el.classList.contains('chat-list');
-  if (!inverted && y < 12) { down = 0; setDock(false); return; }
-  const d = (y - prev) * (inverted ? -1 : 1);
-  down = d > 0 ? down + d : Math.min(0, down + d);
-  if (down > 44 && !(inverted && el.scrollHeight - y - el.clientHeight < 4)) setDock(true);
+  if (y < 12) { down = 0; setDock(false); return; }
+  const d = y - prev;
+  down = d > 0 ? Math.max(0, down) + d : Math.min(0, down) + d;
+  if (down > 44) setDock(true);
   else if (down < -10) setDock(false); // like X: any scroll back up brings the bar back
 }
 
@@ -49,7 +56,7 @@ export function installDock() {
     let s = skip.get(el);
     if (s === undefined) { s = !!el.closest('[role="dialog"], .viewer, .clips-pager'); skip.set(el, s); }
     if (s) return;
-    if (pending && pending !== el) frame(); // two scrollers in one frame: settle the first
+    if (!el.closest('.app-pane[aria-hidden=false]')) return;
     pending = el;
     if (!raf) raf = requestAnimationFrame(frame);
   }, { capture: true, passive: true });
