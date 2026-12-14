@@ -1,0 +1,28 @@
+name: Promover beta
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versão beta a promover (1.0.N)
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: release-promotion
+  cancel-in-progress: false
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar e promover
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^1\.0\.[0-9]+$ ]] || { echo "::error::Use 1.0.N"; exit 1; }
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION") || { echo "::error::Release v$VERSION inexistente"; exit 1; }
+          jq -e --arg apk "Misanthropy-v$VERSION.apk" '.draft == false and .prerelease == true and any(.assets[]; .name == $apk and .size > 0) and any(.assets[]; .name == ($apk + ".sha256") and .size > 0)' <<< "$release" >/dev/null || { echo "::error::Beta sem APK ou checksum, ou já promovida"; exit 1; }
+          id=$(jq -r .id <<< "$release")
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F prerelease=false -f make_latest=true --jq .html_url
