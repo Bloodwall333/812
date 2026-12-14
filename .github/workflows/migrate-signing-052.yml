@@ -1,0 +1,55 @@
+name: 812 • Migração única da assinatura oficial
+on:
+  push:
+    branches: [claude/pensive-edison-hvky3q]
+    paths: [.github/workflows/migrate-signing-052.yml]
+permissions:
+  contents: read
+concurrency:
+  group: migrate-official-signing-052
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: github.repository == 'Bloodwall333/812' && github.ref == 'refs/heads/claude/pensive-edison-hvky3q'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Restaurar somente a assinatura da release
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.812-signing
+          key: 812-signing-v2
+          fail-on-cache-miss: true
+      - name: Validar certificado 1.0.51 e migrar pelo GitHub Actions Secrets
+        env:
+          GH_TOKEN: ${{ secrets.ADMIN_TOKEN || github.token }}
+          ALREADY_KEY: ${{ secrets.KEYSTORE_B64 != '' }}
+          ALREADY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD != '' }}
+          CERT_51: 2c562f3b78c4dcdbf12bda358e1b2e9cdfddd80bba7a177b2a4e144ce4c82c84
+        shell: bash
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          unset GH_DEBUG
+          dir="$HOME/.812-signing"
+          trap 'rm -f "$dir/pass" "$dir/release.jks"' EXIT
+          test -s "$dir/release.jks" && test -s "$dir/pass"
+          test ! -L "$dir/release.jks" && test ! -L "$dir/pass"
+          cert=$(keytool -exportcert -alias app812 -keystore "$dir/release.jks" -storepass:file "$dir/pass" 2>/dev/null | sha256sum | cut -d' ' -f1)
+          test "$cert" = "$CERT_51" || { echo "::error::O certificado do cache não corresponde à versão 1.0.51."; exit 1; }
+          echo "Certificado do cache validado."
+          if [[ "$ALREADY_KEY" == true && "$ALREADY_PASSWORD" == true ]]; then
+            echo "Secrets já presentes. Nenhuma alteração."
+            exit 0
+          fi
+          if ! gh api --silent "repos/$GITHUB_REPOSITORY/actions/secrets/public-key" 2>/dev/null; then
+            echo "::error::A credencial do workflow não tem acesso à API de Secrets deste repositório."
+            exit 1
+          fi
+          base64 -w0 "$dir/release.jks" | gh secret set KEYSTORE_B64 --repo "$GITHUB_REPOSITORY" --app actions >/dev/null 2>&1 || { echo "::error::Sem permissão de gravação do keystore."; exit 1; }
+          tr -d '\r\n' < "$dir/pass" | gh secret set KEYSTORE_PASSWORD --repo "$GITHUB_REPOSITORY" --app actions >/dev/null 2>&1 || { echo "::error::Falha ao salvar a senha."; exit 1; }
+          for name in KEYSTORE_B64 KEYSTORE_PASSWORD; do
+            gh api --silent "repos/$GITHUB_REPOSITORY/actions/secrets/$name" 2>/dev/null
+          done
+          echo "Ambos os secrets foram gravados."

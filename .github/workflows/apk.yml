@@ -22,7 +22,6 @@ concurrency:
 
 env:
   # SHA-256 of the official 812 signing certificate (key generation 2, from v1.0.8 on).
-  # Empty = bootstrap: the first build creates the key and it must then be pinned here.
   # Never change it once set, unless every phone is meant to uninstall and reinstall the app.
   SIGNING_CERT_SHA256: 2c562f3b78c4dcdbf12bda358e1b2e9cdfddd80bba7a177b2a4e144ce4c82c84
 
@@ -129,8 +128,7 @@ jobs:
       - name: Capacitor sync
         run: npx cap sync android
 
-      # Priority: repository secrets → key kept in the Actions cache (only reachable from the
-      # branch that created it) → throwaway key (build check only, never released).
+      # Apenas a chave existente nos secrets ou no cache da branch.
       - name: Restaurar chave de assinatura
         uses: actions/cache@v4
         with:
@@ -144,27 +142,15 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          DIR="$HOME/.812-signing"; TMP="$RUNNER_TEMP/throwaway"
+          DIR="$HOME/.812-signing"; TMP="$RUNNER_TEMP/official"
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
             mkdir -p "$TMP"; echo "$KEYSTORE_B64" | base64 -d > "$TMP/release.jks"
             printf '%s' "$KEYSTORE_PASSWORD" > "$TMP/pass"; K="$TMP"; SRC=secrets
           elif [ -f "$DIR/release.jks" ] && [ -f "$DIR/pass" ]; then
             K="$DIR"; SRC=cache
-          elif [ -z "$SIGNING_CERT_SHA256" ]; then
-            # Bootstrap: no official key exists yet. Create it in the cached folder (saved after the job).
-            mkdir -p "$DIR"; head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28 > "$DIR/pass"
-            keytool -genkeypair -keystore "$DIR/release.jks" -alias app812 -keyalg RSA -keysize 4096 -validity 10000 \
-              -storepass "$(cat "$DIR/pass")" -keypass "$(cat "$DIR/pass")" -dname "CN=812, O=812, C=BR" > /dev/null
-            K="$DIR"; SRC=new
-            echo "::warning::Chave oficial NOVA criada (cache 812-signing-v2). Fixe o certificado em SIGNING_CERT_SHA256 e configure ADMIN_TOKEN para guardá-la nos secrets."
           else
-            # No real key on this branch: sign with a disposable key so the build is still verified.
-            # It is written OUTSIDE the cached folder, so it can never be mistaken for the real key.
-            mkdir -p "$TMP"; head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28 > "$TMP/pass"
-            keytool -genkeypair -keystore "$TMP/release.jks" -alias app812 -keyalg RSA -keysize 2048 -validity 30 \
-              -storepass "$(cat "$TMP/pass")" -keypass "$(cat "$TMP/pass")" -dname "CN=812 build check" > /dev/null
-            K="$TMP"; SRC=throwaway
-            echo "::warning::Sem a chave do 812 neste branch: APK assinado com chave descartável só para verificação. Nada será publicado."
+            echo "::error::Assinatura oficial indisponível nesta branch. Configure KEYSTORE_B64 e KEYSTORE_PASSWORD com a chave existente."
+            exit 1
           fi
           echo "source=$SRC" >> "$GITHUB_OUTPUT"
           P="$(cat "$K/pass")"
@@ -202,37 +188,17 @@ jobs:
           grep -q "package: name='app.oitodoze.app812' versionCode='$CODE' versionName='$VERSION'" signature.txt
           CERT="$(grep -m1 -oP 'Signer( #1)?: certificate SHA-256 digest: \K[0-9a-f]{64}' signature.txt)"
           echo "cert=$CERT" >> "$GITHUB_OUTPUT"
-          if [ -z "$SIGNING_CERT_SHA256" ] && [ "${{ steps.sign.outputs.source }}" != throwaway ]; then
-            echo "official=true" >> "$GITHUB_OUTPUT"; echo "::notice::Bootstrap: certificado oficial = $CERT"
-          elif [ "$CERT" = "$SIGNING_CERT_SHA256" ]; then
-            echo "official=true" >> "$GITHUB_OUTPUT"; echo "Assinado com a chave oficial do 812"
+          if [ -n "$SIGNING_CERT_SHA256" ] && [ "$CERT" = "$SIGNING_CERT_SHA256" ]; then
+            echo "official=true" >> "$GITHUB_OUTPUT"
           else
-            echo "official=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Certificado $CERT ≠ chave oficial. Este APK NÃO instala por cima do 812 do celular e não será publicado."
+            echo "::error::Certificado diferente do oficial do 812."
+            exit 1
           fi
           mkdir -p out
           cp "$APK" "out/Misanthropy-v$VERSION.apk"
           (cd out && sha256sum "Misanthropy-v$VERSION.apk" > "Misanthropy-v$VERSION.apk.sha256")
           cp signature.txt out/assinatura.txt
           cat out/*.sha256
-
-      # The cached key only lives while builds keep touching it (7 days) and only on its own branch.
-      # With an ADMIN_TOKEN secret (fine-grained PAT, this repo, "Secrets: read and write"), the build
-      # copies it into the repository secrets once, which makes it permanent and usable from any branch.
-      - name: Tornar a chave permanente (secrets)
-        if: (steps.sign.outputs.source == 'cache' || steps.sign.outputs.source == 'new') && steps.verify.outputs.official == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.ADMIN_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::notice::Chave ainda só no cache deste branch. Crie o secret ADMIN_TOKEN (veja o README) para torná-la permanente."
-            exit 0
-          fi
-          DIR="$HOME/.812-signing"
-          base64 -w0 "$DIR/release.jks" | gh secret set KEYSTORE_B64 --repo "$GITHUB_REPOSITORY"
-          gh secret set KEYSTORE_PASSWORD --repo "$GITHUB_REPOSITORY" < "$DIR/pass"
-          echo "::notice::Chave copiada para os secrets KEYSTORE_B64/KEYSTORE_PASSWORD. Pode apagar o ADMIN_TOKEN."
 
       - name: Notas da versão
         run: |
