@@ -161,7 +161,26 @@ class VideoActivity : ComponentActivity() {
         var busy by remember {mutableStateOf(false)}
         var titles by remember {mutableStateOf(emptyList<Film>())}
         var playing by remember { mutableStateOf(first?.let {Film(it,"YouTube","",null,0L)}) }
-        var full by remember {mutableStateOf(false)}
+        var wide by remember {mutableStateOf(false)}
+        val landscape=androidx.compose.ui.platform.LocalConfiguration.current.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val full=playing!=null && (wide || landscape)
+        fun rotateVideo(enable:Boolean){
+            wide=enable
+            requestedOrientation=if(enable) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        LaunchedEffect(landscape,wide,playing==null){
+            if(!wide && playing==null) requestedOrientation=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
+        DisposableEffect(full){
+            val bars=androidx.core.view.WindowCompat.getInsetsController(window,window.decorView)
+            val types=androidx.core.view.WindowInsetsCompat.Type.systemBars()
+            if(full){
+                bars.systemBarsBehavior=androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                bars.hide(types)
+            }
+            onDispose{if(full) bars.show(types)}
+        }
         var confirm by remember {mutableStateOf<Film?>(null)}
         var saving by remember {mutableStateOf(false)}
         var error by remember {mutableStateOf<String?>(null)}
@@ -172,6 +191,7 @@ class VideoActivity : ComponentActivity() {
             focus.clearFocus(); input=q; term=q.trim(); page=0; retry++
         }
         LaunchedEffect(page,term,retry,name) {
+            if(page==3) return@LaunchedEffect
             busy=true;error=null;titles=emptyList()
             try {
                 do {
@@ -193,10 +213,10 @@ class VideoActivity : ComponentActivity() {
             catch(e:Exception){busy=false;error="Não foi possível atualizar esta lista."}
         }
         BackHandler(!login) {
-            when {full -> full=false; playing!=null -> playing=null; page!=0 -> page=0; else -> finish()}
+            when {full -> rotateVideo(false); playing!=null -> playing=null; page!=0 -> page=0; else -> finish()}
         }
-        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=if(full) 0.dp else 16.dp)) {
-            if(!full) {
+        Column(Modifier.fillMaxSize().then(if(full) Modifier else Modifier.systemBarsPadding()).imePadding().padding(horizontal=if(full) 0.dp else 16.dp)) {
+            if(!full && page!=3) {
                 Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
                     IconButton(onClick={finish()},modifier=Modifier.filmGlass()) {Icon(PhosphorIcons.Regular.X,"Fechar",tint=white)}
                     Spacer(Modifier.width(10.dp))
@@ -213,13 +233,15 @@ class VideoActivity : ComponentActivity() {
                 Box(if(full) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(16f/9).clip(RoundedCornerShape(18.dp))) {
                     key(f.id){Viewer(f)}
                 }
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                if(!full) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Text(f.title,Modifier.weight(1f),color=white,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
-                    TextButton(onClick={full=!full}){Text(if(full)"Reduzir" else "Ampliar")}
-                    IconButton(onClick={playing=null;full=false}){Icon(PhosphorIcons.Regular.X,"Fechar vídeo",tint=white)}
+                    TextButton(onClick={focus.clearFocus();rotateVideo(true)}){Text(if(full)"Reduzir" else "Ampliar")}
+                    IconButton(onClick={playing=null;wide=false}){Icon(PhosphorIcons.Regular.X,"Fechar vídeo",tint=white)}
                 }
             }
             if(!full){
+                if(page==3) Mirror(Modifier.weight(1f).fillMaxWidth()){page=0}
+                else {
                 val list=androidx.compose.foundation.lazy.rememberLazyListState()
                 LaunchedEffect(term,page,retry){list.scrollToItem(0)}
                 LazyColumn(Modifier.weight(1f),state=list,verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -267,11 +289,12 @@ class VideoActivity : ComponentActivity() {
                         }
                     }
                 }
+                }
                 Row(Modifier.fillMaxWidth().padding(vertical=10.dp).filmGlass().padding(5.dp)) {
-                    listOf(0 to "Explorar",1 to "Offline",2 to "Conta").forEach { (i,label) ->
+                    listOf(0 to "Explorar",3 to "Cinema",1 to "Offline",2 to "Conta").forEach { (i,label) ->
                         val fill by animateColorAsState(if(page==i) white.copy(alpha=.17f) else Color.Transparent,label="tab")
-                        Column(Modifier.weight(1f).clip(CircleShape).background(fill).clickable{page=i;focus.clearFocus()}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                            Icon(when(i){0->PhosphorIcons.Regular.House;1->PhosphorIcons.Regular.Download;else->PhosphorIcons.Regular.User},null,tint=if(page==i)white else dim)
+                        Column(Modifier.weight(1f).clip(CircleShape).background(fill).clickable{if(i==3) playing=null;page=i;focus.clearFocus()}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                            Icon(when(i){0->PhosphorIcons.Regular.House;3->PhosphorIcons.Regular.FilmSlate;1->PhosphorIcons.Regular.Download;else->PhosphorIcons.Regular.User},null,tint=if(page==i)white else dim)
                             Text(label,color=if(page==i)white else dim,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
                         }
                     }
@@ -299,7 +322,7 @@ class VideoActivity : ComponentActivity() {
         var attempt by remember {mutableIntStateOf(0)}
         var failed by remember {mutableStateOf(false)}
         if(failed){
-            EmbeddedVideo(f.id){attempt++;failed=false}
+            EmbeddedVideo(f.id)
             return
         }
         var ready by remember(attempt){mutableStateOf(false)}
@@ -339,11 +362,11 @@ class VideoActivity : ComponentActivity() {
             }catch(e:CancellationException){throw e}
             catch(e:Exception){failed=true}
         }
-        AndroidView(factory={ctx-> PlayerView(ctx).apply{this.player=player;setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)}},modifier=Modifier.fillMaxSize())
+        AndroidView(factory={ctx-> PlayerView(ctx).apply{this.player=player;controllerShowTimeoutMs=1900;setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)}},modifier=Modifier.fillMaxSize())
     }
 
     @android.annotation.SuppressLint("SetJavaScriptEnabled")
-    @Composable private fun EmbeddedVideo(id:String,retry:()->Unit){
+    @Composable private fun EmbeddedVideo(id:String){
         if(!keyPattern.matches(id)) return
         val web=remember(id){
             android.webkit.WebView(this@VideoActivity).apply{
@@ -367,9 +390,77 @@ class VideoActivity : ComponentActivity() {
         }
         DisposableEffect(web){onDispose{web.stopLoading();web.destroy()}}
         AndroidView(factory={web},modifier=Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopEnd){
-            IconButton(onClick=retry,modifier=Modifier.padding(6.dp).size(36.dp).background(Color.Black.copy(alpha=.75f),CircleShape)){
-                Icon(PhosphorIcons.Regular.ArrowClockwise,"Tentar player nativo novamente",tint=white)
+    }
+
+    // Mobile category paths shared by the master and beta Flutter clients.
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    @Composable private fun Mirror(modifier:Modifier,close:()->Unit){
+        var section by remember {mutableIntStateOf(0)}
+        var retry by remember {mutableIntStateOf(0)}
+        var error by remember {mutableStateOf<String?>(null)}
+        var loading by remember {mutableStateOf(true)}
+        var overlay by remember {mutableStateOf<android.view.View?>(null)}
+        var callback by remember {mutableStateOf<android.webkit.WebChromeClient.CustomViewCallback?>(null)}
+        fun dismiss(){val old=callback;callback=null;overlay=null;old?.onCustomViewHidden()}
+        val web=remember {
+            android.webkit.WebView(this@VideoActivity).apply{
+                setBackgroundColor(android.graphics.Color.BLACK)
+                settings.javaScriptEnabled=true
+                settings.domStorageEnabled=true
+                settings.allowFileAccess=false
+                settings.allowContentAccess=false
+                settings.setSupportMultipleWindows(true)
+                webViewClient=object:android.webkit.WebViewClient(){
+                    override fun shouldOverrideUrlLoading(v:android.webkit.WebView,r:android.webkit.WebResourceRequest):Boolean{
+                        val u=r.url
+                        return u.scheme!="https" || (r.isForMainFrame && u.host !in setOf("net50.cc","userver.net50.cc","a.netfree2.cc","netmirror.app","netmirror.com"))
+                    }
+                    override fun onPageFinished(v:android.webkit.WebView,url:String){loading=false}
+                    override fun onReceivedError(v:android.webkit.WebView,r:android.webkit.WebResourceRequest,e:android.webkit.WebResourceError){
+                        if(r.isForMainFrame){error="Falha de conexão com o NetMirror";loading=false}
+                    }
+                    override fun onReceivedHttpError(v:android.webkit.WebView,r:android.webkit.WebResourceRequest,res:android.webkit.WebResourceResponse){
+                        if(r.isForMainFrame){error="NetMirror · HTTP "+res.statusCode;loading=false}
+                    }
+                }
+                webChromeClient=object:android.webkit.WebChromeClient(){
+                    override fun onShowCustomView(view:android.view.View,cb:android.webkit.WebChromeClient.CustomViewCallback){overlay=view;callback=cb}
+                    override fun onHideCustomView(){overlay=null;callback=null}
+                }
+            }
+        }
+        DisposableEffect(web){onDispose{dismiss();web.stopLoading();web.webChromeClient=null;web.destroy()}}
+        LaunchedEffect(section,retry){
+            loading=true;error=null
+            val path=listOf("home","movies","series")[section]
+            web.loadUrl("https://net50.cc/mobile/$path?app=1")
+        }
+        BackHandler{when{overlay!=null->dismiss();web.canGoBack()->{error=null;web.goBack()};else->close()}}
+        Column(modifier){
+            Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+                Text("Misanthropy",Modifier.weight(1f),color=white,fontWeight=FontWeight.Bold,fontSize=23.sp)
+                TextButton(onClick={retry++}){Text("Atualizar")}
+                IconButton(onClick=close,modifier=Modifier.filmGlass()){Icon(PhosphorIcons.Regular.X,"Fechar")}
+            }
+            Row(Modifier.fillMaxWidth().filmGlass().padding(4.dp)){
+                listOf("Início","Filmes","Séries").forEachIndexed {i,text->
+                    Box(Modifier.weight(1f).clip(CircleShape).background(if(i==section)white.copy(alpha=.16f) else Color.Transparent).clickable{section=i}.padding(vertical=10.dp),contentAlignment=Alignment.Center){
+                        Text(text,color=if(i==section) white else dim,fontSize=14.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(22.dp))){
+                AndroidView(factory={web},modifier=Modifier.fillMaxSize())
+                if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                error?.let {msg->Box(Modifier.fillMaxSize().background(surface),contentAlignment=Alignment.Center){
+                    TextButton(onClick={retry++}){Text("$msg · Tentar novamente")}
+                }}
+            }
+        }
+        overlay?.let {view->
+            androidx.compose.ui.window.Dialog(onDismissRequest={dismiss()},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
+                AndroidView(factory={view},modifier=Modifier.fillMaxSize().background(Color.Black))
             }
         }
     }
