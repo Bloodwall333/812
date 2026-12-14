@@ -10,10 +10,16 @@
 export type Lang = 'pt' | 'en';
 export type LangPref = Lang | 'auto';
 const KEY = 'misanthropy.lang';
+const CHOICE = '812.language.explicit.v2';
 
 export const langPref = (): LangPref => {
-  let v: string | null = null; try { v = localStorage.getItem(KEY); } catch { /* use default */ }
-  return v === 'pt' || v === 'en' ? v : 'auto';
+  try {
+    const choice=localStorage.getItem(CHOICE);
+    if(choice==='pt'||choice==='en')return choice;
+    // Ignore preferences saved before this language screen revision; never infer from device locale.
+    if(localStorage.getItem(KEY)!=='pt')localStorage.setItem(KEY,'pt');
+  } catch { /* Portuguese remains the default even without storage */ }
+  return 'pt';
 };
 // Portuguese unless English was chosen in Ajustes: a phone set to English must not flip the app
 export const lang: Lang = (() => { try { return langPref() === 'en' ? 'en' : 'pt'; } catch { return 'pt'; } })();
@@ -21,7 +27,9 @@ export const lang: Lang = (() => { try { return langPref() === 'en' ? 'en' : 'pt
 export const LOC = lang === 'en' ? 'en-US' : 'pt-BR';
 /** Switching language reloads the app: every screen, date and number comes back in the new language. */
 export function setLang(p: LangPref) {
-  if (p === 'auto') localStorage.removeItem(KEY); else localStorage.setItem(KEY, p);
+  const choice=p==='en'?'en':'pt';
+  localStorage.setItem(CHOICE,choice);
+  localStorage.setItem(KEY,choice);
   location.reload();
 }
 

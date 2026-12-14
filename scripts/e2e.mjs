@@ -46,13 +46,20 @@ async function nav(p, name, fab) {
 }
 
 try {
+  const upgrade=await page({locale:'en-US'});
+  await upgrade.addInitScript(()=>localStorage.setItem('misanthropy.lang','en'));
+  await upgrade.goto(url);await upgrade.waitForTimeout(1300);await enter(upgrade);
+  check('upgrade com inglês legado abre em português',await upgrade.evaluate(()=>document.documentElement.lang==='pt-BR'&&localStorage.getItem('misanthropy.lang')==='pt'));
+  await upgrade.context().close();
   // 1. Tabs, water + undo, settings
-  let p = await page();
+  let p = await page({locale:'en-US'});
   await p.goto(url);
   await p.waitForTimeout(1300);
   check('quatro cartões, Intelligence substitui Termux e Cinema',await p.locator('.ln-card').count()===4 && await p.getByRole('button',{name:'Abrir Intelligence'}).isVisible() &&
     await p.getByRole('button',{name:'Abrir Termux'}).count()===0 && await p.getByRole('button',{name:'Abrir Vídeos'}).count()===0 && !(await p.locator('#pane-home').isVisible()));
   await enter(p);
+  check('instalação limpa em português mesmo com dispositivo en-US',await p.evaluate(()=>document.documentElement.lang==='pt-BR')&&await p.getByText('Água hoje',{exact:true}).first().isVisible());
+  check('data da Home em português',await p.locator('#pane-home .renaissance-subtitle').innerText()===await p.evaluate(()=>{const d=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return d[0].toUpperCase()+d.slice(1)}));
   await p.getByRole('button', { name: /^Bebi 250 ml/ }).click();
   await p.waitForTimeout(250);
   check('água registra', (await p.locator('.hero-pct').innerText()) === '8%');
