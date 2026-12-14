@@ -8,3 +8,4 @@ tsconfig.tsbuildinfo
 video-kit/
 .live/
 out/
+public/pose/

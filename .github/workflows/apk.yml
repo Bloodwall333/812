@@ -10,6 +10,9 @@ name: APK Misanthropy
 on:
   push:
     branches: ['**']
+  pull_request:
+    branches: ['claude/pensive-edison-hvky3q']
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +31,7 @@ env:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integracao-052' && github.event.pull_request.base.ref == 'claude/pensive-edison-hvky3q')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -109,6 +113,9 @@ jobs:
           else
             rm -f "$f"; echo "::warning::Push FCM desligado (sem google-services.json para app.oitodoze.app812)"
           fi
+
+      - name: Preparar modelo local de pose
+        run: node scripts/pose-assets.mjs
 
       - name: Build web
         env:
@@ -210,7 +217,7 @@ jobs:
       # With an ADMIN_TOKEN secret (fine-grained PAT, this repo, "Secrets: read and write"), the build
       # copies it into the repository secrets once, which makes it permanent and usable from any branch.
       - name: Tornar a chave permanente (secrets)
-        if: (steps.sign.outputs.source == 'cache' || steps.sign.outputs.source == 'new') && steps.verify.outputs.official == 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/claude/pensive-edison-hvky3q' && steps.sign.outputs.source == 'cache' && steps.verify.outputs.official == 'true'
         env:
           GH_TOKEN: ${{ secrets.ADMIN_TOKEN }}
         run: |

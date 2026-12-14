@@ -11,8 +11,14 @@ export function generateRoutine(input:PlanInput):Day[]{
  const groups: (keyof Levels)[][]=input.days<4?[['pernas','empurrada','puxada','core'],['puxada','pernas','empurrada','core']]:[['empurrada','core'],['puxada','core'],['pernas','core'],['empurrada','puxada']];
  return Array.from({length:input.days},(_,i)=>{
   const group=groups[(i+Math.abs(Math.trunc(input.seed)))%groups.length];const warmup=5,cooldown=3;let estimatedSeconds=(warmup+cooldown)*60;const blocks:Block[]=[];
-  for(const g of group){const score=input.levels[g];const stage=Number.isFinite(score)?Math.max(0,Math.min(2,Math.floor(score))):0;const options=base[g].slice(0,stage+1).reverse();const e=options.map(id=>exercises.find(x=>x.id===id)).find(x=>x&&available.has(x.equipamento));if(!e)continue;
-   const staticHold=e.id==='Plank'||e.id==='Side_Bridge';const sets=input.week%5===0?2:3;const min=staticHold?15:input.objective==='força'?4:input.objective==='resistência'?10:6;const max=staticHold?30:min+4;const rest=input.objective==='força'||input.objective==='skill'?120:90;const cost=sets*(staticHold?max:max*4)+(sets-1)*rest;
+  const focus=tracks.flatMap(t=>t.nodes).find(n=>n.id===input.focus);
+  const setsForDay=input.week%5===0?3:5;
+  if(focus&&(!/^(bar|front|back|flag)-/.test(focus.id)||available.has('barra'))){
+   const sets=Math.min(3,setsForDay),max=focus.target,cost=sets*(focus.unit==='s'?max:4*max)+(sets-1)*120;
+   if(estimatedSeconds+cost<=input.minutes*60){blocks.push({exercise:focus.id,sets,min:Math.max(1,max-2),max,unit:focus.unit,rest:120});estimatedSeconds+=cost}
+  }
+  for(const g of group){const score=input.levels[g];const stage=Number.isFinite(score)?Math.max(0,Math.min(2,Math.floor(score))):0;const options=base[g].slice(0,stage+1).reverse();const e=options.map(id=>exercises.find(x=>x.id===id)).find(x=>x&&available.has(x.equipamento));if(!e){if(g==='empurrada'&&estimatedSeconds+200<=input.minutes*60){blocks.push({exercise:'Pushups',sets:2,min:1,max:5,unit:'reps',rest:120});estimatedSeconds+=160}continue;}
+   const staticHold=e.id==='Plank'||e.id==='Side_Bridge';let sets=setsForDay;const min=staticHold?15:input.objective==='força'?4:input.objective==='resistência'?10:6;const max=staticHold?30:min+4;const rest=input.objective==='força'||input.objective==='skill'?120:90;const repTime=staticHold?max:max*4;sets=Math.min(sets,Math.floor(((input.minutes*60-estimatedSeconds)/(group.length-group.indexOf(g))+rest)/(repTime+rest)));if(sets<1)continue;const cost=sets*repTime+(sets-1)*rest;
    if(estimatedSeconds+cost>input.minutes*60)continue;blocks.push({exercise:e.id,sets,min,max,unit:staticHold?'s':'reps',rest});estimatedSeconds+=cost;
   }
   return {title:input.days<4?'Corpo inteiro '+(i%2===0?'A':'B'):group.join(' + '),warmup,cooldown,blocks,estimatedSeconds};
