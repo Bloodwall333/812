@@ -250,7 +250,8 @@ jobs:
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
 
       - name: Publicar Release (download direto no celular)
-        if: steps.verify.outputs.official == 'true' && steps.ver.outputs.released == 'false'
+        # Phase 1 audit freeze: build and sign artifacts, but never publish a tag or release.
+        if: ${{ false }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
