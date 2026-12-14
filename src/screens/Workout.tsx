@@ -1,4 +1,5 @@
 import {Accordion,GlassSelect,DesignState} from '../components/DesignSystem';
+import {exercises,photoURL} from '../data/exercises.pt';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {Heatmap} from '../components/Heatmap';
 import {haptic} from '../lib/native';
@@ -6,6 +7,7 @@ import {todayKey} from '../lib/date';
 import {update} from '../lib/store';
 import {nameOf,pains,regions,workouts,type Log} from '../lib/calistenia/work';
 import type {Block} from '../lib/calistenia/rotina';
+const Figure=lazy(()=>import('./Figure'));
 const Camera=lazy(()=>import('./PoseCamera'));
 export function Muscles({active,choose}:{active:string[];choose?:(s:string)=>void}){
  return <svg viewBox="0 0 240 158" width="100%" height="180" aria-label="Grupos musculares">{[0,1].map(back=><g key={back} transform={'translate('+(60+120*back)+' 0)'} fill="#44454b" stroke="#151515" strokeWidth="2"><circle cy="14" r="11"/>{['M-33 42Q-32 21 0 27Q32 21 33 42L19 46L0 33L-19 46Z','M-21 36Q0 30 21 36L16 58H-16Z','M-22 35H22L13 84H-13Z','M-32 42L-21 45L-32 96H-41ZM32 42L21 45L32 96H41Z','M-16 58H16L13 85H-13Z','M-14 84H14L19 148H7L0 100L-7 148H-19Z'].map((d,i)=>(i===2&&!back||back&&(i===1||i===4))?null:<path key={d} d={d} fill={active.includes(regions[i])?'var(--ds-accent)':'#41424a'} onClick={()=>choose?.(regions[i])}><title>{regions[i]}</title></path>)}</g>)}</svg>
@@ -16,7 +18,7 @@ export function History({logs}:{logs:Log[]}){
 }
 export default function Workout({blocks,finish}:{blocks:Block[];finish:(logs:Log[])=>void}){
  const [i,next]=useState(0),[values,save]=useState<number[]>([]),[reps,set]=useState(blocks[0].min),[until,rest]=useState(0),[now,tick]=useState(Date.now),[hold,start]=useState(0),[mode,pick]=useState('Normal'),[pain,hurt]=useState(false),[cam,watch]=useState(false),[msg,say]=useState(''),[busy,lock]=useState(false);
- const b=blocks[i],logs=useRef<Log[]>([]),began=useRef(Date.now()),failed=useRef(false);
+ const b=blocks[i],exercise=exercises.find(e=>e.id===b.exercise),logs=useRef<Log[]>([]),began=useRef(Date.now()),failed=useRef(false);
  const remain=Math.max(0,Math.ceil((until-now)/1000));
  useEffect(()=>{let wl:WakeLockSentinel|undefined,done=false;const wake=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').then(w=>{if(done)void w.release();else wl=w}).catch(()=>{})};
  wake();document.addEventListener('visibilitychange',wake);const id=setInterval(()=>tick(Date.now()),250);
@@ -47,11 +49,11 @@ export default function Workout({blocks,finish}:{blocks:Block[];finish:(logs:Log
   }catch{say('Não foi possível registrar a pausa.')}
  }
  return <section className="card active052"><strong>{nameOf(b.exercise)}</strong><p>Série {values.length+1} de {b.sets} · {b.min}–{b.max} {b.unit}</p>
- {msg?<p role="alert">{msg}</p>:pain?<><p>Interrompa o treino. Selecione a região.</p><Muscles active={[]} choose={exclude}/>{regions.map(r=><button key={r} onClick={()=>exclude(r)}>{r}</button>)}</>:remain?<><h2>Descanso · {remain}s</h2><button onClick={()=>rest(0)}>Retomar</button></>:<>
- <GlassSelect value={mode} onChange={pick} options={['Normal','EMOM','Tabata','Circuito'].map(m=>({value:m,label:m}))}/>
+ {msg?<p role="alert">{msg}</p>:pain?<><p>Interrompa o treino. Selecione a região.</p><Muscles active={[]} choose={exclude}/>{regions.map(r=><button key={r} onClick={()=>exclude(r)}>{r}</button>)}</>:remain?<><div className="training-timer" role="timer">{remain}s</div><h2>Descanso</h2><div className="camera-actions"><button onClick={()=>rest(v=>v+15000)}>+15 s</button><button onClick={()=>rest(0)}>Pular</button></div></>:<>
+ {exercise&&<div className="trainingPhoto">{exercise.fotos.map((p,i)=><img key={p} src={photoURL(p)} alt={i?'Posição final':'Posição inicial'} referrerPolicy="no-referrer"/>)}</div>}{!exercise&&<Suspense fallback={null}><Figure id={b.exercise}/></Suspense>}<GlassSelect value={mode} onChange={pick} options={['Normal','EMOM','Tabata','Circuito'].map(m=>({value:m,label:m}))}/>
  <div><button onClick={()=>set(Math.max(0,reps-1))}>−</button><strong style={{fontSize:34,padding:15}}>{hold?Math.floor((now-hold)/1000):reps}</strong><button onClick={()=>set(reps+1)}>+</button></div>
  {(b.unit==='s'||mode==='Tabata')&&!hold&&<button onClick={()=>{tick(Date.now());start(Date.now())}}>Cronometrar</button>}
- <button disabled={busy} onClick={()=>record()}>Registrar série</button><button disabled={busy} onClick={()=>record(true)}>Falhei</button><button onClick={()=>{watch(false);hurt(true)}}>Senti dor</button>
+ <button disabled={busy} onClick={()=>record()}>Feito</button><button disabled={busy} onClick={()=>record(true)}>Falhei</button><button onClick={()=>{watch(false);hurt(true)}}>Senti dor</button>
  <button onClick={()=>watch(!cam)}>Contador</button>{cam&&<Suspense fallback="Carregando…"><Camera onCount={n=>{set(n);watch(false);start(0)}}/></Suspense>}</>}
- <button onClick={()=>finish(logs.current)}>Encerrar</button></section>
+ {blocks[i+1]&&<p className="footnote">Próximo: {nameOf(blocks[i+1].exercise)}</p>}<button onClick={()=>finish(logs.current)}>Encerrar</button></section>
 }
