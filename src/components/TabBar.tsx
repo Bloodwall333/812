@@ -1,3 +1,5 @@
+import {FilmSlate} from '@phosphor-icons/react/FilmSlate';
+import {useFlags} from '../lib/flags';
 import {createDock,DOCKS} from './perfect.js';
 import './perfect.css';
 import { AnimatePresence, motion } from 'motion/react';
@@ -21,7 +23,7 @@ import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { resetDock, useDockCollapsed } from '../lib/dock';
 
-export type TabId = 'home' | 'treino' | 'pesquisa' | 'notas' | 'music' | 'dash' | 'chat' | 'perfil' | 'kit' | 'files' | 'studio' | 'osint';
+export type TabId = 'cinema' | 'home' | 'treino' | 'pesquisa' | 'notas' | 'music' | 'dash' | 'chat' | 'perfil' | 'kit' | 'files' | 'studio' | 'osint';
 export type Space = 'casa' | 'social' | 'void';
 export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space; fab?: string; fill?: boolean }[] = [
   { id: 'home', label: 'Hoje', Icon: House, space: 'casa', fab: 'Registrar água', fill: true },
@@ -31,6 +33,7 @@ export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space;
   { id: 'music', label: 'Música', Icon: MusicNotes, space: 'casa' },
   { id: 'dash', label: 'Painel', Icon: SquaresFour, space: 'social' },
   { id: 'chat', label: 'Chat', Icon: ChatCircle, space: 'social', fab: 'Câmera', fill: true },
+  {id:'cinema',label:'Cinema',Icon:FilmSlate,space:'social'},
   { id: 'perfil', label: 'Perfil', Icon: User, space: 'social', fab: 'Novo post', fill: true },
   { id: 'kit', label: 'Ferramentas', Icon: Wrench, space: 'void' },
   { id: 'osint', label: 'OSINT', Icon: GlobeHemisphereWest, space: 'void' },
@@ -56,7 +59,8 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   const space = spaceOf(tab);
   // the last button walks the spaces in order: Casa → Social → Void → Casa
   const other = SPACES[(SPACES.findIndex((s) => s.id === space) + 1) % SPACES.length];
-  const items = TABS.filter((t) => t.space === space);
+  const {cinema}=useFlags();
+  const items = TABS.filter((t) => t.space === space&&(t.id!=='cinema'||cinema));
   const scrolling = useDockCollapsed();
   const chat = tab === 'chat' && !launcher;
   const [expanded, expand] = useState(false);
@@ -98,7 +102,8 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   };
   useLayoutEffect(()=>{
     if(!host.current || launcher) return;
-    const icons=DOCKS[{void:0,social:1,casa:2}[space]];
+    const icons=[...DOCKS[{void:0,social:1,casa:2}[space]]];
+    if(space==='social'&&cinema)icons.splice(2,0,['Cinema','film-slate']);
     const tabs=icons.map(([,icon],i)=>({icon,label:items[i]?.label ?? 'Ir para '+other.label}));
     const dock=createDock(host.current,tabs,{onChange:(_,i)=>choose.current(i)});
     engine.current=dock;
@@ -114,7 +119,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
     for(const event of ['pointerup','pointercancel','lostpointercapture']) dock.el.addEventListener(event,stop);
     dock.el.addEventListener('pointermove',e=>{if(e.clientX<swap.getBoundingClientRect().left)stop()});
     return ()=>{stop();dock.destroy();engine.current=null};
-  },[space,launcher]);
+  },[space,launcher,cinema]);
   useLayoutEffect(()=>{engine.current?.select(idx)},[space,idx,launcher]);
 
   return (

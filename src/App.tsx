@@ -1,3 +1,4 @@
+import {refreshFlags,useFlags} from './lib/flags';
 import {retiredRoute,restoreTab} from './lib/retiredRoutes';
 import { VersionNews } from './components/VersionNews';
 import {metric,square} from './lib/monitor';
@@ -7,6 +8,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
+const Cinema=lazy(()=>import('./screens/Cinema'));
 const Intelligence = lazy(() => import('./screens/Intelligence'));
 const loadNotes = () => import('./screens/Notes');
 const loadResearch = () => import('./screens/Research');
@@ -141,7 +143,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'music', 'dash', 'chat', 'perfil', 'kit', 'osint', 'files', 'studio'];
+const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'music', 'cinema', 'dash', 'chat', 'perfil', 'kit', 'osint', 'files', 'studio'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -202,6 +204,8 @@ function SaveErrorWatch() {
 }
 
 export default function App() {
+  const flags=useFlags();
+  useEffect(()=>{void refreshFlags();window.addEventListener('online',refreshFlags);return()=>window.removeEventListener('online',refreshFlags)},[]);
   const [tab, setTab] = useState<TabId>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [visited, setVisited] = useState<Set<TabId>>(() => new Set(['home']));
@@ -301,6 +305,7 @@ export default function App() {
                 <TabBoundary>
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
+                    {id==='cinema'&&flags.cinema&&<Cinema/>}
                     {id === 'music' && <Music active={on} />}
                     {id === 'chat' && <Chat active={on} />}
                     {id === 'perfil' && <Profile active={on} />}
@@ -321,7 +326,7 @@ export default function App() {
         <div className="edge-top" style={{ opacity: tab === 'chat' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' ? 0 : 1 }} />
         {!launcher && !intelligence && <OfflineNotice />}
-        {launcher && !intelligence && <Launcher onOpen={launchCard} />}
+        {launcher && !intelligence && <Launcher onOpen={launchCard} go={go} />}
         {intelligence && <TabBoundary><Suspense fallback={<div className="r-loading" role="status">Carregando…</div>}><Intelligence onClose={closeIntelligence} /></Suspense></TabBoundary>}
         {visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />

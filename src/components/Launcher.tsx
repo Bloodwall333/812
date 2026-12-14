@@ -1,5 +1,6 @@
+import {useFlags} from '../lib/flags';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
-import { MagnifyingGlass } from '@phosphor-icons/react/MagnifyingGlass';
+import { Compass } from '@phosphor-icons/react/Compass';
 import { House } from '@phosphor-icons/react/House';
 import { ChatsCircle } from '@phosphor-icons/react/ChatsCircle';
 import { Planet } from '@phosphor-icons/react/Planet';
@@ -113,7 +114,8 @@ function Pill({ s, slot, p, onPick, on }: { s: Space; slot: number; p: MotionVal
  * Pull the deck sideways (or tap a back card) to bring a space to the front; tap the front card and it
  * zooms into the app.
  */
-export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
+export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:(t:'cinema')=>void }) {
+  const flags=useFlags();
   const reduced = !!useReducedMotion();
   const [leaving, setLeaving] = useState<Space | null>(null);
   // slots are fixed for the life of the launcher; only the deck position moves
@@ -255,7 +257,7 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
 
   const body = (s: Space) => (
     <>
-      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <ChatsCircle size={16} /> : s === 'intelligence' ? <MagnifyingGlass size={16}/> : <Planet size={16} />}<span>{LABEL[s]}</span></div>
+      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <ChatsCircle size={16} /> : s === 'intelligence' ? <Compass size={16}/> : <Planet size={16} />}<span>{LABEL[s]}</span></div>
       <div className="ln-body">
         {s === 'casa' ? (
           <>
@@ -270,7 +272,7 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
           </>
         ) : s === 'intelligence' ? (
           <>
-            <div className="research-art"><MagnifyingGlass size={46}/></div>
+            <div className="research-art"><Compass size={46}/></div>
             <div className="ln-chat"><b>Intelligence</b><p>Pesquisa documental</p></div>
             <div className="ln-rows"><div>Fontes · Cronologia · PDF</div></div>
           </>
@@ -303,7 +305,8 @@ export function Launcher({ onOpen }: { onOpen: (s: LauncherSpace) => void }) {
     <motion.div className={'launcher' + (reduced ? ' ln-still' : '')} style={{ opacity: fade }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
       onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); } }}>
-      <motion.p className="ln-hint" style={{ opacity: chrome }}>Arraste para trocar · toque para abrir</motion.p>
+      <nav className="shortcut052" onPointerDown={e=>e.stopPropagation()}>{flags.cinema&&<button className="pill" onClick={()=>go('cinema')}>Cinema</button>}</nav>
+      <motion.p className="ln-hint"  style={{ opacity: chrome }}>Arraste para trocar · toque para abrir</motion.p>
       <div className="ln-stack" ref={stackRef}>
         {dims.W > 0 && ALL.map((s) => (
           <Card key={s} s={s} slot={base.indexOf(s)} deck={deck} dims={dims} reduced={reduced}

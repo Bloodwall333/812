@@ -1,3 +1,4 @@
+import {storageCapabilities,vault} from '../lib/localRecords';
 import {snapshotLegacy,encodeLegacy,decodeLegacy,restoreLegacy} from '../lib/legacyBackup';
 import {diagnostics} from '../lib/monitor';
 import { getReports } from '../lib/errors';
@@ -101,6 +102,19 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <label className="lbl">Desempenho e versão</label>
       <div className="group">
         <PerfRow />
+        <button className="row" onClick={async()=>{
+         const name='selftest_'+crypto.randomUUID(),value=crypto.randomUUID();
+         try{
+          const cap=await storageCapabilities();
+          if(!isNative){toast('Diagnóstico nativo disponível no Android');return}
+          await vault.set(name,value);
+          if(await vault.get(name)!==value)throw Error();
+          await vault.remove(name);
+          if(await vault.get(name)!==null)throw Error();
+          toast('SQLite '+cap.version+' · '+(cap.fts5?'FTS5':cap.fts4?'FTS4':'sem FTS')+(cap.trigram?' · trigram':'')+' · Cofre verificado');
+         }catch{toast('Não foi possível confirmar o banco e o cofre.')}finally{if(isNative)await vault.remove(name).catch(()=>{})}
+        }}>Diagnóstico do banco e do cofre</button>
+        <details className="row" style={{display:'block'}}><summary>Sobre o Cinema</summary><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p><small>Dados de onde assistir: JustWatch</small></details>
         <VersionRow />
         <ChannelRow />
         <VersionNews manual />

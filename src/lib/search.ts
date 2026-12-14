@@ -618,62 +618,12 @@ async function wiki(q: string, x: Expanded): Promise<Result[]> {
   return out;
 }
 
-const ytId = (u: string) => u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/)?.[1];
-
-/** YouTube's own results page: works when the engines are rate-limited, and ranks by YouTube relevance. */
-export async function ytSearch(q: string, rel: string[], sp = ''): Promise<Result[]> {
-  const r = await http(`https://www.youtube.com/results?hl=pt&search_query=${encodeURIComponent(q)}${sp ? '&sp=' + sp : ''}`, {
-    timeout: 16000,
-    headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', Cookie: 'CONSENT=YES+1; SOCS=CAI' },
-  });
-  ok(r.status);
-  const html = asText(r.data);
-  const start = html.indexOf('ytInitialData = ');
-  if (start < 0) return [];
-  const end = html.indexOf(';</script>', start);
-  const data = JSON.parse(html.slice(start + 16, end));
-  const found: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const walk = (o: unknown, depth: number) => {
-    if (!o || typeof o !== 'object' || depth > 14 || found.length >= 25) return;
-    const rec = o as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-    const v = rec.videoRenderer ?? rec.reelItemRenderer;
-    if (v) { found.push(rec.reelItemRenderer ? { ...v, vertical: true } : v); return; }
-    // Shorts now come as view models: id in the reel endpoint, title and stats in the accessibility text
-    const s = rec.shortsLockupViewModel;
-    if (s) {
-      const id = s.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId ?? String(s.entityId ?? '').replace(/^shorts-shelf-item-/, '');
-      const m = /^(.*?),\s*([^,]*\d[^,]*(?:visualiza|views?)[^,]*),\s*(.*?)\s*-\s*(?:ver o Shorts|play Short).*$/i.exec(s.accessibilityText ?? '');
-      if (/^[\w-]{11}$/.test(id)) found.push({ videoId: id, vertical: true, title: { simpleText: m?.[1] ?? s.overlayMetadata?.primaryText?.content ?? String(s.accessibilityText ?? '').split(',')[0] },
-        viewCountText: { simpleText: m?.[2] ?? s.overlayMetadata?.secondaryText?.content ?? '' }, publishedTimeText: { simpleText: m?.[3] ?? '' } });
-      return;
-    }
-    for (const k in o as Record<string, unknown>) walk((o as Record<string, unknown>)[k], depth + 1);
-  };
-  walk(data, 0);
-  const txt = (t: any) => t?.content ?? t?.simpleText ?? t?.runs?.map((x: { text: string }) => x.text).join('') ?? ''; // eslint-disable-line @typescript-eslint/no-explicit-any
-  return found.filter((v) => v.videoId).map((v): Result => {
-    const url = `https://www.youtube.com/watch?v=${v.videoId}`;
-    return { id: rid('videos', url), provider: 'videos', url, title: txt(v.title) || txt(v.headline), site: txt(v.ownerText) || txt(v.shortBylineText) || 'youtube.com',
-      snippet: txt(v.detailedMetadataSnippets?.[0]?.snippetText) || txt(v.descriptionSnippet),
-      image: `https://i.ytimg.com/vi/${v.videoId}/${v.vertical ? 'oar2' : 'hqdefault'}.jpg`, vertical: !!v.vertical,
-      meta: [txt(v.lengthText), txt(v.viewCountText), txt(v.publishedTimeText)].filter(Boolean).join(' · ') };
-  }).filter((x) => x.title && (!rel.length || relAny(rel, x, true)));
+export async function ytSearch(q:string,rel:string[],_sp=''):Promise<Result[]> {
+ const {videosFor,videoURL,thumb,duration,seconds}=await import('./catalogue');
+ const hits=await videosFor(q);
+ return hits.map((v):Result=>({id:rid('videos',videoURL(v.id)),provider:'videos',url:videoURL(v.id),title:v.snippet.title,site:v.snippet.channelTitle,snippet:v.snippet.description,image:thumb(v.id),meta:duration(seconds(v.contentDetails.duration)),vertical:/#shorts\b/i.test(v.snippet.title)})).filter(v=>!rel.length||relAny(rel,v,true));
 }
-
-async function videos(_q: string, x: Expanded): Promise<Result[]> {
-  const fromWeb = multiWeb(x.web.map((v) => `${v} site:youtube.com`), (h) => !!ytId(h.url), x.all).then((r) => r.map((h): Result => ({
-    id: rid('videos', h.url), provider: 'videos', ...h,
-    title: h.title.replace(/\s*-\s*YouTube$/, ''), site: 'youtube.com',
-    image: `https://i.ytimg.com/vi/${ytId(h.url)}/hqdefault.jpg`,
-  })));
-  const s = await Promise.allSettled([...x.web.map((v) => ytSearch(v, x.all)), fromWeb]);
-  if (s.every((r) => r.status === 'rejected')) throw new Error('YouTube indisponível');
-  // Same video from two sources: keep one (ids differ only by URL shape).
-  const seen = new Set<string>();
-  return mergeHits(s.map((r) => (r.status === 'fulfilled' ? r.value : []))).filter((r) => {
-    const id = ytId(r.url); if (!id || seen.has(id)) return false; seen.add(id); return true;
-  });
-}
+async function videos(q:string,x:Expanded){return ytSearch(q,x.all)}
 
 async function web(_q: string, x: Expanded): Promise<Result[]> {
   const r = await multiWeb(x.web, (h) => !/(instagram|facebook|tiktok|pinterest|youtube)\.com/.test(host(h.url)), x.all);
