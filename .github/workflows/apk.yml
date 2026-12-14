@@ -70,7 +70,7 @@ jobs:
         id: square-cache
         with:
           path: android/square-dist
-          key: square-arm64-${{ hashFiles('scripts/square.py','scripts/square.sh') }}
+          key: square-arm64-${{ hashFiles('scripts/square.py','scripts/square.sh','scripts/VideoActivity.kt') }}
 
       - name: Square 2.13.0 • módulos nativos
         if: steps.square-cache.outputs.cache-hit != 'true'
@@ -80,7 +80,7 @@ jobs:
         if: steps.square-cache.outputs.cache-hit != 'true'
         with:
           path: android/square-dist
-          key: square-arm64-${{ hashFiles('scripts/square.py','scripts/square.sh') }}
+          key: square-arm64-${{ hashFiles('scripts/square.py','scripts/square.sh','scripts/VideoActivity.kt') }}
 
       - name: Dependências
         run: npm ci

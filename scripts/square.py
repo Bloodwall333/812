@@ -172,7 +172,17 @@ import kotlinx.coroutines.*
 
 internal object CloudAudio {
     const val PREFIX = "scmusic:"
-    suspend fun search(q:String):List<CatalogTrack> = withTimeoutOrNull(4200L) {
+    private val cache=android.util.LruCache<String,Pair<Long,List<CatalogTrack>>>(32)
+    suspend fun search(q:String):List<CatalogTrack> {
+        val key=q.trim().lowercase()
+        if(key.isBlank()) return emptyList()
+        val now=android.os.SystemClock.elapsedRealtime()
+        cache.get(key)?.let { if(now-it.first<300000L) return it.second }
+        val tracks=query(q).distinctBy { it.uri }
+        if(tracks.isNotEmpty()) cache.put(key,now to tracks)
+        return tracks
+    }
+    private suspend fun query(q:String):List<CatalogTrack> = withTimeoutOrNull(3500L) {
         runInterruptible(Dispatchers.IO) {
             try {
                 YouTubeStreams.ensureNewPipe()
@@ -184,7 +194,7 @@ internal object CloudAudio {
                     CatalogTrack(uri=PREFIX+it.url,name=it.name,artist=it.uploaderName+" · SoundCloud",
                         durationMs=it.duration.coerceAtLeast(0L)*1000L, artworkUrl=it.thumbnails.lastOrNull()?.url)
                 }
-            } catch (e:Exception){emptyList<CatalogTrack>()}
+            } catch (e:CancellationException){throw e} catch (e:Exception){emptyList<CatalogTrack>()}
         }
     } ?: emptyList()
     fun resolve(uri:String):android.net.Uri {
@@ -321,3 +331,10 @@ edit(bar,'val velocity = dampedDragAnimation.velocity / 10f','val velocity = (da
 edit('ui/SquareApp.kt','private const val TAB_SETTLE_MS = 120','private const val TAB_SETTLE_MS = 64')
 edit('ui/SquareApp.kt','it * step / 16','it * step / 24')
 edit('ui/SquareApp.kt','tween(180, delayMillis = TAB_SETTLE_MS + TAB_EXIT_MS / 2)','tween(150, delayMillis = TAB_SETTLE_MS)')
+
+# Compile the private, in-app video screen against the same extractor and account.
+(java/'ui/VideoActivity.kt').write_text(Path(__file__).with_name('VideoActivity.kt').read_text())
+ET.SubElement(a,'activity',{ns+'name':'dev.lelonio.square.ui.VideoActivity',
+    ns+'exported':'false',ns+'theme':'@style/Theme.Square',
+    ns+'configChanges':'orientation|screenSize|smallestScreenSize|keyboardHidden'})
+tree.write(manifest,encoding='utf-8',xml_declaration=True)

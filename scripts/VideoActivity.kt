@@ -1,0 +1,323 @@
+package dev.lelonio.square.ui
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import android.os.Environment
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.*
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.*
+import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.*
+import dev.lelonio.square.SquareApplication
+import dev.lelonio.square.backend.youtube.YouTubeLoginScreen
+import dev.lelonio.square.backend.youtube.YouTubeStreams
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.MediaFormat
+
+private data class Film(val id:String,val title:String,val author:String,val image:String?,val seconds:Long) {
+    fun json() = JSONObject().put("id",id).put("title",title).put("author",author)
+        .put("image",image.orEmpty()).put("seconds",seconds).toString()
+}
+private val keyPattern=Regex("[a-zA-Z0-9_-]{11}")
+private fun filmId(url:String):String? {
+    val u=Uri.parse(url)
+    return when(u.host) {
+        "www.youtube.com","m.youtube.com","music.youtube.com","youtube.com" ->
+            u.getQueryParameter("v") ?: u.lastPathSegment
+        "youtu.be" -> u.lastPathSegment
+        else -> null
+    }?.takeIf { keyPattern.matches(it) }
+}
+private fun searchFilms(term:String):List<Film> {
+    YouTubeStreams.ensureNewPipe()
+    filmId(term)?.let { id ->
+        val info=YouTubeStreams.info(id)
+        return listOf(Film(id,info.name,info.uploaderName.orEmpty(),info.thumbnails.lastOrNull()?.url,info.duration))
+    }
+    val extractor=ServiceList.YouTube.getSearchExtractor(term)
+    extractor.fetchPage()
+    return extractor.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull {
+        val id=filmId(it.url) ?: return@mapNotNull null
+        Film(id,it.name,it.uploaderName.orEmpty(),it.thumbnails.lastOrNull()?.url,it.duration)
+    }.distinctBy { it.id }
+}
+private val white=Color.White
+private val dim=Color(0xffb6b5c1)
+private val surface=Color(0xff1a1a20)
+private fun Modifier.filmGlass()=clip(CircleShape).background(Brush.linearGradient(
+    listOf(Color(0xff35353e),Color(0xff17171b)))).border(1.dp,white.copy(alpha=.14f),CircleShape)
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class VideoActivity : ComponentActivity() {
+    private val library by lazy { getSharedPreferences("film-library",0) }
+    private val manager by lazy { getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
+    private val app by lazy { application as SquareApplication }
+    private var engine:ExoPlayer?=null
+    private fun notice(message:String)=Toast.makeText(this,message,Toast.LENGTH_SHORT).show()
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val first=intent.getStringExtra("video")?.takeIf { keyPattern.matches(it) }
+        setContent {
+            MaterialTheme(colorScheme=darkColorScheme(primary=white,background=Color.Black)) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) { Library(first) }
+            }
+        }
+    }
+    override fun onStop(){engine?.pause();super.onStop()}
+
+    private fun local(id:String):Uri? {
+        val download=library.getLong("job."+id,-1L)
+        return if(download<0) null else manager.getUriForDownloadedFile(download)
+    }
+    private fun queue(f:Film):String {
+        val old=library.getLong("job."+f.id,-1L)
+        if(old>=0) manager.query(DownloadManager.Query().setFilterById(old))?.use { cursor ->
+            if(cursor.moveToFirst()) when(cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))){
+                DownloadManager.STATUS_SUCCESSFUL -> if(local(f.id)!=null) return "Já disponível offline."
+                DownloadManager.STATUS_PENDING,DownloadManager.STATUS_RUNNING,DownloadManager.STATUS_PAUSED -> return "Download em andamento."
+            }
+        }
+        val url=YouTubeStreams.info(f.id).videoStreams
+            .filter { it.format==MediaFormat.MPEG_4 && it.content.startsWith("https://") }
+            .maxByOrNull { it.height }?.content ?: return "Sem arquivo MP4 completo com áudio para este vídeo."
+        val request=DownloadManager.Request(Uri.parse(url)).setTitle(f.title).setMimeType("video/mp4")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalFilesDir(this,Environment.DIRECTORY_MOVIES,f.id+"-"+System.currentTimeMillis()+".mp4")
+        val job=manager.enqueue(request)
+        library.edit().putLong("job."+f.id,job).putString("save."+f.id,f.json()).apply()
+        return "Download iniciado. Acompanhe em Offline."
+    }
+    private fun saved()=library.all.filterKeys {it.startsWith("save.")}.values.mapNotNull {
+        runCatching {
+            val o=JSONObject(it as String)
+            val id=o.getString("id")
+            val job=library.getLong("job."+id,-1L)
+            val status=manager.query(DownloadManager.Query().setFilterById(job))?.use { c ->
+                if(c.moveToFirst()) c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
+            }
+            val label=when(status) {
+                DownloadManager.STATUS_SUCCESSFUL -> "Offline"
+                DownloadManager.STATUS_FAILED,null -> "Falhou · tente novamente"
+                else -> "Baixando…"
+            }
+            Film(id,o.getString("title"),label,o.optString("image"),o.optLong("seconds"))
+        }.getOrNull()
+    }
+    @Composable private fun Library(first:String?) {
+        val account=app.youtubeAccount
+        val name by account.accountName.collectAsState()
+        var login by remember {mutableStateOf(false)}
+        var page by rememberSaveable {mutableIntStateOf(0)}
+        var input by rememberSaveable {mutableStateOf("")}
+        var term by rememberSaveable {mutableStateOf("Em alta Brasil")}
+        var retry by remember {mutableIntStateOf(0)}
+        var busy by remember {mutableStateOf(false)}
+        var titles by remember {mutableStateOf(emptyList<Film>())}
+        var playing by remember { mutableStateOf(first?.let {Film(it,"YouTube","",null,0L)}) }
+        var full by remember {mutableStateOf(false)}
+        var confirm by remember {mutableStateOf<Film?>(null)}
+        var saving by remember {mutableStateOf(false)}
+        var error by remember {mutableStateOf<String?>(null)}
+        val focus=LocalFocusManager.current
+        val scope=rememberCoroutineScope()
+        fun find(q:String) {
+            if(q.isBlank()) return
+            focus.clearFocus(); input=q; term=q.trim(); page=0; retry++
+        }
+        LaunchedEffect(page,term,retry,name) {
+            busy=true;error=null;titles=emptyList()
+            try {
+                do {
+                    titles=withContext(Dispatchers.IO) {
+                        when(page) {
+                            1 -> saved()
+                            2 -> app.youtubeBackend.listeningHistory().orEmpty().flatMap {it.second}.mapNotNull {
+                                val id=it.uri.substringAfterLast(':')
+                                if(!keyPattern.matches(id)) null else Film(id,it.name,it.artist,it.artworkUrl,it.durationMs/1000)
+                            }.distinctBy {it.id}
+                            else -> runInterruptible {searchFilms(term)}
+                        }
+                    }
+                    busy=false
+                    if(page!=1 || titles.none {it.author=="Baixando…"}) break
+                    delay(2200)
+                } while(isActive)
+            } catch(e:CancellationException){throw e}
+            catch(e:Exception){busy=false;error="Não foi possível atualizar esta lista."}
+        }
+        BackHandler(!login) {
+            when {full -> full=false; playing!=null -> playing=null; page!=0 -> page=0; else -> finish()}
+        }
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=if(full) 0.dp else 16.dp)) {
+            if(!full) {
+                Row(Modifier.fillMaxWidth().padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                    IconButton(onClick={finish()},modifier=Modifier.filmGlass()) {Icon(PhosphorIcons.Regular.X,"Fechar",tint=white)}
+                    Text("Vídeos",fontSize=30.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp,color=white,modifier=Modifier.padding(start=14.dp).weight(1f))
+                    IconButton(onClick={page=2},modifier=Modifier.filmGlass()){Icon(PhosphorIcons.Regular.User,"Conta YouTube",tint=white)}
+                }
+                Row(Modifier.fillMaxWidth().filmGlass().padding(horizontal=14.dp), verticalAlignment=Alignment.CenterVertically) {
+                    BasicTextField(input,{input=it.take(240)},Modifier.weight(1f).padding(vertical=13.dp),singleLine=true,
+                        textStyle=TextStyle(color=white,fontSize=16.sp),cursorBrush=SolidColor(white),
+                        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={find(input)}),
+                        decorationBox={inner->if(input.isEmpty())Text("Pesquisar ou colar link do YouTube",color=dim,fontSize=14.sp);inner()})
+                    IconButton(onClick={find(input)}){Icon(PhosphorIcons.Regular.MagnifyingGlass,"Pesquisar",tint=white)}
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            playing?.let { f ->
+                Box(if(full) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(16f/9).clip(RoundedCornerShape(18.dp))) {
+                    key(f.id){Viewer(f)}
+                }
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text(f.title,Modifier.weight(1f),color=white,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
+                    TextButton(onClick={full=!full}){Text(if(full)"Reduzir" else "Ampliar")}
+                    IconButton(onClick={playing=null;full=false}){Icon(PhosphorIcons.Regular.X,"Fechar vídeo",tint=white)}
+                }
+            }
+            if(!full){
+                val list=androidx.compose.foundation.lazy.rememberLazyListState()
+                LaunchedEffect(term,page,retry){list.scrollToItem(0)}
+                LazyColumn(Modifier.weight(1f),state=list,verticalArrangement=Arrangement.spacedBy(14.dp)){
+                    if(page==0) item {
+                        LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                            items(listOf("Música","Documentários","Tecnologia","Esportes","Jogos")) { tag ->
+                                Text(tag,Modifier.filmGlass().clickable{find(tag)}.padding(horizontal=16.dp,vertical=9.dp),color=white,fontSize=14.sp)
+                            }
+                        }
+                    }
+                    item {
+                        Text(when(page){1->"Downloads";2->name ?: "Conta YouTube";else->term},color=white,fontWeight=FontWeight.Bold,fontSize=22.sp,maxLines=2)
+                        if(page==2) {
+                            Text(if(name==null)"Use a mesma conta do YouTube Music." else "Histórico do YouTube Music",color=dim)
+                            if(name==null || account.expired.value) Button(onClick={login=true;playing=null}) {Text("Entrar com Google")}
+                        }
+                        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top=14.dp))
+                        if(!busy && titles.isEmpty() && (page!=2 || name!=null)){
+                            Text(error ?: when(page){1->"Os vídeos baixados ficam aqui.";2->"Nenhum vídeo no histórico.";else->"Nenhum resultado."},color=dim)
+                            TextButton(onClick={retry++}){Text("Atualizar")}
+                        }
+                    }
+                    items(titles,key={it.id}) { f ->
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(surface).clickable{focus.clearFocus();playing=f}){
+                            if(playing==null) AsyncImage(model=f.image,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxWidth().aspectRatio(16f/9))
+                            Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+                                if(playing!=null) AsyncImage(model=f.image,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.width(94.dp).height(60.dp).clip(RoundedCornerShape(12.dp)))
+                                Column(Modifier.weight(1f).padding(horizontal=8.dp)){
+                                    Text(f.title,color=white,maxLines=2,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold)
+                                    Text(f.author + if(f.seconds>0) " · %d:%02d".format(f.seconds/60,f.seconds%60) else "",color=dim,fontSize=13.sp,maxLines=1)
+                                }
+                                if(page!=1 || f.author.startsWith("Falhou")) IconButton(enabled=!saving,onClick={confirm=f}){ Icon(PhosphorIcons.Regular.Download,"Baixar",tint=white) }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical=10.dp).filmGlass().padding(5.dp)) {
+                    listOf("Explorar","Offline","Conta").forEachIndexed { i,label ->
+                        val fill by animateColorAsState(if(page==i) white.copy(alpha=.17f) else Color.Transparent,label="tab")
+                        Column(Modifier.weight(1f).clip(CircleShape).background(fill).clickable{page=i;focus.clearFocus()}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                            Icon(when(i){0->PhosphorIcons.Regular.House;1->PhosphorIcons.Regular.Download;else->PhosphorIcons.Regular.User},null,tint=if(page==i)white else dim)
+                            Text(label,color=if(page==i)white else dim,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+        if(login) Box(Modifier.fillMaxSize().background(Color.Black)){YouTubeLoginScreen(account){login=false;retry++}}
+        confirm?.let { f ->
+            AlertDialog(onDismissRequest={confirm=null},title={Text("Salvar offline?")},
+                text={Text("Baixe apenas conteúdo próprio ou autorizado. O arquivo completo com áudio será salvo no aplicativo.")},
+                dismissButton={TextButton(onClick={confirm=null}){Text("Cancelar")}},
+                confirmButton={TextButton(onClick={
+                    confirm=null;saving=true
+                    scope.launch {
+                        try { notice(withContext(Dispatchers.IO){queue(f)});if(page==1)retry++ }
+                        catch(e:CancellationException){throw e}
+                        catch(e:Exception){notice("Download indisponível. Verifique o vídeo e a conexão.")}
+                        finally {saving=false}
+                    }
+                }){Text("Baixar")}})
+        }
+    }
+
+    @Composable private fun Viewer(f:Film){
+        var attempt by remember {mutableIntStateOf(0)}
+        var failed by remember {mutableStateOf(false)}
+        val player=remember {ExoPlayer.Builder(this).build().apply{
+            setAudioAttributes(AudioAttributes.DEFAULT,true)
+            addListener(object:Player.Listener{
+                override fun onPlayerError(error:PlaybackException){failed=true}
+            })
+        }}
+        DisposableEffect(player){
+            engine=player
+            onDispose {if(engine===player)engine=null;player.release()}
+        }
+        LaunchedEffect(attempt){
+            failed=false
+            try{
+                val links=withContext(Dispatchers.IO) {
+                    local(f.id)?.let { return@withContext listOf(it.toString()) }
+                    val info=YouTubeStreams.info(f.id)
+                    val combined=info.videoStreams.filter{it.content.startsWith("https://")}.maxByOrNull{it.height}
+                    val video=info.videoOnlyStreams.filter{it.height in 1..1080 && it.format==MediaFormat.MPEG_4 && it.content.startsWith("https://")}.maxByOrNull{it.height}
+                    val sound=info.audioStreams.filter{it.format==MediaFormat.M4A && it.content.startsWith("https://")}.maxByOrNull{it.averageBitrate}
+                    if(video!=null && sound!=null && attempt==0) listOf(video.content,sound.content)
+                    else listOfNotNull(combined?.content)
+                }
+                if(links.isEmpty()){failed=true;return@LaunchedEffect}
+                val factory=DefaultMediaSourceFactory(this@VideoActivity)
+                val sources=links.map{factory.createMediaSource(MediaItem.fromUri(it))}
+                player.setMediaSource(if(sources.size==1)sources.first() else MergingMediaSource(*sources.toTypedArray()))
+                player.prepare();player.playWhenReady=true
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){failed=true}
+        }
+        AndroidView(factory={ctx-> PlayerView(ctx).apply{this.player=player;setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)}},modifier=Modifier.fillMaxSize())
+        if(failed) Box(Modifier.fillMaxSize().background(surface),contentAlignment=Alignment.Center){
+            TextButton(onClick={attempt++}){Text("Vídeo indisponível · tentar novamente")}
+        }
+    }
+}
