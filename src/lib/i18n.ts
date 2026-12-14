@@ -1,12 +1,4 @@
-/**
- * Language: Portuguese (the source text) or English.
- * The app is written in Portuguese; in English mode one translator runs over the interface:
- * every text node and the aria-label / placeholder / title / alt attributes are looked up in the
- * dictionary below (exact text first, then templates with numbers or names inside).
- * Anything people write (chat, notes, comments, posts, video titles) sits inside [translate="no"]
- * and is never touched. Code that builds text outside the page (notifications) calls t().
- */
-
+/** Brazilian Portuguese is the visible locale. English translation remains an explicit helper for compatibility; rendered user text is never mutated. */
 export type Lang = 'pt' | 'en';
 export type LangPref = Lang | 'auto';
 const KEY = 'misanthropy.lang';

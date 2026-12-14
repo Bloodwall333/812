@@ -123,7 +123,7 @@ import { REGULAR_ICONS } from './dockRegular.js';
       fDock = g.querySelector(`#lgD${id}`); dockImg = fDock.querySelector("feImage");
       setHref(lensImg, LENS_MAP);
       const lensBF = `url(#lgL${id}) saturate(1.35) brightness(1.06)`;
-      const bgBF = `blur(16px) saturate(1.9) brightness(1.04) url(#lgD${id})`;
+      const bgBF = `blur(var(--ds-blur,16px)) saturate(1.9) brightness(1.04) url(#lgD${id})`;
       lens.style.webkitBackdropFilter = lens.style.backdropFilter = lensBF;
       bg.style.webkitBackdropFilter = bg.style.backdropFilter = bgBF;
     }
@@ -174,10 +174,12 @@ import { REGULAR_ICONS } from './dockRegular.js';
       shine.style.transform = `translateX(${(S.x.v / L.w - .5) * -50}%)`;
       if (REFRACT) {
         sizeFilter(fLens, lensImg, w, h);
-        const s = P.refract * on;
-        dR.setAttribute("scale", s * (1 + P.chroma)); dG.setAttribute("scale", s); dB.setAttribute("scale", s * (1 - P.chroma));
+        const data=document.documentElement.dataset;
+        const strength=Number(data.glassStrength ?? P.refract),chroma=Number(data.glassChroma ?? P.chroma);
+        const s = (reduceMotion||data.glassLevel==="solid"||data.glassLevel==="blur"||data.tier==="lite"||data.blur==="off"?0:strength) * on;
+        dR.setAttribute("scale", s * (1 + chroma)); dG.setAttribute("scale", s); dB.setAttribute("scale", s * (1 - chroma));
       } else {
-        const z = 1 + (P.magnify - 1) * on;
+        const z = 1 + (Number(document.documentElement.dataset.glassZoom ?? P.magnify) - 1) * on;
         mag.style.opacity = on; mag.style.transformOrigin = `${S.x.v}px 50%`;
         mag.style.transform = `translate3d(${-left}px,${(h - L.h) / 2}px,0) scale(${z / sx},${z / sy})`;
         const a = 1 - on, l = left, r = left + w;
