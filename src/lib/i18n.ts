@@ -27,6 +27,7 @@ export function setLang(p: LangPref) {
 
 /* ───────── dictionary (Portuguese → English) ───────── */
 const EN: Record<string, string> = {
+  'Laboratório de vidro · experimental': 'Glass laboratory · experimental', 'Sem conexão': 'Offline', 'Não foi possível carregar': 'Unable to load', 'Nada por aqui': 'Nothing here', 'Começar': 'Get started', 'Refração da dock e da lente': 'Dock and lens refraction', 'Dispersão da lente em movimento': 'Moving lens dispersion', 'Sem desfoque': 'No blur', 'Ampliação no modo compatível': 'Magnification in compatibility mode',
   // navigation
   'Documentos': 'Documents', 'Consulta documental': 'Document research', 'Consultar fontes': 'Search sources', 'Fontes consultadas': 'Sources consulted', 'Resultados': 'Results', 'Cronologia': 'Timeline', 'Catálogo': 'Catalogue', 'Projetos': 'Projects', 'Notas de análise': 'Research notes', 'Mais recentes': 'Newest first', 'Mais antigos': 'Oldest first', 'Todas as fontes': 'All sources', 'Exportar PDF': 'Export PDF', 'Voltar aos cartões': 'Back to cards',
   'Hoje': 'Today', 'Ontem': 'Yesterday', 'Treino': 'Training', 'Chat': 'Chat', 'Clipes': 'Clips', 'Looksmax': 'Looksmax', 'Notas': 'Notes', 'Perfil': 'Profile',

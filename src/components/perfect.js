@@ -181,7 +181,8 @@ import { REGULAR_ICONS } from './dockRegular.js';
         fDock.querySelector('feDisplacementMap').setAttribute('scale',enabled?String(strength*26/46):'0');
         dR.setAttribute("scale", s * (1 + chroma)); dG.setAttribute("scale", s); dB.setAttribute("scale", s * (1 - chroma));
       } else {
-        const z = 1 + (Number(document.documentElement.dataset.glassZoom ?? P.magnify) - 1) * on;
+        const mode=document.documentElement.dataset;const zoom=mode.glassLevel==='solid'||mode.glassLevel==='blur'||mode.tier==='lite'||reduceMotion?1:Number(mode.glassZoom ?? P.magnify);
+        const z = 1 + (zoom - 1) * on;
         mag.style.opacity = on; mag.style.transformOrigin = `${S.x.v}px 50%`;
         mag.style.transform = `translate3d(${-left}px,${(h - L.h) / 2}px,0) scale(${z / sx},${z / sy})`;
         const a = 1 - on, l = left, r = left + w;

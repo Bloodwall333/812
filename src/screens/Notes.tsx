@@ -75,10 +75,10 @@ export function Notes({ active }: { active: boolean }) {
                 className="card note-card" style={{ background: `linear-gradient(155deg,${coverAccent(n.id)},var(--ds-raised) 62%,var(--ds-surface))`, textAlign: 'left', minHeight: 128, minWidth: 0, marginTop: 0, padding: 12, display: 'flex', flexDirection: 'column', gridColumn: n.pinned && n.body.length > 120 ? 'span 2' : undefined }}>
                 <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                  <div className="clamp2 serif" style={{ fontWeight: 600, fontSize: 15.5, flex: 1 }}>{n.title || firstLine(n.body) || 'Sem título'}</div>
+                  <div translate="no" className="clamp2 serif" style={{ fontWeight: 600, fontSize: 15.5, flex: 1 }}>{n.title || firstLine(n.body) || 'Sem título'}</div>
                   {n.pinned && <Pin size={14} color="#FFD60A" fill="#FFD60A" />}
                 </div>
-                <div className="footnote" style={{ marginTop: 6, flex: 1, overflow: 'hidden', whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical' }}>
+                <div translate="no" className="footnote" style={{ marginTop: 6, flex: 1, overflow: 'hidden', whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical' }}>
                   {n.title ? n.body : n.body.split('\n').slice(1).join('\n')}
                 </div>
                 <div className="caption" style={{ marginTop: 8 }}>{relTime(n.updatedAt)}</div>
