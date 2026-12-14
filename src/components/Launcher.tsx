@@ -114,7 +114,7 @@ function Pill({ s, slot, p, onPick, on }: { s: Space; slot: number; p: MotionVal
  * Pull the deck sideways (or tap a back card) to bring a space to the front; tap the front card and it
  * zooms into the app.
  */
-export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:(t:'cinema')=>void }) {
+export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:(t:'cinema'|'dev')=>void }) {
   const flags=useFlags();
   const reduced = !!useReducedMotion();
   const [leaving, setLeaving] = useState<Space | null>(null);
@@ -305,7 +305,7 @@ export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:
     <motion.div className={'launcher' + (reduced ? ' ln-still' : '')} style={{ opacity: fade }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
       onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault(); } }}>
-      <nav className="shortcut052" onPointerDown={e=>e.stopPropagation()}>{flags.cinema&&<button className="pill" onClick={()=>go('cinema')}>Cinema</button>}</nav>
+      <nav className="shortcut052" onPointerDown={e=>e.stopPropagation()}>{flags.cinema&&<button className="pill" onClick={()=>go('cinema')}>Cinema</button>}{flags.dev&&<button className="pill" onClick={()=>go('dev')}>Dev</button>}</nav>
       <motion.p className="ln-hint"  style={{ opacity: chrome }}>Arraste para trocar · toque para abrir</motion.p>
       <div className="ln-stack" ref={stackRef}>
         {dims.W > 0 && ALL.map((s) => (

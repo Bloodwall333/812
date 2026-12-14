@@ -1,3 +1,4 @@
+import {service,servicePath,offline} from './services.js';
 import {imageResponse} from './images.js';
 import {catalogue,catalogueRoute} from './catalogue.js';
 const SERVICE='812-edge';
@@ -43,17 +44,19 @@ async function handle(request,env){
  const methods={'/health':'GET','/flags':'GET','/crash':'POST'};
  if(request.method==='GET'&&url.pathname.startsWith('/imgs/'))return imageResponse(url,origin);
  const media=catalogueRoute(url);
+ const extra=servicePath(url.pathname);
+ if(extra)methods[url.pathname]=url.pathname.startsWith('/hb/')||url.pathname==='/speed'&&request.method==='POST'?'POST':'GET';
  if(media)methods[url.pathname]='GET';
- if(!Object.hasOwn(methods,url.pathname)||(!media&&url.search))return response(origin,404,{error:'not_found'});
+ if(!Object.hasOwn(methods,url.pathname)||(!media&&!extra&&url.search))return response(origin,404,{error:'not_found'});
  if(request.method==='OPTIONS'){
   if(!ORIGINS.has(origin)||request.headers.get('Access-Control-Request-Method')!==methods[url.pathname])return response(origin,403,{error:'preflight_denied'});
   return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':methods[url.pathname],'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600','Vary':'Origin, Access-Control-Request-Method'}});
  }
  if(request.method!==methods[url.pathname])return response(origin,405,{error:'method_not_allowed'},{Allow:methods[url.pathname]});
  try{
-  if(media){
-   if(!cleanFlags(await env.EDGE_KV.get('flags','json')).cinema)return response(origin,503,{error:'disabled'});
-   const result=await catalogue(request,env);
+  if(media||extra){
+   if(media&&!cleanFlags(await env.EDGE_KV.get('flags','json')).cinema)return response(origin,503,{error:'disabled'});
+   const result=await (extra?service:catalogue)(request,env);
    const out=new Response(result.body,result);
    out.headers.set('Vary','Origin');
    if(origin)out.headers.set('Access-Control-Allow-Origin',origin);
@@ -94,4 +97,12 @@ export default {async fetch(request,env){
   if(u.pathname==='/health'&&request.method==='GET'&&!u.search&&!request.headers.has('Origin'))return Response.json({ok:true,service:'812-edge',schema:1,kv:!!env.EDGE_KV,crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)});
   return await handle(request,env)
  }catch{return Response.json({error:'unavailable'},{status:503})}
-},async scheduled(_controller,env){await env.EDGE_KV.put('heartbeat',new Date().toISOString(),{expirationTtl:86400});}};
+},async scheduled(_controller,env){await env.EDGE_KV.put('heartbeat',new Date().toISOString(),{expirationTtl:86400});await offline(env);
+ if(env.YT_KEY&&env.TMDB_TOKEN&&!await env.EDGE_KV.get('media-check')){
+  const statuses={};
+  for(const path of ['/tmdb/trending','/yt/trending']){
+   const r=await handle(new Request('https://812-edge.kenedyreichskonkordat.workers.dev'+path),env);
+   const data=await r.json();statuses[path]={status:r.status,count:(data.results||data.items||[]).length}
+  }
+  await env.EDGE_KV.put('media-check',JSON.stringify(statuses),{expirationTtl:86400});
+ }}};

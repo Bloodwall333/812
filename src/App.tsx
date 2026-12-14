@@ -8,6 +8,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
+const Dev=lazy(()=>import('./screens/Dev'));
 const Cinema=lazy(()=>import('./screens/Cinema'));
 const Intelligence = lazy(() => import('./screens/Intelligence'));
 const loadNotes = () => import('./screens/Notes');
@@ -143,7 +144,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'music', 'cinema', 'dash', 'chat', 'perfil', 'kit', 'osint', 'files', 'studio'];
+const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'music', 'cinema', 'dash', 'chat', 'perfil', 'kit', 'osint', 'files', 'dev', 'studio'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -305,6 +306,7 @@ export default function App() {
                 <TabBoundary>
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
+                    {id==='dev'&&flags.dev&&on&&<Dev/>}
                     {id==='cinema'&&flags.cinema&&<Cinema/>}
                     {id === 'music' && <Music active={on} />}
                     {id === 'chat' && <Chat active={on} />}
