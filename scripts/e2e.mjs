@@ -74,6 +74,21 @@ try {
     await nav(p, t);
     if (t === 'Ferramentas') check('Sem console', await p.getByRole('tab', { name: 'Console' }).count() === 0);
   }
+  for(const name of ['Hoje','Treino','Looksmax','Notas','Painel','Perfil','Ferramentas','OSINT','Arquivos','Estúdio','Música']){
+    await nav(p,name);
+    const screen=p.locator('.app-pane[aria-hidden=false] .screen').first();
+    await screen.waitFor({state:'visible'});
+    const clearance=await screen.evaluate(el=>{
+      el.scrollTop=el.scrollHeight;
+      const style=getComputedStyle(el);
+      const last=[...el.children].filter(c=>c instanceof HTMLElement&&c.getBoundingClientRect().height>0&&getComputedStyle(c).position!=='fixed'&&getComputedStyle(c).position!=='absolute').at(-1);
+      return {padding:parseFloat(style.paddingBottom),lastBottom:last?.getBoundingClientRect().bottom??0,viewportBottom:el.getBoundingClientRect().bottom};
+    });
+    check('fim da aba livre da dock: '+name,clearance.padding>=90&&clearance.lastBottom<=clearance.viewportBottom-90+2,JSON.stringify(clearance));
+    await screen.evaluate(el=>el.scrollTop=0);
+    await p.waitForTimeout(450);
+  }
+  await nav(p,'Hoje');
   check('troca de abas sem erro', errors.length === 0, errors.join(' | '));
 
   // Interrupted navigation should settle on the last tab, with its lens aligned.

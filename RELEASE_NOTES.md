@@ -1,7 +1,5 @@
-# Misanthropy 1.0.50 · Beta
+# Misanthropy 1.0.51 · Beta
 
-- Visual escuro renovado com cartões e navegação em vidro.
-- Ajuste a transparência e os efeitos do vidro no laboratório de Ajustes.
-- Escolha entre português e inglês e entre os canais de atualização Estável e Beta.
-- Busca nas notas e ferramentas mais consistente, com aviso quando estiver sem internet.
-- Melhorias de estabilidade e acessibilidade, preservando os dados existentes.
+- Português do Brasil volta a ser o idioma padrão; escolha outro idioma nos Ajustes.
+- O registro de água fica nos controles da Home, sem cobrir o interruptor do treino.
+- Mais espaço no fim das telas para que a navegação não esconda conteúdo.
