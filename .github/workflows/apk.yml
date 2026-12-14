@@ -16,11 +16,13 @@ permissions:
   contents: write
 
 concurrency:
-  # Each run has an independent group; do not interrupt Android validation on push.
-  group: apk-${{ github.run_id }}
+  # Serialize builds and publication within a branch. Never interrupt a running Android test.
+  group: apk-${{ github.ref }}
   cancel-in-progress: false
 
 env:
+  # Remains false until the remaining Part A implementation is validated.
+  BETA_READY: 'false'
   # SHA-256 of the official 812 signing certificate (key generation 2, from v1.0.8 on).
   # Empty = bootstrap: the first build creates the key and it must then be pinned here.
   # Never change it once set, unless every phone is meant to uninstall and reinstall the app.
@@ -242,6 +244,7 @@ jobs:
       - name: KVM
         run: sudo chmod 666 /dev/kvm
       - name: Abrir o APK no Android
+        id: launch
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -250,14 +253,41 @@ jobs:
           disable-animations: true
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
 
+      - name: Tag ainda livre?
+        id: tagfree
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set +e
+          git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null
+          status=$?
+          set -e
+          case "$status" in
+            0) echo "free=false" >> "$GITHUB_OUTPUT" ;;
+            2) echo "free=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Não foi possível verificar a tag"; exit "$status" ;;
+          esac
+
       - name: Publicar Release (download direto no celular)
-        # Phase 1 audit freeze: build and sign artifacts, but never publish a tag or release.
-        if: ${{ false }}
+        if: >-
+          success() &&
+          env.BETA_READY == 'true' &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/claude/pensive-edison-hvky3q' &&
+          steps.verify.outputs.official == 'true' &&
+          steps.ver.outputs.released == 'false' &&
+          steps.launch.outcome == 'success' &&
+          steps.tagfree.outputs.free == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
-          name: Misanthropy v${{ steps.ver.outputs.version }}
+          name: Misanthropy v${{ steps.ver.outputs.version }} (beta)
           target_commitish: ${{ github.sha }}
-          make_latest: true
+          prerelease: true
+          make_latest: false
           body_path: release-body.md
-          files: out/*
+          fail_on_unmatched_files: true
+          files: |
+            out/Misanthropy-v${{ steps.ver.outputs.version }}.apk
+            out/Misanthropy-v${{ steps.ver.outputs.version }}.apk.sha256
+            release-body.md
