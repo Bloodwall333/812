@@ -141,6 +141,9 @@ try {
   await p.locator('#ds-level').selectOption('solid');
   check('vidro sem blur aplicado',await p.evaluate(()=>document.documentElement.dataset.glassLevel==='solid'));
   await p.getByPlaceholder('Para a saudação').fill('Comentários');
+  check('beta selecionado por padrão',await p.getByRole('radio',{name:'Beta',exact:true}).getAttribute('aria-checked')==='true');
+  await p.getByRole('radio',{name:'Estável',exact:true}).click();
+  check('canal estável salvo',await p.evaluate(()=>localStorage.getItem('812.update.channel')==='stable'));
   await p.getByRole('radio',{name:'Beta',exact:true}).click();
   check('canal beta salvo',await p.evaluate(()=>localStorage.getItem('812.update.channel')==='beta'));
   await p.getByRole('radio',{name:'English',exact:true}).click();

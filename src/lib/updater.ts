@@ -8,10 +8,12 @@ export const REPO = 'Bloodwall333/812';
 const API = `https://api.github.com/repos/${REPO}/releases`;
 const CHANNEL_KEY = '812.update.channel';
 export type Channel = 'stable' | 'beta';
-export function updateChannel(): Channel { try { return localStorage.getItem(CHANNEL_KEY)==='beta'?'beta':'stable'; } catch { return 'stable'; } }
+// Development releases default to beta; return to stable in v1.1.0.
+export function updateChannel(): Channel { try { const value=localStorage.getItem(CHANNEL_KEY); return value===null||value==='beta'?'beta':'stable'; } catch { return 'beta'; } }
 export function setUpdateChannel(channel: Channel) {
-  if (channel===updateChannel()) return;
+  const previous=updateChannel();
   localStorage.setItem(CHANNEL_KEY,channel);
+  if (channel===previous) return;
   for(const k of [SNOOZE_KEY,CHECK_KEY,CACHE_KEY])localStorage.removeItem(k);
   window.dispatchEvent(new Event('update:channel'));
 }
