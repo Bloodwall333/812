@@ -255,7 +255,12 @@ export default function App() {
     holdMoving(170);
     const swap = () => {
       setLauncher(false);
-      setVisited((v) => new Set([...v].filter(id => id !== 'files' && id !== 'kit' && id !== 'perfil').concat(t)));
+      setVisited((v) => {
+        const retained = new Set<TabId>(v);
+        for (const id of ['files', 'kit', 'perfil'] as const) retained.delete(id);
+        retained.add(t);
+        return retained;
+      });
       setTab(t);
     };
     // from the launcher the pane must swap in the same commit, or the old pane flashes under the zoom;
