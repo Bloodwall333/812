@@ -13,7 +13,7 @@ import { Hourglass } from '@phosphor-icons/react/Hourglass';
 import { Package as PackageX } from '@phosphor-icons/react/Package';
 import { Broadcast as RadioTower } from '@phosphor-icons/react/Broadcast';
 import { DeviceMobile as Smartphone } from '@phosphor-icons/react/DeviceMobile';
-import { Snail } from '@phosphor-icons/react/Snail';
+import { Clock } from '@phosphor-icons/react/Clock';
 import { Trash as Trash2 } from '@phosphor-icons/react/Trash';
 import { WifiSlash as WifiOff } from '@phosphor-icons/react/WifiSlash';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -26,7 +26,7 @@ const LOOK: Record<ErrKind, { icon: ReactNode; color: string }> = {
   crash: { icon: <Bug size={18} />, color: '#FF453A' },
   render: { icon: <AlertOctagon size={18} />, color: '#FF453A' },
   promise: { icon: <Hourglass size={18} />, color: '#FF9F0A' },
-  latency: { icon: <Snail size={18} />, color: '#FFD60A' },
+  latency: { icon: <Clock size={18} />, color: '#FFD60A' },
   network: { icon: <WifiOff size={18} />, color: '#FF9F0A' },
   freeze: { icon: <Gauge size={18} />, color: '#BF5AF2' },
   realtime: { icon: <RadioTower size={18} />, color: '#64D2FF' },
