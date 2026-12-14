@@ -94,3 +94,132 @@ playback.write_text(playback.read_text().replace(state,'''override fun onPlayerE
             recordPlayerEvent("playing", if (isPlaying) 1 else 0)
             planEngineChange()
         }'''))
+
+# Adapt the supplied Compose source, leaving identifiers, licence and protocol names intact.
+def edit(rel, before, after):
+    f=java/rel
+    s=f.read_text()
+    assert before in s,rel
+    f.write_text(s.replace(before,after,1))
+
+for f in (app/'src/main/res').glob('values*/strings.xml'):
+    f.write_text(re.sub(r'(?<![/\w.])Square\b','Misanthropy',f.read_text()))
+for f in (java/'ui').rglob('*.kt'):
+    s=f.read_text()
+    if '"Square ${BuildConfig.VERSION_NAME}' in s:
+        f.write_text(s.replace('"Square ${BuildConfig.VERSION_NAME}', '"Misanthropy ${BuildConfig.VERSION_NAME}'))
+f=java/'ui/components/Wordmark.kt'
+s=f.read_text()
+i=s.index('    Canvas(',s.index('fun SquareWordmark('))
+f.write_text(s[:i]+'    SquareTitle("Misanthropy", height * 0.53f, modifier, color)'+s[s.index('\n}',i):])
+edit('ui/SquareApp.kt','    Box(Modifier.fillMaxSize().background(pageGround()))','''    Box(Modifier.fillMaxSize().background(pageGround())) {
+        MusicWallpaper()
+    }''')
+edit('ui/settings/SettingsScreen.kt','item("top") { heading(shown) }','''item("top") { heading(shown) }
+        if (shown == null) item("wallpaper") { dev.lelonio.square.ui.WallpaperChoice() }''')
+(java/'ui/Wallpaper.kt').write_text('''package dev.lelonio.square.ui
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.graphics.graphicsLayer
+
+private val paper = mutableStateOf<String?>(null)
+@Composable internal fun MusicWallpaper(){
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("music-paper",0) }
+    val uri = paper.value ?: prefs.getString("image",null)
+    if (!uri.isNullOrBlank()) coil.compose.AsyncImage(
+        model=android.net.Uri.parse(uri),contentDescription=null,
+        contentScale=androidx.compose.ui.layout.ContentScale.Crop,
+        modifier=Modifier.fillMaxSize().graphicsLayer { alpha=0.31f })
+}
+@Composable fun WallpaperChoice(){
+    val ctx=LocalContext.current
+    val prefs=remember { ctx.getSharedPreferences("music-paper",0) }
+    fun change(next:String){
+        val old=prefs.getString("image",null)
+        prefs.edit().putString("image",next).apply()
+        paper.value=next
+        if(!old.isNullOrBlank() && old!=next) runCatching {
+            ctx.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(old),1)
+        }
+    }
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){ uri ->
+        if(uri!=null) runCatching {
+            ctx.contentResolver.takePersistableUriPermission(uri,1)
+            change(uri.toString())
+        }.onFailure { android.widget.Toast.makeText(ctx,"Escolha outra imagem",0).show() }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal=20.dp),horizontalArrangement=Arrangement.SpaceBetween){
+        TextButton(onClick={picker.launch(arrayOf("image/*"))}) { Text("Papel de parede") }
+        TextButton(onClick={change("")}) { Text("Restaurar") }
+    }
+}
+''')
+# Search the two catalogues concurrently. SoundCloud is optional and never sent to YouTube's signed-in resolver.
+(java/'backend/youtube/CloudAudio.kt').write_text('''package dev.lelonio.square.backend.youtube
+import dev.lelonio.square.data.CatalogTrack
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import kotlinx.coroutines.*
+
+internal object CloudAudio {
+    const val PREFIX = "scmusic:"
+    suspend fun search(q:String):List<CatalogTrack> = withTimeoutOrNull(4200L) {
+        runInterruptible(Dispatchers.IO) {
+            try {
+                YouTubeStreams.ensureNewPipe()
+                val search=ServiceList.SoundCloud.getSearchExtractor(q)
+                search.fetchPage()
+                search.initialPage.items.filterIsInstance<StreamInfoItem>().filter {
+                    it.url.startsWith("https://soundcloud.com/")
+                }.take(6).map {
+                    CatalogTrack(uri=PREFIX+it.url,name=it.name,artist=it.uploaderName+" · SoundCloud",
+                        durationMs=it.duration.coerceAtLeast(0L)*1000L, artworkUrl=it.thumbnails.lastOrNull()?.url)
+                }
+            } catch (e:Exception){emptyList<CatalogTrack>()}
+        }
+    } ?: emptyList()
+    fun resolve(uri:String):android.net.Uri {
+        val page=uri.removePrefix(PREFIX)
+        if(!page.startsWith("https://soundcloud.com/")) throw java.io.IOException("Invalid track")
+        try {
+            YouTubeStreams.ensureNewPipe()
+            val audio=StreamInfo.getInfo(ServiceList.SoundCloud,page).audioStreams
+                .filter { it.deliveryMethod==DeliveryMethod.HLS && it.content.startsWith("https://") }
+                .maxByOrNull { it.averageBitrate } ?: throw java.io.IOException("No public SoundCloud HLS")
+            return android.net.Uri.parse(audio.content)
+        } catch(e:Exception){throw java.io.IOException("SoundCloud unavailable",e)}
+    }
+}
+''')
+yt='backend/youtube/YouTubeBackend.kt'
+edit(yt,'val songs = async { searchItems(trimmed','val cloud = async { CloudAudio.search(trimmed) }\n                val songs = async { searchItems(trimmed')
+edit(yt,'tracks = songs.await().filterIsInstance<SongItem>().map(::toCatalogTrack),','''tracks = run {
+                        val main=songs.await().filterIsInstance<SongItem>().map(::toCatalogTrack)
+                        val extra=cloud.await()
+                        buildList<CatalogTrack> {
+                            var j=0
+                            main.forEachIndexed { i,t ->
+                                add(t)
+                                if(i%3==1 && j<extra.size) add(extra[j++])
+                            }
+                            addAll(extra.drop(j))
+                        }
+                    },''')
+player='backend/youtube/YouTubePlayerFactory.kt'
+edit(player,'        resolveAnonymously(dataSpec)','''        if (dataSpec.uri.toString().startsWith(CloudAudio.PREFIX))
+            dataSpec.withUri(CloudAudio.resolve(dataSpec.uri.toString()))
+        else resolveAnonymously(dataSpec)''')
+edit(player,'if (!SignedInStreams.needsAccount(error))','if (dataSpec.uri.scheme == "scmusic" || !SignedInStreams.needsAccount(error))')
+edit(player,'val ours = uri.startsWith(YouTubeBackend.TRACK_PREFIX)','''if(uri.startsWith(CloudAudio.PREFIX)) return base.createMediaSource(
+            mediaItem.buildUpon().setMimeType("application/x-mpegURL").build())
+        val ours = uri.startsWith(YouTubeBackend.TRACK_PREFIX)''')
+edit('ui/SquareApp.kt','playlist.kind == MainViewModel.DetailKind.ARTIST &&\n                            !offlineNow','playlist.kind in listOf(MainViewModel.DetailKind.ARTIST, MainViewModel.DetailKind.PLAYLIST) &&\n                            !offlineNow')
