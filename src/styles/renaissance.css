@@ -30,10 +30,10 @@ html body {background:#000;letter-spacing:-.015em}
 .inline-title{font-family:var(--serif);font-weight:500;font-size:18px}
 .edge-bottom{height:calc(var(--sab) + 84px);background:linear-gradient(transparent,#000c 64%,#000)}
 .tabbar{padding-bottom:calc(var(--sab) + 10px)}
-.tabbar .perfect-host{--dock-h:58px}
+.tabbar .perfect-host{--dock-h:64px}
 .tabbar .pf-dock{width:min(calc(100vw - 24px),calc(var(--n,5)*66px + 16px));--icon:#bdbdc2}
 .tabbar .pf-bg{background:linear-gradient(155deg,#363638e6,#1b1b1ceb 72%,#262628eb);backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);box-shadow:inset 0 1px #ffffff26,inset 0 0 0 1px #ffffff12,0 5px 20px #0006}
-.tabbar .pf-item svg{width:25px;height:25px;filter:none}
+.tabbar .pf-item svg{width:28px;height:28px;filter:none}
 .tabbar .pf-item[aria-selected=true] svg{transform:scale(1.04);filter:none}
 .tabbar .pf-tint{background:#ffffff1c;box-shadow:inset 0 1px #ffffff1c}
 .tabbar .pf-shine,.tabbar .pf-rim{visibility:hidden}
