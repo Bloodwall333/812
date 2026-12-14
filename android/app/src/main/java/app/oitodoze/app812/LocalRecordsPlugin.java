@@ -49,6 +49,7 @@ public class LocalRecordsPlugin extends Plugin {
         return id;
     }
     private boolean probe(SQLiteDatabase db, String module, String options) {
+        db.beginTransactionNonExclusive();
         try {
             db.execSQL("CREATE VIRTUAL TABLE temp.fts_probe USING " + module + "(body" + options + ")");
             db.execSQL("INSERT INTO temp.fts_probe(body) VALUES ('misanthropy')");
@@ -56,7 +57,7 @@ public class LocalRecordsPlugin extends Plugin {
                 return c.moveToFirst() && c.getInt(0) == 1;
             }
         } catch (SQLiteException e) { return false; }
-        finally { db.execSQL("DROP TABLE IF EXISTS temp.fts_probe"); }
+        finally { try { db.execSQL("DROP TABLE IF EXISTS temp.fts_probe"); } finally { db.endTransaction(); } }
     }
 
     @PluginMethod public synchronized void capabilities(PluginCall call) {
@@ -82,7 +83,7 @@ public class LocalRecordsPlugin extends Plugin {
             values.put("id", id(call));
             values.put("payload", payload);
             values.put("updated", System.currentTimeMillis());
-            db().insertWithOnConflict("records", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+            if (db().insertWithOnConflict("records", null, values, SQLiteDatabase.CONFLICT_REPLACE) == -1) throw new SQLiteException("Falha ao gravar");
             call.resolve();
         } catch (Exception e) { call.reject("Não foi possível salvar o registro", "DB_WRITE"); }
     }
