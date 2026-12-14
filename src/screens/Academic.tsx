@@ -1,5 +1,6 @@
 import {useEffect, useState, useMemo} from 'react';
-import {BookOpen, ChevronRight} from 'lucide-react';
+import { BookOpen } from '@phosphor-icons/react/BookOpen';
+import { CaretRight } from '@phosphor-icons/react/CaretRight';
 import {http} from '../lib/native';
 
 type Entry = [string,string,string];
@@ -23,7 +24,7 @@ export function Academic(){
  <div className="os-bar"><input aria-label="Buscar instituição" placeholder="Nome ou site" value={query} onChange={e=>{search(e.target.value);page(12)}}/>
  <select aria-label="País" value={country} onChange={e=>{filter(e.target.value);page(12)}}><option value="">Todos</option>{countries.map(c=><option key={c}>{c}</option>)}</select></div>
  <small>{hits.length} resultados · Diretório Hipo · pesquisa integrada</small>
- {hits.slice(0,limit).map(([name,c,site])=><button key={site} onClick={()=>select([name,c,site])}><div>{name}<small>{c} · {site}</small></div><ChevronRight size={17}/></button>)}
+ {hits.slice(0,limit).map(([name,c,site])=><button key={site} onClick={()=>select([name,c,site])}><div>{name}<small>{c} · {site}</small></div><CaretRight size={17}/></button>)}
  {hits.length>limit&&<button onClick={()=>page(limit+20)}>Mostrar mais</button>}
  </>}
  </details>

@@ -1,5 +1,10 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeftRight, NotebookPen, Pin, PinOff, Share2, Trash2 } from 'lucide-react';
+import { ArrowsLeftRight } from '@phosphor-icons/react/ArrowsLeftRight';
+import { NotePencil } from '@phosphor-icons/react/NotePencil';
+import { PushPin } from '@phosphor-icons/react/PushPin';
+import { PushPinSlash } from '@phosphor-icons/react/PushPinSlash';
+import { ShareNetwork } from '@phosphor-icons/react/ShareNetwork';
+import { Trash } from '@phosphor-icons/react/Trash';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SearchField, DesignState } from '../components/DesignSystem';
 import { coverAccent } from '../lib/design';
@@ -74,7 +79,7 @@ export function Notes({ active }: { active: boolean }) {
                 <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                   <div translate="no" className="clamp2 serif" style={{ fontWeight: 600, fontSize: 15.5, flex: 1 }}>{n.title || firstLine(n.body) || 'Sem título'}</div>
-                  {n.pinned && <Pin size={14} color="#FFD60A" fill="#FFD60A" />}
+                  {n.pinned && <PushPin size={14} color="#FFD60A" fill="#FFD60A" />}
                 </div>
                 <div translate="no" className="footnote" style={{ marginTop: 6, flex: 1, overflow: 'hidden', whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical' }}>
                   {n.title ? n.body : n.body.split('\n').slice(1).join('\n')}
@@ -134,16 +139,16 @@ function Editor({ id, onClose }: { id: string | null; onClose: () => void }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
             {/* monochrome notebook mark */}
             <span style={{ width: 34, height: 34, borderRadius: 10, background: '#fff', display: 'grid', placeItems: 'center' }}>
-              <NotebookPen size={19} color="#000" strokeWidth={2} />
+              <NotePencil size={19} color="#000" weight="bold" />
             </span>
             <span className="footnote" style={{ flex: 1 }}>Bloco {note.book === 'treino' ? 'Treino' : 'Geral'} · editado {relTime(note.updatedAt)}</span>
             <button className="circle-btn" style={{ width: 38, height: 38 }} aria-label={note.pinned ? 'Desafixar' : 'Fixar'}
               onClick={() => { haptic.light(); patch({ pinned: !note.pinned }); }}>
-              {note.pinned ? <PinOff size={17} /> : <Pin size={17} />}
+              {note.pinned ? <PushPinSlash size={17} /> : <PushPin size={17} />}
             </button>
             <button className="circle-btn" style={{ width: 38, height: 38 }} aria-label="Compartilhar"
               onClick={() => shareText(note.title || 'Nota', [note.title, note.body].filter(Boolean).join('\n\n'))}>
-              <Share2 size={17} />
+              <ShareNetwork size={17} />
             </button>
           </div>
 
@@ -164,13 +169,13 @@ function Editor({ id, onClose }: { id: string | null; onClose: () => void }) {
               const to: Book = note.book === 'treino' ? 'geral' : 'treino';
               patch({ book: to });
               toast(`Movida para ${to === 'treino' ? 'Treino' : 'Geral'}`);
-            }}><ArrowLeftRight size={17} /> Mover</button>
+            }}><ArrowsLeftRight size={17} /> Mover</button>
             <button className="pill big danger" onClick={async () => {
               if (await confirm({ title: 'Apagar nota?', message: note.title || firstLine(note.body) || undefined, confirm: 'Apagar', destructive: true })) {
                 update((s) => { s.notes = s.notes.filter((n) => n.id !== note.id); });
                 onClose();
               }
-            }}><Trash2 size={17} /> Apagar</button>
+            }}><Trash size={17} /> Apagar</button>
           </div>
         </>
       )}

@@ -1,6 +1,15 @@
 import {useOnline} from '../lib/useOnline';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Search, FileText, BookOpen, Clock, Layers, FolderOpen, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { ArrowLeft } from '@phosphor-icons/react/ArrowLeft';
+import { MagnifyingGlass } from '@phosphor-icons/react/MagnifyingGlass';
+import { FileText } from '@phosphor-icons/react/FileText';
+import { BookOpen } from '@phosphor-icons/react/BookOpen';
+import { Clock } from '@phosphor-icons/react/Clock';
+import { Stack } from '@phosphor-icons/react/Stack';
+import { FolderOpen } from '@phosphor-icons/react/FolderOpen';
+import { CaretDown } from '@phosphor-icons/react/CaretDown';
+import { CaretUp } from '@phosphor-icons/react/CaretUp';
+import { X } from '@phosphor-icons/react/X';
 import { research, SOURCES, validateTopic, type Research, type Source } from '../lib/intelligence';
 import { catalogue } from '../lib/intelligenceCatalog';
 import { exportReport } from '../lib/intelligencePdf';
@@ -74,20 +83,20 @@ export default function Intelligence({onClose}:{onClose:()=>void}){
   <div className="intel-scroll" ref={scroll}>
    {(tab==='results'||tab==='timeline')&&<>
     <form className="intel-search" onSubmit={e=>{e.preventDefault();void search();}}>
-      <Search size={19}/><input aria-label={tr('Tema documental','Research topic')} maxLength={120} value={topic} onChange={e=>setTopic(e.target.value)} placeholder={tr('Pesquisar um tema','Search a topic')}/>
+      <MagnifyingGlass size={19}/><input aria-label={tr('Tema documental','Research topic')} maxLength={120} value={topic} onChange={e=>setTopic(e.target.value)} placeholder={tr('Pesquisar um tema','Search a topic')}/>
       {busy?<button type="button" className="intel-submit" aria-label={tr('Interromper consulta','Stop search')} onClick={cancel}><X size={19}/></button>:<button className="intel-submit" type="submit" aria-label={tr('Consultar fontes','Search sources')}><ArrowLeft className="intel-go" size={19}/></button>}
     </form>
     {!report&&!busy&&<p className="intel-description">{tr('Pesquisa bibliográfica por tema em quatro fontes públicas. Não envie dados pessoais ou credenciais.','Topic research across four public scholarly sources. Do not submit personal information or credentials.')}</p>}
     {message&&<p className="intel-status" role="status">{message}</p>}
     <div className="intel-metrics"><div><b>{report?.items.length||0}</b><small>{tr('Documentos','Documents')}</small></div><div><b>{report?.statuses.filter(s=>s.state==='ok').length||0}/{SOURCES.length}</b><small>{tr('Fontes','Sources')}</small></div><div><b>{refs}</b><small>{tr('Referências','References')}</small></div></div>
-    <button className="intel-source-toggle" aria-expanded={details} onClick={()=>setDetails(v=>!v)}><span>{tr('Fontes consultadas','Sources consulted')}</span><span>{report?report.statuses.length:SOURCES.length} {details?<ChevronUp size={15}/>:<ChevronDown size={15}/>}</span></button>
+    <button className="intel-source-toggle" aria-expanded={details} onClick={()=>setDetails(v=>!v)}><span>{tr('Fontes consultadas','Sources consulted')}</span><span>{report?report.statuses.length:SOURCES.length} {details?<CaretUp size={15}/>:<CaretDown size={15}/>}</span></button>
     {details&&<div className="intel-source-status">{SOURCES.map(source=>{const s=report?.statuses.find(x=>x.source===source);return <div key={source}><span>{source}</span><span>{s?s.state==='ok'?s.count+' '+tr('registros','records'):tr('Indisponível','Unavailable'):busy?tr('Consultando','Searching'):tr('Não consultada','Not searched')}</span></div>;})}<p>{tr('Datas de publicação não são datas de eventos.','Publication dates are not event dates.')}</p></div>}
     {report&&<div className="intel-context"><h2>{report.query}</h2><small>{new Date(report.retrievedAt).toLocaleString(lang==='en'?'en-US':'pt-BR')}</small></div>}
     <div className="intel-controls"><select aria-label={tr('Filtrar fonte','Filter source')} value={filter} onChange={e=>setFilter(e.target.value as Source|'all')}><option value="all">{tr('Todas as fontes','All sources')}</option>{SOURCES.map(s=><option key={s}>{s}</option>)}</select><button onClick={()=>setAsc(v=>!v)}>{asc?tr('Mais antigos','Oldest first'):tr('Mais recentes','Newest first')}</button></div>
     {report&&<SearchField label="Filtrar resultados" placeholder="Filtrar documentos" value={resultFilter} onChange={setResultFilter}/>}
     {tab==='timeline'&&<p className="intel-description">{tr('Cronologia por data de publicação, não por data de evento.','Timeline by publication date, not event date.')}</p>}
     {!items.length&&(busy?<DesignState kind="loading" compact/>:!online?<DesignState kind="offline" description="Conecte-se para consultar as fontes." action={()=>void search()}/>:report?.statuses.length===SOURCES.length&&report.statuses.every(s=>s.state==='error')?<DesignState kind="error" description="Nenhuma fonte respondeu." action={()=>void search()}/>:<DesignState kind="empty" title={report?'Nenhum documento neste filtro':empty} description="Os resultados aparecerão aqui."/>)}
-    <div className={'intel-list'+(tab==='timeline'?' timeline':'')}>{items.slice(0,limit).map((e,i)=>{const key=e.references[0].url;return <article key={key}><div className="intel-meta"><small>{e.date||tr('Sem data','Undated')}</small><small>{e.references.map(r=>r.source).join(' · ')}</small></div><h3>{e.title}</h3><p>{e.summary||tr('Resumo não fornecido pela fonte.','No abstract supplied.')}</p><button className="intel-ref-toggle" onClick={()=>setExpanded(expanded===key?null:key)}>{tr('Referências','References')} ({e.references.length}) · {String(i+1).padStart(2,'0')} {expanded===key?<ChevronUp size={13}/>:<ChevronDown size={13}/>}</button>{expanded===key&&e.references.map(r=><p className="intel-url" key={r.source+r.url}>{r.source}: {r.url}</p>)}</article>})}</div>
+    <div className={'intel-list'+(tab==='timeline'?' timeline':'')}>{items.slice(0,limit).map((e,i)=>{const key=e.references[0].url;return <article key={key}><div className="intel-meta"><small>{e.date||tr('Sem data','Undated')}</small><small>{e.references.map(r=>r.source).join(' · ')}</small></div><h3>{e.title}</h3><p>{e.summary||tr('Resumo não fornecido pela fonte.','No abstract supplied.')}</p><button className="intel-ref-toggle" onClick={()=>setExpanded(expanded===key?null:key)}>{tr('Referências','References')} ({e.references.length}) · {String(i+1).padStart(2,'0')} {expanded===key?<CaretUp size={13}/>:<CaretDown size={13}/>}</button>{expanded===key&&e.references.map(r=><p className="intel-url" key={r.source+r.url}>{r.source}: {r.url}</p>)}</article>})}</div>
     {items.length>limit&&<button className="intel-more" onClick={()=>setLimit(v=>v+20)}>{tr('Mostrar mais','Show more')} ({items.length-limit})</button>}
    </>}
    {tab==='catalogue'&&<><div className="intel-context"><h2>{tr('Catálogo de referência','Reference catalogue')}</h2><small>{catalogue.length} {tr('ferramentas · não são integrações ativas','tools · not active integrations')}</small></div><input className="intel-filter" aria-label={tr('Filtrar catálogo','Filter catalogue')} placeholder={tr('Ferramenta ou categoria','Tool or category')} value={catalogFilter} onChange={e=>setCatalogFilter(e.target.value)}/><div className="intel-list">{tools.slice(0,limit).map(t=><article key={t.host}><small>{t.category}</small><h3>{t.name}</h3><p className="intel-url">{t.host}</p></article>)}</div>{tools.length>limit&&<button className="intel-more" onClick={()=>setLimit(v=>v+20)}>{tr('Mostrar mais','Show more')} ({tools.length-limit})</button>}</>}

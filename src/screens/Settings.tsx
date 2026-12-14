@@ -1,6 +1,19 @@
 import {diagnostics} from '../lib/monitor';
 import { getReports } from '../lib/errors';
-import { ArchiveRestore, BellRing, Send, Languages, Bug, Database, Download, Droplet, Gauge, Info, RefreshCw, Swords, Upload, Vibrate } from 'lucide-react';
+import { Archive } from '@phosphor-icons/react/Archive';
+import { BellRinging } from '@phosphor-icons/react/BellRinging';
+import { PaperPlaneTilt } from '@phosphor-icons/react/PaperPlaneTilt';
+import { Translate } from '@phosphor-icons/react/Translate';
+import { Bug } from '@phosphor-icons/react/Bug';
+import { Database } from '@phosphor-icons/react/Database';
+import { DownloadSimple } from '@phosphor-icons/react/DownloadSimple';
+import { Drop } from '@phosphor-icons/react/Drop';
+import { Gauge } from '@phosphor-icons/react/Gauge';
+import { Info } from '@phosphor-icons/react/Info';
+import { ArrowsClockwise } from '@phosphor-icons/react/ArrowsClockwise';
+import { Sword } from '@phosphor-icons/react/Sword';
+import { UploadSimple } from '@phosphor-icons/react/UploadSimple';
+import { Vibrate } from '@phosphor-icons/react/Vibrate';
 import { useEffect, useRef, useState } from 'react';
 import { GlassSlider, GlassSwitch, IconTile, Sheet, Stepper, useConfirm, useToast } from '../glass/ui';
 import { exportBackup, haptic, isNative } from '../lib/native';
@@ -37,7 +50,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <label className="lbl">Meta de água</label>
       <div className="card" style={{ padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <IconTile color="#0A84FF"><Droplet size={18} color="#fff" /></IconTile>
+          <IconTile color="#0A84FF"><Drop size={18} color="#fff" /></IconTile>
           <span style={{ flex: 1, fontWeight: 500 }}>Meta diária</span>
           <span className="mono" style={{ fontWeight: 700 }}>{(s.waterGoal / 1000).toFixed(2).replace('.', LOC === 'pt-BR' ? ',' : '.')} L</span>
         </div>
@@ -55,7 +68,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <label className="lbl">Meta de treino</label>
       <div className="group">
         <div className="row">
-          <IconTile color="#30D158"><Swords size={18} color="#fff" /></IconTile>
+          <IconTile color="#30D158"><Sword size={18} color="#fff" /></IconTile>
           <span className="grow title wrap">Dias por semana</span>
           <Stepper value={s.trainingGoalWeek} min={1} max={7} onChange={(v) => update((x) => { x.settings.trainingGoalWeek = v; })} />
         </div>
@@ -72,7 +85,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <GlassSwitch label="Vibração" checked={s.haptics} onCheckedChange={(v) => update((x) => { x.settings.haptics = v; })} />
         </div>
         <div className="row" style={{ flexWrap: 'wrap', rowGap: 10 }}>
-          <IconTile color="#0A84FF"><Languages size={18} color="#fff" /></IconTile>
+          <IconTile color="#0A84FF"><Translate size={18} color="#fff" /></IconTile>
           <span className="grow"><div className="title">Idioma</div><div className="sub">{langPref() === 'en' ? 'English' : 'Português'}</div></span>
           <div style={{ display: 'flex', gap: 6, width: '100%' }} role="radiogroup" aria-label="Idioma">
             {([['pt', 'Português'], ['en', 'English']] as [LangPref, string][]).map(([v, l]) => {
@@ -103,11 +116,11 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
             haptic.success(); toast('Backup gerado: ' + name);
           } catch (e) { toast('Falha ao exportar: ' + (e instanceof Error ? e.message : '')); }
         }}>
-          <IconTile color="#0A84FF"><Download size={18} color="#fff" /></IconTile>
+          <IconTile color="#0A84FF"><DownloadSimple size={18} color="#fff" /></IconTile>
           <span className="grow title">Exportar backup (.json)</span>
         </button>
         <button className="row" onClick={() => file.current?.click()}>
-          <IconTile color="#30D158"><Upload size={18} color="#fff" /></IconTile>
+          <IconTile color="#30D158"><UploadSimple size={18} color="#fff" /></IconTile>
           <span className="grow title">Importar backup</span>
         </button>
         <button className="row" onClick={() => window.dispatchEvent(new Event('app:errors'))}>
@@ -119,7 +132,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           try {await exportBackup(await diagnostics(),true);toast('Relatório gerado');}
           catch {toast('Falha ao gerar diagnóstico');}
         }}>
-          <IconTile color="#53535b"><Download size={18} color="#fff"/></IconTile>
+          <IconTile color="#53535b"><DownloadSimple size={18} color="#fff"/></IconTile>
           <span className="grow"><div className="title">Baixar diagnóstico</div><div className="sub">Rede, envios, falhas e recuperações · sem mensagens</div></span>
         </button>
         {isNative && <AutoBackups open={open} />}
@@ -188,7 +201,7 @@ function Reminders() {
   return (
     <div className="group">
       <div className="row">
-        <IconTile color="#0A84FF"><Droplet size={18} color="#fff" /></IconTile>
+        <IconTile color="#0A84FF"><Drop size={18} color="#fff" /></IconTile>
         <span className="grow"><div className="title">Beber água</div><div className="sub">Para sozinho quando bate a meta</div></span>
         <GlassSwitch label="Lembrete de água" checked={r.water} onCheckedChange={(v) => set({ water: v })} />
       </div>
@@ -207,7 +220,7 @@ function Reminders() {
         </div>
       )}
       <div className="row">
-        <IconTile color="#30D158"><Swords size={18} color="#fff" /></IconTile>
+        <IconTile color="#30D158"><Sword size={18} color="#fff" /></IconTile>
         <span className="grow"><div className="title">Treino do dia</div><div className="sub">Só se você ainda não registrou</div></span>
         <GlassSwitch label="Lembrete de treino" checked={r.training} onCheckedChange={(v) => set({ training: v })} />
       </div>
@@ -218,7 +231,7 @@ function Reminders() {
         </div>
       )}
       <div className="row">
-        <IconTile color="#BF5AF2"><BellRing size={18} color="#fff" /></IconTile>
+        <IconTile color="#BF5AF2"><BellRinging size={18} color="#fff" /></IconTile>
         <span className="grow"><div className="title">Protocolos</div><div className="sub">Horários definidos em cada protocolo</div></span>
         <GlassSwitch label="Lembretes de protocolos" checked={r.protocols} onCheckedChange={(v) => set({ protocols: v })} />
       </div>
@@ -241,7 +254,7 @@ function AutoBackups({ open }: { open: boolean }) {
   return (
     <>
       <button className="row" onClick={() => setShow((v) => !v)}>
-        <IconTile color="#FF9F0A"><ArchiveRestore size={18} color="#fff" /></IconTile>
+        <IconTile color="#FF9F0A"><Archive size={18} color="#fff" /></IconTile>
         <span className="grow"><div className="title">Backups automáticos</div>
           <div className="sub">{list.length ? `${pl(list.length, 'cópia diária', 'cópias diárias')} · última ${fullDate(list[0].date).toLowerCase()}` : 'uma cópia por dia, últimos 14 dias'}</div></span>
       </button>
@@ -265,7 +278,7 @@ function BotRow() {
   return (
     <div className="group">
       <button className="row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setOpen(true)}>
-        <IconTile color="#2AABEE"><Send size={18} color="#fff" /></IconTile>
+        <IconTile color="#2AABEE"><PaperPlaneTilt size={18} color="#fff" /></IconTile>
         <span className="grow"><div className="title">Telegram ao vivo</div><div className="sub">Seu bot conta o que você faz no app, em inglês</div></span>
       </button>
       <ActivityBotSheet open={open} onClose={() => setOpen(false)} />
@@ -294,7 +307,7 @@ function VersionRow() {
   useEffect(() => { currentVersion().then((c) => setV(c.version)); }, []);
   return (
     <button className="row" onClick={() => window.dispatchEvent(new Event('update:check'))}>
-      <IconTile color="#8E8E93"><RefreshCw size={18} color="#fff" /></IconTile>
+      <IconTile color="#8E8E93"><ArrowsClockwise size={18} color="#fff" /></IconTile>
       <span className="grow"><div className="title">Procurar atualização</div><div className="sub">Misanthropy v{v || '…'}</div></span>
     </button>
   );

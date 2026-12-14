@@ -1,5 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { CalendarDays, Check, Dumbbell, Plus, Swords, Timer, Trash2, X } from 'lucide-react';
+import { CalendarDots } from '@phosphor-icons/react/CalendarDots';
+import { Check } from '@phosphor-icons/react/Check';
+import { Barbell } from '@phosphor-icons/react/Barbell';
+import { Plus } from '@phosphor-icons/react/Plus';
+import { Sword } from '@phosphor-icons/react/Sword';
+import { Timer } from '@phosphor-icons/react/Timer';
+import { Trash } from '@phosphor-icons/react/Trash';
+import { X } from '@phosphor-icons/react/X';
 import { useMemo, useState } from 'react';
 import { Belt } from '../components/Belt';
 import { Heatmap } from '../components/Heatmap';
@@ -155,7 +162,7 @@ export function Training({ active }: { active: boolean }) {
       </div>
       {shown.length === 0 ? (
         <div className="card empty">
-          <Swords size={34} />
+          <Sword size={34} />
           <div>{dayFilter ? 'Nenhum treino neste dia.' : 'Nenhum treino ainda.'}</div>
           {dayFilter?.length === 10
             ? <button className="pill on" style={{ marginTop: 12 }} onClick={() => setSheet({ date: dayFilter })}>Registrar neste dia</button>
@@ -168,7 +175,7 @@ export function Training({ active }: { active: boolean }) {
               <motion.button layout key={s.id} className="row" onClick={() => setSheet({ edit: s })}
                 initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }} transition={spring}>
                 <span className="icon-tile" style={{ background: modColor(s.type) }}>
-                  {isGrappling(s.type) ? <Swords size={18} color="#fff" /> : <Dumbbell size={18} color="#fff" />}
+                  {isGrappling(s.type) ? <Sword size={18} color="#fff" /> : <Barbell size={18} color="#fff" />}
                 </span>
                 <span className="grow">
                   <div className="title" translate={MODALITIES.some(m=>m===s.type)?"yes":"no"}>{s.type}</div>
@@ -212,7 +219,7 @@ export function Training({ active }: { active: boolean }) {
                   update((s) => { const x = s.tasks.find((y) => y.id === t.id); if (x) { x.done = !x.done; x.doneAt = x.done ? Date.now() : undefined; } });
                 }} style={{ width: 26, height: 26, borderRadius: 99, flexShrink: 0, display: 'grid', placeItems: 'center',
                   background: t.done ? '#0A84FF' : 'transparent', boxShadow: t.done ? 'none' : 'inset 0 0 0 2px rgba(255,255,255,.3)' }}>
-                  {t.done && <Check size={15} strokeWidth={3} />}
+                  {t.done && <Check size={15} weight="bold" />}
                 </button>
                 <span className="grow" style={{ fontSize: 16, color: t.done ? 'var(--label3)' : '#fff', textDecoration: t.done ? 'line-through' : 'none', wordBreak: 'break-word' }}>{t.text}</span>
                 <button aria-label="Apagar tarefa" onClick={() => update((s) => { s.tasks = s.tasks.filter((x) => x.id !== t.id); })} style={{ color: 'var(--label3)', padding: 6 }}>
@@ -277,7 +284,7 @@ export function SessionSheet({ open, onClose, edit, date }: { open: boolean; onC
           return <button key={n} className={'pill ' + (d === k ? 'on' : '')} onClick={() => setD(k)}>{shortDate(k)}</button>;
         })}
         <label className="pill" style={{ position: 'relative', overflow: 'hidden' }}>
-          <CalendarDays size={16} /> {[0, -1, -2].some((n) => addDays(todayKey(), n) === d) ? 'Outra' : shortDate(d)}
+          <CalendarDots size={16} /> {[0, -1, -2].some((n) => addDays(todayKey(), n) === d) ? 'Outra' : shortDate(d)}
           <input type="date" value={d} max={todayKey()} onChange={(e) => e.target.value && setD(e.target.value)}
             style={{ position: 'absolute', inset: 0, opacity: 0 }} aria-label="Escolher data" />
         </label>
@@ -306,7 +313,7 @@ export function SessionSheet({ open, onClose, edit, date }: { open: boolean; onC
             update((s) => { s.sessions = s.sessions.filter((x) => x.id !== edit.id); });
             onClose();
           }
-        }}><Trash2 size={18} /> Apagar treino</button>
+        }}><Trash size={18} /> Apagar treino</button>
       )}
     </Sheet>
   );

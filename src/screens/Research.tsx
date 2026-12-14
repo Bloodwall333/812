@@ -1,7 +1,26 @@
 import { motion } from 'motion/react';
-import {
-  AlertTriangle, ArrowUpRight, Droplets, Eye, Flame, ScanFace, Sprout, Waves, BellRing, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Clock, FlaskConical, Loader2, NotebookPen, Plus, Search, SlidersHorizontal, Trash2, X,
-} from 'lucide-react';
+import { Warning } from '@phosphor-icons/react/Warning';
+import { ArrowUpRight } from '@phosphor-icons/react/ArrowUpRight';
+import { DropHalf } from '@phosphor-icons/react/DropHalf';
+import { Eye } from '@phosphor-icons/react/Eye';
+import { Flame } from '@phosphor-icons/react/Flame';
+import { Scan } from '@phosphor-icons/react/Scan';
+import { Plant } from '@phosphor-icons/react/Plant';
+import { Waves } from '@phosphor-icons/react/Waves';
+import { BellRinging } from '@phosphor-icons/react/BellRinging';
+import { Bookmark } from '@phosphor-icons/react/Bookmark';
+import { BookmarkSimple } from '@phosphor-icons/react/BookmarkSimple';
+import { CaretLeft } from '@phosphor-icons/react/CaretLeft';
+import { CaretRight } from '@phosphor-icons/react/CaretRight';
+import { Clock } from '@phosphor-icons/react/Clock';
+import { Flask } from '@phosphor-icons/react/Flask';
+import { SpinnerGap } from '@phosphor-icons/react/SpinnerGap';
+import { NotePencil } from '@phosphor-icons/react/NotePencil';
+import { Plus } from '@phosphor-icons/react/Plus';
+import { MagnifyingGlass } from '@phosphor-icons/react/MagnifyingGlass';
+import { SlidersHorizontal } from '@phosphor-icons/react/SlidersHorizontal';
+import { Trash } from '@phosphor-icons/react/Trash';
+import { X } from '@phosphor-icons/react/X';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen, useFab } from '../components/Screen';
 import { Glass } from '../glass/Glass';
@@ -113,7 +132,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
       <form onSubmit={(e) => { e.preventDefault(); go(q); }}>
         <Glass borderRadius="999px" height="48px" strong
           style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 0 18px' }}>
-          <Search size={19} color="var(--label2)" style={{ position: 'relative', zIndex: 2 }} />
+          <MagnifyingGlass size={19} color="var(--label2)" style={{ position: 'relative', zIndex: 2 }} />
           <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="minoxidil, bimatoprosta, hidrocortisona…"
             enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label="Pesquisar"
             style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 0, fontSize: 17, height: '100%' }} />
@@ -167,7 +186,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
                   <button key={h} className="row plain" onClick={() => go(h)}>
                     <Clock size={17} color="var(--label3)" />
                     <span className="grow title">{h}</span>
-                    <ChevronRight size={17} color="var(--label3)" />
+                    <CaretRight size={17} color="var(--label3)" />
                   </button>
                 ))}
               </div>
@@ -179,7 +198,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
       {ran && (
         <>
           <motion.div className="res-head" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
-            <button className="res-back" aria-label="Voltar" onClick={back}><ChevronLeft size={20} /></button>
+            <button className="res-back" aria-label="Voltar" onClick={back}><CaretLeft size={20} /></button>
             <div className="grow">
               <small>Resultados para</small><b>{ran}</b>
               {expand(ran).en && norm(expand(ran).en) !== norm(ran) && <em className="res-also">também em inglês: {expand(ran).en}</em>}
@@ -187,16 +206,16 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
           </motion.div>
           <div className="chips" style={{ marginTop: 10 }}>
             <button className={'pill ' + (filter === 'all' ? 'on' : '')} onClick={() => setFilter('all')}>
-              Tudo {loading && <Loader2 size={14} className="spin" />}
+              Tudo {loading && <SpinnerGap size={14} className="spin" />}
             </button>
             {PROVIDERS.filter((p) => enabled.includes(p.id)).map((p) => {
               const s = state[p.id];
               return (
                 <button key={p.id} className={'pill ' + (filter === p.id ? 'on' : '')} onClick={() => { haptic.select(); setFilter(p.id); }}>
                   {p.label}
-                  {s?.status === 'loading' && <Loader2 size={14} className="spin" />}
+                  {s?.status === 'loading' && <SpinnerGap size={14} className="spin" />}
                   {s?.status === 'done' && <span style={{ opacity: 0.6 }}>{s.results.length}</span>}
-                  {s?.status === 'error' && <AlertTriangle size={14} color="#FF9F0A" />}
+                  {s?.status === 'error' && <Warning size={14} color="#FF9F0A" />}
                 </button>
               );
             })}
@@ -209,7 +228,7 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
           )}
           {allFailed && (
             <div className="card empty" style={{ marginTop: 12 }}>
-              <AlertTriangle size={30} />
+              <Warning size={30} />
               <div>Nenhum provedor respondeu. Verifique a conexão.</div>
               <button className="pill on" style={{ marginTop: 12 }} onClick={() => go(ran)}>Tentar de novo</button>
             </div>
@@ -245,10 +264,10 @@ function SearchPane({ inputRef, pendingQuery, clearPending }: {
 /* ───────── atlas: the landing of the search pane ───────── */
 const AREAS: { id: string; title: string; line: string; hue: string; icon: React.ReactNode; q: string; tags: string[] }[] = [
   { id: 'cabelo', title: 'Cabelo', line: 'Queda, densidade e linha frontal', hue: '#FF9F0A', icon: <Waves size={20} />, q: 'queda de cabelo tratamento', tags: ['minoxidil', 'finasterida', 'dutasterida', 'ketoconazol', 'dermaroller'] },
-  { id: 'pele', title: 'Pele', line: 'Acne, textura, manchas', hue: '#64D2FF', icon: <Droplets size={20} />, q: 'skincare acne textura', tags: ['tretinoína', 'retinol', 'protetor solar'] },
-  { id: 'rosto', title: 'Rosto', line: 'Mandíbula e estrutura', hue: '#BF5AF2', icon: <ScanFace size={20} />, q: 'jawline estrutura facial', tags: ['mewing', 'jawline', 'canthal tilt'] },
+  { id: 'pele', title: 'Pele', line: 'Acne, textura, manchas', hue: '#64D2FF', icon: <DropHalf size={20} />, q: 'skincare acne textura', tags: ['tretinoína', 'retinol', 'protetor solar'] },
+  { id: 'rosto', title: 'Rosto', line: 'Mandíbula e estrutura', hue: '#BF5AF2', icon: <Scan size={20} />, q: 'jawline estrutura facial', tags: ['mewing', 'jawline', 'canthal tilt'] },
   { id: 'olhos', title: 'Olhos', line: 'Cílios, sobrancelha, olheiras', hue: '#FF7AE0', icon: <Eye size={20} />, q: 'sobrancelha cílios crescimento', tags: ['bimatoprosta', 'olheiras'] },
-  { id: 'barba', title: 'Barba', line: 'Falhas e densidade', hue: '#30D158', icon: <Sprout size={20} />, q: 'barba minoxidil resultados', tags: ['minoxidil barba', 'microagulhamento'] },
+  { id: 'barba', title: 'Barba', line: 'Falhas e densidade', hue: '#30D158', icon: <Plant size={20} />, q: 'barba minoxidil resultados', tags: ['minoxidil barba', 'microagulhamento'] },
   { id: 'corpo', title: 'Corpo', line: 'Composição, sono, postura', hue: '#FF453A', icon: <Flame size={20} />, q: 'body recomposition sono hormônios', tags: ['creatina', 'body fat', 'postura', 'sono'] },
 ];
 
@@ -358,7 +377,7 @@ function ResultRow({ r, index }: { r: Result; index: number }) {
           });
           if (!saved) toast('Salvo');
         }}>
-        {saved ? <BookmarkCheck size={21} /> : <Bookmark size={21} />}
+        {saved ? <BookmarkSimple size={21} /> : <Bookmark size={21} />}
       </button>
     </motion.div>
   );
@@ -388,9 +407,9 @@ function SavedPane() {
               });
               haptic.success();
               toast('Criado no bloco Geral');
-            }}><NotebookPen size={19} /></button>
+            }}><NotePencil size={19} /></button>
             <button aria-label="Remover" style={{ padding: 4, color: 'var(--label3)' }}
-              onClick={() => update((st) => { st.saved = st.saved.filter((x) => x.id !== s.id); })}><Trash2 size={18} /></button>
+              onClick={() => update((st) => { st.saved = st.saved.filter((x) => x.id !== s.id); })}><Trash size={18} /></button>
           </div>
         </div>
       ))}
@@ -436,7 +455,7 @@ function Protocols({ onOpen }: { onOpen: (p: Protocol | 'new') => void }) {
     <div>
       {sorted.length === 0 && (
         <div className="card empty">
-          <FlaskConical size={34} />
+          <Flask size={34} />
           <div>Registre o que você usa (dose, frequência, início) e faça check-ins de eficácia. O app calcula adesão e a evolução.</div>
         </div>
       )}
@@ -451,7 +470,7 @@ function Protocols({ onOpen }: { onOpen: (p: Protocol | 'new') => void }) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 17 }}>{p.name}</div>
                   <div className="footnote">{[p.dose, p.frequency, p.area].filter(Boolean).join(' · ')}</div>
-                  {p.times.length > 0 && <div className="caption" style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 3, color: '#BF5AF2' }}><BellRing size={12} /> {p.times.join(' · ')}</div>}
+                  {p.times.length > 0 && <div className="caption" style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 3, color: '#BF5AF2' }}><BellRinging size={12} /> {p.times.join(' · ')}</div>}
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div className="mono" style={{ fontWeight: 700, fontSize: 20 }}>Dia {Math.max(1, day)}</div>
@@ -551,7 +570,7 @@ function ProtocolSheet({ value, onClose, onResearch }: { value: Protocol | 'new'
         {form.times.map((t) => (
           <button key={t} className="pill on" aria-label={`Remover lembrete das ${t}`}
             onClick={() => { haptic.select(); setForm((f) => ({ ...f, times: f.times.filter((x) => x !== t) })); }}>
-            <BellRing size={15} /> {t} <X size={14} style={{ opacity: 0.6 }} />
+            <BellRinging size={15} /> {t} <X size={14} style={{ opacity: 0.6 }} />
           </button>
         ))}
         {form.times.length < 6 && (
@@ -605,14 +624,14 @@ function ProtocolSheet({ value, onClose, onResearch }: { value: Protocol | 'new'
 
           <div style={{ display: 'grid', gap: 10, marginTop: 22 }}>
             <button className="pill big wide tinted" onClick={() => onResearch(editing.name.replace(/\d+([,.]\d+)?\s*(%|mg|ml)/gi, '').trim())}>
-              <Search size={18} /> Pesquisar relatos sobre {editing.name}
+              <MagnifyingGlass size={18} /> Pesquisar relatos sobre {editing.name}
             </button>
             <button className="pill big wide danger" onClick={async () => {
               if (await confirm({ title: `Apagar ${editing.name}?`, message: 'Check-ins e histórico de aplicações serão perdidos.', confirm: 'Apagar', destructive: true })) {
                 update((s) => { s.protocols = s.protocols.filter((p) => p.id !== editing.id); });
                 onClose();
               }
-            }}><Trash2 size={18} /> Apagar protocolo</button>
+            }}><Trash size={18} /> Apagar protocolo</button>
           </div>
         </>
       )}

@@ -1,5 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronRight, Droplet, GlassWater, Minus, Plus, Settings2, Trash2, Undo2 } from 'lucide-react';
+import { Check } from '@phosphor-icons/react/Check';
+import { CaretRight } from '@phosphor-icons/react/CaretRight';
+import { Drop } from '@phosphor-icons/react/Drop';
+import { PintGlass } from '@phosphor-icons/react/PintGlass';
+import { Minus } from '@phosphor-icons/react/Minus';
+import { Plus } from '@phosphor-icons/react/Plus';
+import { SlidersHorizontal } from '@phosphor-icons/react/SlidersHorizontal';
+import { Trash } from '@phosphor-icons/react/Trash';
+import { ArrowUUpLeft } from '@phosphor-icons/react/ArrowUUpLeft';
 import { useMemo, useRef, useState } from 'react';
 import hero from '../assets/hero.jpg';
 import { Belt } from '../components/Belt';
@@ -150,7 +158,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
       title={settings.name ? <>{greet}, <span translate="no">{settings.name}</span></> : greet}
       subtitle={longDate()}
       glow="#3D6BFF"
-      right={<GlassButton className="home-settings" label="Ajustes" onClick={openSettings}><Settings2 size={20} /></GlassButton>}
+      right={<GlassButton className="home-settings" label="Ajustes" onClick={openSettings}><SlidersHorizontal size={20} /></GlassButton>}
     >
       {/* ───── week: date tiles ───── */}
       <div className="date-tiles">
@@ -170,7 +178,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
       <div ref={rail} className="rail" onScroll={onRail}>
         <section className="glow-card g-water" aria-label="Água hoje">
           <div className="gc-head">
-            <span><Droplet size={14} fill="currentColor" /> Água hoje</span>
+            <span><Drop size={14} weight="fill" /> Água hoje</span>
             <span className="gc-aside mono">{last ? `último ${time(last.t)}` : nextWater ? `próximo ${time(nextWater)}` : `meta ${liters(settings.waterGoal)} L`}</span>
           </div>
           <div className="gc-num">
@@ -213,7 +221,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
           <motion.button key={ml} whileTap={{ scale: 0.94 }} className="dock-chip" onClick={() => drink(ml)} aria-label={`Bebi ${ml} ml`}>{ml}</motion.button>
         ))}
         <motion.button whileTap={{ scale: 0.96 }} className="cta" onClick={() => drink(settings.cupSize)} aria-label={`Bebi ${settings.cupSize} ml`}>
-          <GlassWater size={18} strokeWidth={2.2} /> +{settings.cupSize} ml
+          <PintGlass size={18} weight="bold" /> +{settings.cupSize} ml
         </motion.button>
         <motion.button whileTap={{ scale: 0.92 }} className="dock-chip round" onClick={() => { setCustomMl(settings.cupSize); setCustomOpen(true); }} aria-label="Quantidade personalizada">
           <Plus size={20} />
@@ -231,7 +239,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
                     if (await confirm({ title: `Remover ${w.ml} ml?`, message: `Registro das ${time(w.t)}`, confirm: 'Remover', destructive: true }))
                       update((s) => { s.water = s.water.filter((x) => x.id !== w.id); });
                   }}>
-                  <Droplet size={14} color="#64D2FF" />
+                  <Drop size={14} color="#64D2FF" />
                   <span className="mono">{time(w.t)}</span>
                   <span style={{ color: 'var(--label2)', fontWeight: 500 }}>{w.ml} ml</span>
                 </motion.button>
@@ -277,7 +285,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
       {/* ───── protocol checklist ───── */}
       {activeProtocols.length > 0 && (
         <>
-          <div className="section-title">Rotina de hoje <small role="button" onClick={() => goTo('pesquisa')}>{dosesToday}/{activeProtocols.length} <ChevronRight size={14} style={{ verticalAlign: -2 }} /></small></div>
+          <div className="section-title">Rotina de hoje <small role="button" onClick={() => goTo('pesquisa')}>{dosesToday}/{activeProtocols.length} <CaretRight size={14} style={{ verticalAlign: -2 }} /></small></div>
           <div className="group">
             {activeProtocols.map((p) => {
               const done = p.doses.includes(today);
@@ -293,7 +301,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
                   <motion.span animate={{ scale: done ? [1, 1.25, 1] : 1 }} transition={{ duration: 0.3 }}
                     style={{ width: 28, height: 28, borderRadius: 99, display: 'grid', placeItems: 'center', flexShrink: 0,
                       background: done ? '#30D158' : 'transparent', boxShadow: done ? 'none' : 'inset 0 0 0 2px rgba(255,255,255,.3)' }}>
-                    {done && <Check size={16} strokeWidth={3} color="#000" />}
+                    {done && <Check size={16} weight="bold" color="#000" />}
                   </motion.span>
                   <span className="grow">
                     <div translate="no" className="title" style={{ textDecoration: done ? 'line-through' : 'none', color: done ? 'var(--label2)' : '#fff' }}>{p.name}</div>
@@ -340,7 +348,7 @@ export function Home({ active, openSettings, goTo }: { active: boolean; openSett
             update((s) => { s.settings.cupSize = customMl; if (!s.settings.presets.includes(customMl)) s.settings.presets = [...s.settings.presets, customMl].sort((a, b) => a - b).slice(-6); });
             toast(`Copo padrão agora é ${customMl} ml`);
           }}>Definir padrão</button>
-          <button className="cta" onClick={() => { drink(customMl); setCustomOpen(false); }}><GlassWater size={18} /> Registrar</button>
+          <button className="cta" onClick={() => { drink(customMl); setCustomOpen(false); }}><PintGlass size={18} /> Registrar</button>
         </div>
       </Sheet>
 
@@ -445,13 +453,13 @@ function CounterSheet({ value, onClose }: { value: Counter | 'new' | null; onClo
       </div>
       {editing && (
         <div style={{ display: 'grid', gap: 10, marginTop: 24 }}>
-          <button className="pill big wide" onClick={() => setVal(0)}><Undo2 size={18} /> Zerar</button>
+          <button className="pill big wide" onClick={() => setVal(0)}><ArrowUUpLeft size={18} /> Zerar</button>
           <button className="pill big wide danger" onClick={async () => {
             if (await confirm({ title: `Apagar "${editing.name}"?`, confirm: 'Apagar', destructive: true })) {
               update((s) => { s.counters = s.counters.filter((c) => c.id !== editing.id); });
               onClose();
             }
-          }}><Trash2 size={18} /> Apagar contador</button>
+          }}><Trash size={18} /> Apagar contador</button>
         </div>
       )}
       <div style={{ height: 8 }} />

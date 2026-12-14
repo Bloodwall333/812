@@ -1,5 +1,6 @@
 import {useState,useEffect} from 'react';
-import {X,Play} from 'lucide-react';
+import { X } from '@phosphor-icons/react/X';
+import { Play } from '@phosphor-icons/react/Play';
 import {backends,combine,picks,type Recording} from '../lib/musicBackend';
 import {pause,usePlayer} from '../lib/music';
 
