@@ -55,7 +55,7 @@ export const retryDelay = (rand = Math.random) => Math.round(250 + rand() * 500)
 const parseBody = (text: unknown, status: number) => {
   if (typeof text !== 'string') return text;
   try { return JSON.parse(text); } catch (e) {
-    if (status >= 500) Object.assign(e as object, { status }); // an HTML error page: let the retry policy see the 5xx
+    if (status >= 400) Object.assign(e as object, { status }); // an HTML error page: let the retry policy see the 5xx
     throw e;
   }
 };
@@ -116,7 +116,7 @@ export async function http(url: string, opts: HttpOpts = {}): Promise<HttpResult
       res = await httpOnce(url, opts, timeout);
       metric('http',res.status,performance.now()-began);
     } catch (error) {
-      metric('http',0,performance.now()-began);
+      metric('http', Number((error as {status?:number})?.status) || 0,performance.now()-began);
       if (offline()) throw new Error('Sem conexão');
       if (!shouldRetry(method, attempt, { error })) throw error;
       await new Promise((r) => setTimeout(r, retryDelay()));

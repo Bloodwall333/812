@@ -291,11 +291,11 @@ export default function App() {
 
   return (
     <OverlayProvider>
-        <main style={{ position: 'fixed', inset: 0 }}>
+        <main inert={launcher} aria-hidden={launcher} style={{ position: 'fixed', inset: 0, visibility: launcher ? 'hidden' : 'visible' }}>
           <Suspense fallback={null}>
           {ORDER.map((id) => {
             if (!visited.has(id)) return null;
-            const on = id === tab;
+            const on = id === tab && !launcher;
             return (
               <section key={id} aria-hidden={!on} inert={!on} className="app-pane" id={'pane-' + id}
                 style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, contain: 'strict' }}
@@ -324,7 +324,7 @@ export default function App() {
         {/* the chat draws its own header fade and keeps its composer above everything */}
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
-        {launcher && !intro && <Launcher onOpen={openSpace} />}
+        {launcher && <Launcher onOpen={openSpace} />}
         {visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>

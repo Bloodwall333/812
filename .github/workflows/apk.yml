@@ -184,6 +184,7 @@ jobs:
           "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > packaged-manifest
           grep -F 'dev.lelonio.square.playback.PlaybackService' packaged-manifest
           grep -F 'dev.lelonio.square.ui.MainActivity' packaged-manifest
+          grep -F 'dev.lelonio.square.ui.VideoActivity' packaged-manifest
           grep -F 'dev.lelonio.square.SquareApplication' packaged-manifest
           "$BT/zipalign" -c 4 "$APK"
           "$BT/apksigner" verify --verbose --print-certs "$APK" | tee signature.txt

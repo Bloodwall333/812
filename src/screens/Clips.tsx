@@ -10,6 +10,7 @@ import {
   PLATFORM_NAME, postClip, redditMedia, removeComment, searchClips, TAGS, toggleSaved, TOPICS, useCountsVersion, useSaved, wantCounts,
   type Clip, type Comment, type SearchProgress, type TopicId,
 } from '../lib/clips';
+import { square, metric } from '../lib/monitor';
 import { haptic, isNative, openUrl } from '../lib/native';
 import { getSocial, loadMe, sendPublicText, useSocial } from '../lib/social';
 
@@ -60,7 +61,7 @@ export function Clips({ active }: { active: boolean }) {
   const load = useCallback((t: TopicId, force = false) => {
     const g = ++gen.current;
     if (!force) { setItems([]); setIndex(0); pager.current?.scrollTo({ top: 0 }); }
-    setStatus((s) => (force ? s : 'loading'));
+    setStatus(s => force && s === 'ready' ? s : 'loading');
     const more = (list: Clip[]) => { if (g === gen.current) setItems(list); };
     loadTopic(t, force, more).then((list) => {
       if (g !== gen.current) return;
@@ -254,7 +255,7 @@ const Slide = memo(function Slide({ c, on, play, muted, onSound, onComments, onC
         <RailBtn label="Comentários" onClick={onComments}><MessageCircle size={25} /><small>{fmtN(n) || 'Comentar'}</small></RailBtn>
         <RailBtn label={savedNow ? 'Remover dos salvos' : 'Salvar'} onClick={save} on={savedNow}><Bookmark size={25} fill={savedNow ? '#fff' : 'none'} /><small>{savedNow ? 'Salvo' : 'Salvar'}</small></RailBtn>
         <RailBtn label="Mandar no Chat" onClick={onChat}><Send size={24} /><small>Chat</small></RailBtn>
-        <RailBtn label={`Abrir no ${PLATFORM_NAME[c.platform]}`} onClick={() => openUrl(c.url)}><ExternalLink size={24} /><small>Abrir</small></RailBtn>
+        <RailBtn label={`Abrir no ${PLATFORM_NAME[c.platform]}`} onClick={() => isNative && c.platform==='yt' ? void square.videos({video:c.vid}).catch(()=>openUrl(c.url)) : openUrl(c.url)}><ExternalLink size={24} /><small>Abrir</small></RailBtn>
         {onDelete && <RailBtn label="Remover meu vídeo" onClick={onDelete}><Trash2 size={22} /><small>Remover</small></RailBtn>}
         <RailBtn label={muted ? 'Ativar som' : 'Silenciar'} onClick={onSound}>{muted ? <VolumeX size={24} /> : <Volume2 size={24} />}</RailBtn>
       </div>
@@ -280,21 +281,41 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
   const frame = useRef<HTMLIFrameElement>(null);
   const [mounted, setMounted] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const interactive = FRAMED.has(c.platform) || manual;
+  const changeMode = () => {
+    setLoaded(false); setPlaying(false); setFailed(false); setPaused(false);
+    setManual(true); retry(n => n+1);
+  };
   const [paused, setPaused] = useState(false);
   /** 0 = fine; YouTube codes 101/150/153 = embedding blocked by the author; anything else = playback error */
   const [failed, setFailed] = useState<number | false>(false);
   const [prog, setProg] = useState({ t: 0, d: 0 });
   const seeking = useRef(false);
   // the src is fixed at mount: mute/unmute go through the API so the video never reloads
-  const src = useMemo(() => embedUrl(c, muted), [c]); // eslint-disable-line react-hooks/exhaustive-deps
+  const src = useMemo(() => embedUrl(c, muted, manual), [c, manual, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a short dwell before mounting: flicking through the feed never spins up a player
   useEffect(() => {
-    if (!play) { setMounted(false); setPlaying(false); setPaused(false); setFailed(false); return; }
+    if (!play) { setLoaded(false); setMounted(false); setPlaying(false); setPaused(false); setFailed(false); return; }
     const t = setTimeout(() => setMounted(true), 160);
     return () => clearTimeout(t);
   }, [play]);
 
+  useEffect(() => {
+    if (!mounted || failed || playing || (interactive && loaded)) return;
+    const timer = window.setTimeout(() => {
+      if (!interactive && c.platform !== 'rd') changeMode();
+      else setFailed(408);
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [mounted, failed, playing, interactive, loaded, attempt, c.platform]);
+  useEffect(() => {
+    if (failed) metric(c.platform,failed);
+    else if (playing) metric(c.platform,200);
+  }, [failed,playing,c.platform]);
   const video = useRef<HTMLVideoElement>(null);
   const send = useCallback((cmd: 'play' | 'pause' | 'mute' | 'unMute' | 'seek', arg?: number) => {
     if (c.platform === 'rd') {
@@ -318,7 +339,7 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
 
   // Reddit: our own <video>. HLS carries the sound; the MP4 fallback is silent but plays anywhere.
   useEffect(() => {
-    if (!mounted || c.platform !== 'rd') return;
+    if (!mounted || failed || c.platform !== 'rd') return;
     let dead = false;
     let hls: { destroy: () => void } | null = null;
     (async () => {
@@ -343,7 +364,7 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
       start();
     })();
     return () => { dead = true; hls?.destroy(); };
-  }, [mounted, c]);
+  }, [mounted, c, attempt, failed]);
   const onVideoError = () => {
     const v = video.current;
     if (v && c.mp4 && !v.src.startsWith(c.mp4)) { v.src = c.mp4; v.play().catch(() => {}); } else setFailed(1);
@@ -353,7 +374,7 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
     if (!mounted) return;
     if (c.platform === 'rd') return;
     const onMsg = (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow) return;
+      if (e.source !== frame.current?.contentWindow || e.origin !== new URL(src).origin) return;
       let d = e.data;
       if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
       if (!d || typeof d !== 'object') return;
@@ -370,18 +391,21 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
       } else if (c.platform === 'tt' && d['x-tiktok-player']) {
         if (d.type === 'onStateChange') { if (d.value === 1) { setPlaying(true); setPaused(false); } if (d.value === 2) setPaused(true); }
         if (d.type === 'onCurrentTime' && d.value && !seeking.current) setProg({ t: d.value.currentTime, d: d.value.duration });
-        if (d.type === 'onError') setFailed(1);
+        if (d.type === 'onPlayerReady' && !manual) { send('play'); }
+        if (d.type === 'onPlayerError' || d.type === 'onError') {
+          const code = Number(d.value?.errorCode ?? d.value) || 1;
+          if (!manual && (code===3002 || code===3001 || code===1)) changeMode();
+          else if (code!==3002) setFailed(code);
+        }
       }
     };
     window.addEventListener('message', onMsg);
-    // no word from the player API after a while: show the platform's own player instead of a spinner forever
-    const t = FRAMED.has(c.platform) ? 0 : window.setTimeout(() => setPlaying(true), 6000);
-    return () => { window.removeEventListener('message', onMsg); clearTimeout(t); };
-  }, [mounted, c.platform]);
+    return () => window.removeEventListener('message', onMsg);
+  }, [mounted,c.platform,manual,src,send]);
 
   const onLoad = () => {
     if (c.platform === 'yt') frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
-    if (FRAMED.has(c.platform)) setPlaying(true);
+    setLoaded(true);
   };
   useEffect(() => { if (playing || c.platform === 'rd') send(muted ? 'mute' : 'unMute'); }, [muted, playing, send, c.platform]);
 
@@ -405,14 +429,14 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
           onTimeUpdate={(e) => { const v = e.currentTarget; if (!seeking.current && v.duration) setProg({ t: v.currentTime, d: v.duration }); }} />
       )}
       {mounted && !failed && c.platform !== 'rd' && (
-        <iframe ref={frame} className={'clip-frame ' + c.platform + (FRAMED.has(c.platform) ? ' ig' : '') + (playing ? ' on' : '')} src={src} onLoad={onLoad} title={c.title}
+        <iframe key={attempt} ref={frame} onError={()=>setFailed(502)} className={'clip-frame ' + c.platform + (interactive ? ' ig' : '') + (playing || (interactive && loaded) ? ' on' : '')} src={src} onLoad={onLoad} title={c.title}
           // a light embed inside our dark page gets an opaque white canvas from Chromium: matching its scheme keeps it transparent
           style={FRAMED.has(c.platform) ? { colorScheme: 'light' } : undefined}
           allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" loading="eager" />
       )}
-      {mounted && !playing && !failed && <span className="clip-loading"><Loader2 className="spin" size={26} /></span>}
+      {mounted && !playing && !(interactive && loaded) && !failed && <span className="clip-loading"><Loader2 className="spin" size={26} /></span>}
       <AnimatePresence>
-        {paused && !failed && (
+        {paused && !interactive && !failed && (
           <motion.span className="clip-paused" initial={{ opacity: 0, scale: 1.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring}>
             <Play size={34} fill="#fff" strokeWidth={0} style={{ marginLeft: 4 }} />
           </motion.span>
@@ -420,12 +444,15 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
       </AnimatePresence>
       {failed && (
         <div className="clip-fail">
-          <b>{failed === 101 || failed === 150 || failed === 153 ? `Este vídeo só toca no ${PLATFORM_NAME[c.platform]}` : 'Não deu para tocar aqui'}</b>
-          <span>{failed === 101 || failed === 150 || failed === 153 ? 'O autor bloqueou a reprodução fora do app dele.' : 'Abra direto no app oficial para assistir.'}</span>
-          <button onClick={() => openUrl(c.url)}><ExternalLink size={16} /> Abrir no {PLATFORM_NAME[c.platform]}</button>
+          <b>{failed===408 ? 'O vídeo demorou a carregar' : 'Reprodução indisponível'}</b>
+          <span>{failed===1001 ? 'O TikTok não encontrou esta publicação.' : 'O provedor não confirmou a reprodução.'}</span>
+          <button onClick={changeMode}><RefreshCw size={16}/> Tentar novamente</button>
+          {isNative && c.platform==='yt'
+            ? <button onClick={()=>void square.videos({video:c.vid}).catch(()=>openUrl(c.url))}><Play size={16}/> Player de Vídeos</button>
+            : <button onClick={()=>openUrl(c.url)}><ExternalLink size={16}/> Ver publicação original</button>}
         </div>
       )}
-      {prog.d > 0 && (
+      {!failed && !interactive && prog.d > 0 && (
         <div ref={bar} className="clip-progress"
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); seeking.current = true; seekAt(e.clientX, false); }}
           onPointerMove={(e) => { if (seeking.current) seekAt(e.clientX, false); }}

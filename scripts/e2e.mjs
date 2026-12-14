@@ -48,6 +48,8 @@ try {
   let p = await page();
   await p.goto(url);
   await p.waitForTimeout(1300);
+  check('abre nos quatro cartões sem exibir Hoje',await p.locator('.ln-card').count()===4 &&
+    await p.getByRole('button',{name:'Abrir Vídeos'}).isVisible() && !(await p.locator('#pane-home').isVisible()));
   await enter(p);
   await p.getByRole('button', { name: /^Bebi 250 ml/ }).click();
   await p.waitForTimeout(250);
@@ -221,6 +223,29 @@ try {
   await p.locator('.acad button').first().click();
   await p.getByText('Estudo local',{exact:true}).click();
   check('resumo acadêmico dentro do app',await p.getByText('Resumo de teste').isVisible());
+  await p.context().close();
+
+  // Emulate provider frames locally. A denied autoplay should enable direct interaction.
+  p = await page();
+  await p.addInitScript(() => {
+    const entry = (platform,vid,url) => ({t:Date.now(),items:[{key:platform+':'+vid,platform,vid,url,title:'Sample'}]});
+    const tt=entry('tt','123456789012','https://www.tiktok.com/@a/video/123456789012');
+    const instagram=entry('ig','Example123','https://www.instagram.com/p/Example123/');
+    localStorage.setItem('misanthropy.clips.v4',JSON.stringify({foryou:tt,tiktok:tt,instagram}));
+  });
+  await p.route('https://www.tiktok.com/**',r=>r.fulfill({contentType:'text/html',
+    body:r.request().url().includes('controls=0')?
+      '<script>setTimeout(()=>parent.postMessage({"x-tiktok-player":true,type:"onPlayerError",value:{errorCode:3002}},"*"),160)</script>':'<button>Play</button>'}));
+  await p.route('https://www.instagram.com/**',r=>r.fulfill({contentType:'text/html',body:'<button>Play</button>'}));
+  await p.goto(url);
+  await p.waitForTimeout(1300);
+  await enter(p);
+  await nav(p,'Clipes');
+  await p.locator('iframe.tt.on[src*="controls=1"]').waitFor({timeout:5500});
+  check('TikTok recupera autoplay recusado com controles',await p.locator('iframe.tt.on').isVisible());
+  await p.getByRole('tab',{name:'Instagram',exact:true}).click();
+  await p.locator('iframe.ig.on[src*="/p/Example123/embed/"]').waitFor({timeout:5500});
+  check('Instagram preserva publicação e desmonta TikTok',!(await p.locator('iframe.tt').count()));
   await p.context().close();
 
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));

@@ -187,6 +187,24 @@ function merge(list: PubMsg[]) {
 
 let connectP: Promise<void> | null = null;
 let dropTimer: number | undefined;
+let missedUpdates = false;
+let recovering: Promise<void> | undefined;
+let reconnectDelay = 20000;
+
+function recoverChannel() {
+  if (recovering) return recovering;
+  recovering = (async () => {
+    const previous = channel;
+    if (previous) {
+      channel = null;
+      connectP = null;
+      await sb.removeChannel(previous).catch(() => {});
+    }
+    await connectChat();
+  })().finally(() => { recovering = undefined; });
+  return recovering;
+}
+
 export function connectChat(onMention?: (m: PubMsg) => void) {
   if (onMention) mentionHandler = onMention;
   connectP ??= doConnect().catch((e) => { connectP = null; throw e; });
@@ -194,7 +212,7 @@ export function connectChat(onMention?: (m: PubMsg) => void) {
 }
 async function doConnect() {
   const uid = await ensureSession();
-  if (channel) return;
+  if (channel) return catchUp();
   set({ live: 'connecting' });
   // subscribe first and fetch in parallel: nothing sent in between is lost (merge dedupes by id)
   const ch = sb.channel('mz-chat', { config: { presence: { key: uid } } });
@@ -212,22 +230,31 @@ async function doConnect() {
     })
     .on('presence', { event: 'sync' }, () => { const ids = Object.keys(ch.presenceState()); set({ online: ids.length, onlineIds: ids }); })
     .subscribe((s) => {
+      if (channel !== ch) return;
       metric('socket',s==='SUBSCRIBED'?200:s==='CLOSED'?0:503);
       set({ live: s === 'SUBSCRIBED' ? 'live' : s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED' ? 'offline' : 'connecting' });
       if (s === 'SUBSCRIBED') {
         ch.track({ at: Date.now() }).catch(() => {});
-        // back after a drop: fetch whatever arrived while the socket was down
-        if (dropTimer !== undefined) { clearTimeout(dropTimer); dropTimer = undefined; catchUp().catch(() => {}); }
-      } else if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') && dropTimer === undefined) {
-        // the client rejoins by itself; only a drop that lasts is worth a report
+        clearTimeout(dropTimer);
+        dropTimer = undefined;
+        reconnectDelay = 20000;
+        if (missedUpdates) {
+          missedUpdates = false;
+          catchUp().catch(() => { missedUpdates = true; });
+        }
+      } else if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') && dropTimer === undefined) {
+        missedUpdates = true;
         dropTimer = window.setTimeout(() => {
-          if (st.live !== 'live' && navigator.onLine && !document.hidden) report('realtime', `canal do chat: ${s}`, { status: s });
           dropTimer = undefined;
-        }, 20000);
+          if (channel !== ch || st.live === 'live' || !navigator.onLine || document.hidden) return;
+          reconnectDelay = Math.min(120000,reconnectDelay*2);
+          report('realtime', 'canal do chat: ' + s, { status: s });
+          recoverChannel().catch(() => {});
+        }, reconnectDelay);
       }
     });
   const { data, error } = await sb.from('mz_messages').select('*').order('created_at', { ascending: false }).limit(PAGE);
-  if (error) { set({ live: 'offline' }); throw new Error(errMsg(error)); }
+  if (error) { missedUpdates = true; throw new Error(errMsg(error)); }
   const fresh = (data ?? []).reverse();
   // the cache may hold messages deleted since: keep only what the server still has in this window
   const oldest = fresh[0]?.created_at ?? '';
@@ -240,10 +267,21 @@ async function doConnect() {
 }
 
 /** after a long background the socket may have missed inserts: refetch the newest page */
-export async function catchUp() {
-  if (!channel) return;
-  const { data } = await sb.from('mz_messages').select('*').order('created_at', { ascending: false }).limit(PAGE);
-  if (data) { set({ msgs: merge(data.reverse()) }); fetchProfiles(data.map((m) => m.user_id)).catch(() => {}); saveCache(); }
+let pendingCatchUp: Promise<void> | undefined;
+export async function catchUp(): Promise<void> {
+  if (!navigator.onLine) return;
+  if (!channel) return connectChat();
+  if (st.live==='offline' && !dropTimer && !recovering) return recoverChannel();
+  return pendingCatchUp ??= syncMessages().finally(()=> { pendingCatchUp = undefined; });
+}
+async function syncMessages() {
+  const { data,error } = await sb.from('mz_messages').select('*').order('created_at', { ascending: false }).limit(PAGE);
+  if(error) throw new Error(errMsg(error));
+  if (data) {
+    set({ msgs: merge(data.reverse()), loaded:true, more:st.loaded ? st.more : data.length===PAGE });
+    fetchProfiles(data.map(m => m.user_id)).catch(()=>{});
+    saveCache();
+  }
 }
 
 let pendingHistory: Promise<void> | undefined;

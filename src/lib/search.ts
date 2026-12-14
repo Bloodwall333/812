@@ -324,6 +324,23 @@ const canon = (u: string) => u.replace(/^https?:\/\/(www\.|m\.|old\.)?/, '').rep
   .replace(/([?&])(utm_[a-z]+|ref|ref_src|fbclid|gclid|si|feature|share_id|context)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace(/\?&+/, '?').replace(/\/$/, '');
 
 const serpCache = new Map<string, { t: number; hits: Hit[] }>();
+// Share identical lookups. Keep a rate-limited engine quiet across feed tabs.
+const waiting = new Map<string, Promise<Hit[]>>();
+const quietUntil = new Map<string, number>();
+async function runEngine(engine:typeof ENGINES[number], q:string) {
+  const key=engine.name+' '+q;
+  const current=waiting.get(key);
+  if(current) return current;
+  if ((quietUntil.get(engine.name) ?? 0) > Date.now()) return [];
+  const task=engine.run(q).catch(e=>{
+    const code=e instanceof Error ? e.message : '';
+    if(code==='HTTP 429' || code==='HTTP 403') quietUntil.set(engine.name,Date.now()+60000);
+    throw e;
+  }).finally(()=>waiting.delete(key));
+  waiting.set(key,task);
+  return task;
+}
+
 /**
  * All engines in parallel. Results agreed on by several engines rank first; each list is
  * filtered by `keep` (host rules) and by relevance to the query.
@@ -333,7 +350,13 @@ export async function webSearch(q: string, keep: (x: Hit) => boolean = () => tru
   let all: Hit[][];
   if (cached && Date.now() - cached.t < 600000) all = [cached.hits];
   else {
-    const settled = await Promise.allSettled(ENGINES.map((e) => e.run(q)));
+    const settled: PromiseSettledResult<Hit[]>[] = [];
+    const batch = q.includes('site:') && loose ? 2 : ENGINES.length;
+    for(let start=0;start<ENGINES.length;start+=batch) {
+      const results=await Promise.allSettled(ENGINES.slice(start,start+batch).map(e=>runEngine(e,q)));
+      settled.push(...results);
+      if(results.some(r=>r.status==='fulfilled' && r.value.filter(keep).length>=5)) break;
+    }
     all = settled.map((s) => (s.status === 'fulfilled' ? s.value : []));
     if (settled.every((s) => s.status === 'rejected')) throw new Error('Sem conexão com os buscadores');
   }
@@ -346,7 +369,7 @@ export async function webSearch(q: string, keep: (x: Hit) => boolean = () => tru
     else score.set(k, { hit: { ...h }, score: add });
   }));
   const merged = [...score.values()].sort((a, b) => b.score - a.score).map((x) => x.hit);
-  if (!cached) {
+  if (merged.length && (!cached || Date.now() - cached.t >= 600000)) {
     serpCache.set(q, { t: Date.now(), hits: merged });
     if (serpCache.size > 40) serpCache.delete(serpCache.keys().next().value!);
   }

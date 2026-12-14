@@ -1,7 +1,7 @@
 declare const __APP_VERSION__: string;
 import {registerPlugin,Capacitor} from '@capacitor/core';
-export const square=registerPlugin<{open:()=>Promise<void>;health:()=>Promise<{reports:number;last:number}>}>('SquareMusic');
-type Area='network'|'http'|'retry'|'socket'|'message'|'post'|'square'|'ui'|'cache'|'probe'|'runtime';
+export const square=registerPlugin<{open:()=>Promise<void>;videos:(options:{video?:string})=>Promise<void>;health:()=>Promise<{reports:number;last:number}>}>('SquareMusic');
+type Area='yt'|'tt'|'rd'|'ig'|'pin'|'x'|'network'|'http'|'retry'|'socket'|'message'|'post'|'square'|'ui'|'cache'|'probe'|'runtime';
 let worker:Worker|undefined;
 let serial=0;
 const key='monitor.1';
@@ -21,13 +21,13 @@ export function startMonitor(){
    }
    if(e.data.save)try{localStorage.setItem(key,JSON.stringify(e.data.save))}catch{/* storage unavailable */}};
   const old=JSON.parse(localStorage.getItem(key)||'[]');
-  if(Array.isArray(old))worker.postMessage({restore:old.filter(v=>v&&/^(network|http|retry|socket|message|post|square|ui|cache|probe|runtime)$/.test(v.area)).map(v=>({at:+v.at,area:v.area,code:+v.code,ms:+v.ms}))});
+  if(Array.isArray(old))worker.postMessage({restore:old.filter(v=>v&&/^(yt|tt|rd|ig|pin|x|network|http|retry|socket|message|post|square|ui|cache|probe|runtime)$/.test(v.area)).map(v=>({at:+v.at,area:v.area,code:+v.code,ms:+v.ms}))});
  }catch{if(!worker)return}
  const network=()=>metric('network',navigator.onLine?200:503);
  network(); window.addEventListener('online',()=>{
   network();
   import('./social').then(async({catchUp,getSocial})=>{
-    if(!getSocial().loaded)return;
+    if(!getSocial().loaded && getSocial().live==='off')return;
     await catchUp();
   }).catch(()=>metric('socket',503));
  });window.addEventListener('offline',network);

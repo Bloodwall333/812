@@ -65,7 +65,7 @@ let spin = Number(localStorage.getItem('misanthropy.clips.spin') || 0);
 const pickN = <T,>(l: T[], n: number, off: number) => Array.from({ length: n }, (_, i) => l[(off + i) % l.length]);
 
 /* ───────── device cache ───────── */
-const CACHE = 'misanthropy.clips.v3';
+const CACHE = 'misanthropy.clips.v4';
 const SAVED = 'misanthropy.clips.saved';
 const SEEN = 'misanthropy.clips.seen';
 const TTL = 6 * 3600e3;
@@ -100,27 +100,28 @@ export function parseLink(raw: string): { platform: Platform; vid: string; url: 
   let u: URL;
   try { u = new URL(raw.trim().match(/https?:\/\/\S+/)?.[0] ?? raw.trim()); } catch { return null; }
   const h = u.hostname.replace(/^(www|m|vm|vt)\./, '');
-  if (h === 'youtu.be' || h.endsWith('youtube.com')) {
+  if (h === 'youtu.be' || (h === 'youtube.com' || h.endsWith('.youtube.com'))) {
     const id = h === 'youtu.be' ? u.pathname.slice(1, 12) : u.searchParams.get('v') ?? u.pathname.match(/\/(?:shorts|embed|live)\/([\w-]{11})/)?.[1];
     return id && /^[\w-]{11}$/.test(id) ? { platform: 'yt', vid: id, url: `https://www.youtube.com/shorts/${id}` } : null;
   }
-  if (h.endsWith('tiktok.com')) {
+  if ((h === 'tiktok.com' || h.endsWith('.tiktok.com'))) {
     const id = u.pathname.match(/\/video\/(\d{8,25})/)?.[1];
     return id ? { platform: 'tt', vid: id, url: `https://www.tiktok.com/@${u.pathname.match(/@([\w.]+)/)?.[1] ?? '_'}/video/${id}` } : null;
   }
-  if (h.endsWith('reddit.com') || h === 'redd.it') {
+  if ((h === 'reddit.com' || h.endsWith('.reddit.com')) || h === 'redd.it') {
     const id = h === 'redd.it' ? u.pathname.slice(1).match(/^\w{4,12}/)?.[0] : u.pathname.match(/\/comments\/(\w{4,12})/)?.[1];
     return id ? { platform: 'rd', vid: id, url: `https://www.reddit.com/comments/${id}/` } : null;
   }
-  if (h.endsWith('instagram.com')) {
+  if ((h === 'instagram.com' || h.endsWith('.instagram.com'))) {
     const id = u.pathname.match(/\/(?:reel|reels|p|tv)\/([\w-]{5,40})/)?.[1];
-    return id ? { platform: 'ig', vid: id, url: `https://www.instagram.com/reel/${id}/` } : null;
+    const kind = u.pathname.startsWith('/p/') ? 'p' : 'reel';
+    return id ? { platform: 'ig', vid: id, url: `https://www.instagram.com/${kind}/${id}/` } : null;
   }
   if (/(^|\.)pinterest\.[a-z.]+$/.test(h) || h === 'pin.it') {
     const id = u.pathname.match(/\/pin\/(\d{6,25})/)?.[1];
     return id ? { platform: 'pin', vid: id, url: `https://www.pinterest.com/pin/${id}/` } : null;
   }
-  if (h === 'x.com' || h.endsWith('twitter.com')) {
+  if (h === 'x.com' || (h === 'twitter.com' || h.endsWith('.twitter.com'))) {
     const id = u.pathname.match(/\/status(?:es)?\/(\d{8,25})/)?.[1];
     return id ? { platform: 'x', vid: id, url: `https://x.com/i/status/${id}` } : null;
   }
@@ -250,28 +251,26 @@ export function redditMedia(id: string): Promise<Partial<Clip> | null> {
   return p;
 }
 
-/** TikTok videos found by the search engines, checked and described by TikTok's own oEmbed. */
+/** Resolve public post URLs once, without a burst of per-result requests. */
 async function tiktok(q: string, topic: string): Promise<Clip[]> {
   const hits = await webSearch(`${q} site:tiktok.com`, (h) => /tiktok\.com\/@[\w.]+\/video\/\d+/.test(h.url), [q], true);
-  const ids = [...new Set(hits.map((h) => h.url.match(/\/video\/(\d{8,25})/)?.[1]).filter(Boolean))].slice(0, 10) as string[];
-  const got = await Promise.allSettled(ids.map(async (id) => {
-    const url = hits.find((h) => h.url.includes(id))!.url.split('?')[0];
-    const r = await http(`https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`, { json: true, timeout: 7000 });
-    const d = r.data as { title?: string; author_unique_id?: string; author_name?: string; thumbnail_url?: string };
-    if (!d?.thumbnail_url) throw new Error('gone');
-    return { key: 'tt:' + id, platform: 'tt', vid: id, url, title: d.title || 'Vídeo do TikTok', author: d.author_unique_id ? '@' + d.author_unique_id : d.author_name,
-      thumb: d.thumbnail_url, tag: topic, ar: 9 / 16 } as Clip;
-  }));
-  return got.flatMap((g) => (g.status === 'fulfilled' ? [g.value] : []));
+  // The player needs the post ID, not a separate oEmbed thumbnail request.
+  return socialHits(hits,'tt',topic);
 }
-async function instagram(q: string, topic: string): Promise<Clip[]> {
-  const hits = await webSearch(`${q} site:instagram.com/reel`, (h) => /instagram\.com\/(reel|reels|p)\/[\w-]{5,}/.test(h.url), [q], true);
-  const out: Clip[] = [];
-  for (const h of hits.slice(0, 4)) {
-    const id = h.url.match(/\/(?:reel|reels|p)\/([\w-]{5,40})/)?.[1];
-    if (id) out.push({ key: 'ig:' + id, platform: 'ig', vid: id, url: `https://www.instagram.com/reel/${id}/`, title: h.title.replace(/\s*[|•-]\s*Instagram.*$/i, '') || 'Reel do Instagram', tag: topic, ar: 9 / 16 });
+export function socialHits(hits: {url:string;title:string}[],platform:'tt'|'ig',topic:string) {
+  const clips = new Map<string,Clip>();
+  for (const hit of hits) {
+    const link = parseLink(hit.url);
+    if (!link || link.platform !== platform) continue;
+    const key = link.platform + ':' + link.vid;
+    clips.set(key,{...link,key,title:hit.title || PLATFORM_NAME[platform],tag:topic,ar:9/16});
+    if (clips.size===10) break;
   }
-  return out;
+  return [...clips.values()];
+}
+async function instagram(q:string,topic:string):Promise<Clip[]> {
+  const hits = await webSearch(q+' site:instagram.com/reel/', h => parseLink(h.url)?.platform==='ig', [q], true);
+  return socialHits(hits,'ig',topic);
 }
 
 async function pinterest(q: string, topic: string): Promise<Clip[]> {
@@ -332,8 +331,8 @@ async function forum(q: string) {
 function sourcesFor(topic: TopicId): Src[] {
   if (topic === 'comunidade') return [community];
   const o = spin;
-  const [p1, p2, p3] = pickN(YT_PT, 3, o * 3);
-  const [e1, e2, e3] = pickN(YT_EN, 3, o * 3);
+  const [p1, p2] = pickN(YT_PT, 3, o * 3);
+  const [e1, e2] = pickN(YT_EN, 3, o * 3);
   const [sp, se] = [SOC_PT[o % SOC_PT.length], SOC_EN[o % SOC_EN.length]];
   // PT and EN alternate source by source, so both languages show up in the same proportion
   const [sp2, se2] = [SOC_PT[(o + 1) % SOC_PT.length], SOC_EN[(o + 1) % SOC_EN.length]];
@@ -344,12 +343,10 @@ function sourcesFor(topic: TopicId): Src[] {
   return [
     () => tiktok(sp, 'foryou'), () => tiktok(se, 'foryou'),
     () => youtube(p1, 'foryou', true), () => youtube(e1, 'foryou', true),
-    () => tiktok(sp2, 'foryou'), () => tiktok(se2, 'foryou'),
+    () => instagram(sp, 'foryou'), () => instagram(se, 'foryou'),
     community, () => reddit(RD_SUBS, 'foryou'), () => forum('looksmaxxing edits'),
     () => youtube(p2, 'foryou', false), () => youtube(e2, 'foryou', false),
-    () => instagram(sp, 'foryou'), () => instagram(se, 'foryou'),
     () => pinterest(se, 'foryou'), () => twitter(se, 'foryou'),
-    () => youtube(p3, 'foryou', true), () => youtube(e3, 'foryou', true),
   ];
 }
 
@@ -359,7 +356,7 @@ function sourcesFor(topic: TopicId): Src[] {
  * new items are only ever appended, so nothing jumps under the viewer's finger.
  * A stale cache is shown at once and refreshed behind it.
  */
-const inflight = new Map<string, Promise<Clip[]>>();
+const inflight = new Map<string, {ready:Promise<Clip[]>; current:()=>Clip[]; update?:(list:Clip[])=>void}>();
 export function loadTopic(topic: TopicId, force = false, more?: (items: Clip[]) => void): Promise<Clip[]> {
   if (topic === 'salvos') return Promise.resolve(saved);
   const hit = cache[topic];
@@ -367,38 +364,49 @@ export function loadTopic(topic: TopicId, force = false, more?: (items: Clip[]) 
   const fresh = hit && Date.now() - hit.t < ttl;
   if (!force && fresh) return Promise.resolve(freshFirst(hit.items));
   const running = inflight.get(topic);
-  if (running) return running;
+  if (running) {
+    if (more) running.update = more;
+    return running.current().length ? Promise.resolve(running.current()) : running.ready;
+  }
 
   if (force) { spin++; localStorage.setItem('misanthropy.clips.spin', String(spin)); }
-  const base = !force && hit ? freshFirst(hit.items) : [];
+  const filter = topic === 'tiktok' ? 'tt' : topic === 'instagram' ? 'ig' : '';
+  const pooled = filter ? cache.foryou?.items.filter(c=>c.platform===filter) ?? [] : [];
+  const base = force ? [] : freshFirst(hit?.items ?? pooled);
   let shown = base;
   const srcs = sourcesFor(topic);
   const lists: Clip[][] = srcs.map(() => []);
   let first: (v: Clip[]) => void = () => {};
   let fail: (e: Error) => void = () => {};
   const ready = new Promise<Clip[]>((res, rej) => { first = res; fail = rej; });
+  const delivery = { ready, current: () => shown, update: more };
   if (base.length) first(base);
   let done = 0, failed = 0, told = !!base.length;
   const emit = () => {
     const have = new Set(shown.map((c) => c.key));
     const add = interleave(lists).filter((c) => !have.has(c.key));
     if (add.length) shown = [...shown, ...freshFirst(add)];
-    if (!told && (shown.length >= 4 || done === srcs.length) && shown.length) { told = true; first(shown); }
-    else if (told && add.length) more?.(shown);
+    if (!told && shown.length) { told = true; first(shown); }
+    else if (told && add.length) delivery.update?.(shown);
   };
-  srcs.forEach((src, i) => src().then((l) => { lists[i] = l; }, () => { failed++; }).finally(() => {
-    done++;
-    emit();
-    if (done < srcs.length) return;
-    inflight.delete(topic);
-    if (shown.length) {
-      // the cache keeps the newest order; old unseen leftovers stay at the end
-      cache[topic] = { t: Date.now(), items: shown.slice(0, 150) };
-      saveCache();
+  let cursor=0;
+  const run = async () => {
+    while (cursor < srcs.length) {
+      const i=cursor++;
+      try { lists[i]=await srcs[i](); } catch { failed++; }
+      done++;
+      emit();
+      if (done < srcs.length) continue;
+      inflight.delete(topic);
+      if (shown.length) {
+        cache[topic] = { t: Date.now(), items: shown.slice(0, 150) };
+        saveCache();
+      } else if (hit?.items.length) first(freshFirst(hit.items));
+      else fail(new Error(failed === srcs.length ? 'Fontes temporariamente indisponíveis.' : 'Nenhum vídeo público encontrado. Tente outra busca.'));
     }
-    if (!told) fail(new Error(failed === srcs.length ? 'Sem conexão agora. Tente de novo.' : 'Nada novo por aqui agora.'));
-  }));
-  inflight.set(topic, ready);
+  };
+  inflight.set(topic, delivery);
+  for(let i=0;i<Math.min(4,srcs.length);i++) void run();
   return ready;
 }
 
@@ -491,20 +499,20 @@ export async function removeComment(c: Comment) {
 
 /* ───────── player urls ───────── */
 export const PLATFORM_NAME: Record<Platform, string> = { yt: 'YouTube', tt: 'TikTok', ig: 'Instagram', rd: 'Reddit', pin: 'Pinterest', x: 'X' };
-export function embedUrl(c: Clip, muted: boolean) {
+export function embedUrl(c: Clip, muted: boolean, interactive = false) {
   if (c.platform === 'yt') {
-    const q = new URLSearchParams({ autoplay: '1', mute: muted ? '1' : '0', playsinline: '1', controls: '0', loop: '1', playlist: c.vid,
+    const q = new URLSearchParams({ autoplay: '1', mute: muted ? '1' : '0', playsinline: '1', controls: interactive ? '1' : '0', loop: '1', playlist: c.vid,
       rel: '0', modestbranding: '1', iv_load_policy: '3', fs: '0', disablekb: '1', enablejsapi: '1', cc_load_policy: '0', origin: location.origin });
     return `https://www.youtube-nocookie.com/embed/${c.vid}?${q}`;
   }
   if (c.platform === 'tt') {
-    const q = new URLSearchParams({ autoplay: '1', loop: '1', controls: '0', progress_bar: '0', play_button: '0', volume_control: '0',
+    const q = new URLSearchParams({ autoplay: interactive ? '0' : '1', loop: '1', controls: interactive ? '1' : '0', progress_bar: '0', play_button: interactive ? '1' : '0', volume_control: interactive ? '1' : '0',
       fullscreen_button: '0', timestamp: '0', music_info: '0', description: '0', rel: '0', native_context_menu: '0', closed_caption: '0', muted: muted ? '1' : '0' });
     return `https://www.tiktok.com/player/v1/${c.vid}?${q}`;
   }
   if (c.platform === 'pin') return `https://assets.pinterest.com/ext/embed.html?id=${c.vid}`;
   if (c.platform === 'x') return `https://platform.twitter.com/embed/Tweet.html?id=${c.vid}&theme=dark&dnt=true&hideThread=true&lang=pt`;
-  return `https://www.instagram.com/reel/${c.vid}/embed/`;
+  return `https://www.instagram.com/${c.url.includes('/p/')?'p':'reel'}/${c.vid}/embed/`;
 }
 
 /* ───────── search: every catalogue at once ───────── */

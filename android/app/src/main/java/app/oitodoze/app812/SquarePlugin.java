@@ -20,6 +20,22 @@ public class SquarePlugin extends Plugin {
         });
     }
 
+    @PluginMethod public void videos(PluginCall call) {
+        String id = call.getString("video");
+        if (id != null && !id.matches("[a-zA-Z0-9_-]{11}")) {
+            call.reject("Vídeo inválido");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                Intent intent = new Intent(getActivity(), dev.lelonio.square.ui.VideoActivity.class);
+                if (id != null) intent.putExtra("video", id);
+                getActivity().startActivity(intent);
+                call.resolve();
+            } catch (RuntimeException e) { call.reject("Não foi possível abrir Vídeos", e); }
+        });
+    }
+
     @PluginMethod public void health(PluginCall call) {
         File[] reports = new File(getContext().getFilesDir(),"crashes").listFiles(
             (dir,name) -> name.matches("crash-[0-9]+[.]txt"));
