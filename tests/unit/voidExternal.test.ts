@@ -13,6 +13,11 @@ describe('Vendored Void tools',()=>{
    expect(r.kind).toBe('text');
   });
  }
+ it('converts numeric strings and rejects nonnumeric arrays',async()=>{
+  const tool=EXTERNAL_TOOLS.find(t=>t.id==='ext-lodash-tonumber')!;
+  expect(await tool.run({a0:'"42.5"'})).toEqual({kind:'text',text:'42.5'});
+  await expect(tool.run({a0:'[1,2,3]'})).rejects.toThrow('Entrada não representa um número válido.');
+ });
  it('calculates high precision decimal addition',async()=>{
   const t=EXTERNAL_TOOLS.find(t=>t.id==='ext-decimal-add')!;
   expect(await t.run({a0:'0.1',a1:'0.2'})).toEqual({kind:'text',text:'0.3'});
