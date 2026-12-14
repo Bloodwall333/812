@@ -77,3 +77,14 @@
 .os-node-a .vd-run { margin: 0; }
 .os-node-r { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .os-node-r .pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.acad{border:1px solid #ffffff1a;background:linear-gradient(130deg,#1a1b20,#0b0b0d);padding:0 15px;border-radius:21px;margin:19px 0}
+.acad summary,.acad button{display:flex;align-items:center;gap:13px;font-size:15px;font-weight:600;padding:16px 0;text-align:left;overflow-wrap:anywhere}
+.acad summary::-webkit-details-marker{display:none}
+.acad summary:after{content:'+';margin-left:auto}
+.acad[open] summary:after{content:'−'}
+.acad small{display:block;font-size:12px;font-weight:450;color:#aaaab5;margin-top:5px}
+.acad button{border-top:1px solid #fff1;width:100%;justify-content:space-between}
+.acad svg{flex:none}
+.acad input,.acad select{background:#ffffff10;color:white;min-width:0;border:0;border-radius:14px;padding:12px;font:inherit;font-size:14px}
+.acad input{flex:1}
+.os .vd-chip{max-width:80vw;overflow:hidden}

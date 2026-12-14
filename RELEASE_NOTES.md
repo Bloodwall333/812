@@ -1,7 +1,7 @@
-# Misanthropy 1.0.34
+# Misanthropy 1.0.35
 
-- Dock com ícones Phosphor e destaque translúcido. Transições mais curtas entre Água, Treino e as demais abas.
-- Ajustes em vidro na tela inicial.
-- Chat público “6” com indicador de conexão e balões compactos. O histórico evita pedidos simultâneos da mesma página e permite tentar novamente após falhas de rede.
-- Estudos com Crossref e atalhos para SciELO e Google Acadêmico.
-- Remoção do console, do plugin de shell e do BusyBox.
+- Casa → Música. Reprodução pelo Audius e importação local, capas, biblioteca offline, fila, playlists, letras quando disponíveis e equalizador. A primeira importação usa o seletor de arquivos do Android.
+- Chat 6 com balões agrupados, papel de parede escuro, anexos, câmera e atalho de emojis no campo de mensagem.
+- Dock com ícones lineares, indicador compacto e ajuste para telas estreitas.
+- Void → OSINT → Fontes acadêmicas. Catálogo local Hipo com 1.444 instituições. Selecione uma para consultar publicações por afiliação no Europe PMC e ler os resumos no próprio aplicativo. A cobertura varia por instituição.
+- O histórico da pesquisa por e-mail conserva só o domínio. Agora é possível limpar as consultas recentes.

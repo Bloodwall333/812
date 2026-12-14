@@ -20,6 +20,8 @@ const loadDash = () => import('./screens/Dashboard');
 const Ux = lazy(() => loadUx().then((m) => ({ default: memo(m.Ux) })));
 const Dashboard = lazy(() => loadDash().then((m) => ({ default: memo(m.Dashboard) })));
 const loadVoid = () => import('./screens/Void');
+const Music = lazy(() => import('./screens/Music').then(m=>({default:memo(m.Music)})));
+const MiniPlayer = lazy(() => import('./screens/Music').then(m=>({default:m.MiniPlayer})));
 const Kit = lazy(() => loadVoid().then((m) => ({ default: memo(m.Kit) })));
 const Osint = lazy(() => import('./screens/Osint').then((m) => ({ default: memo(m.Osint) })));
 const Files = lazy(() => loadVoid().then((m) => ({ default: memo(m.Files) })));
@@ -138,7 +140,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'osint', 'files', 'studio'];
+const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'music', 'dash', 'clips', 'chat', 'ux', 'perfil', 'kit', 'osint', 'files', 'studio'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -287,6 +289,7 @@ export default function App() {
                   <Suspense fallback={null}>
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
+                    {id === 'music' && <Music active={on} />}
                     {id === 'chat' && <Chat active={on} />}
                     {id === 'perfil' && <Profile active={on} />}
                     {id === 'pesquisa' && <Research active={on} />}
@@ -308,6 +311,7 @@ export default function App() {
         <div className="edge-top" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         <div className="edge-bottom" style={{ opacity: tab === 'chat' || tab === 'clips' ? 0 : 1 }} />
         {launcher && !intro && <Launcher onOpen={openSpace} />}
+        {visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />

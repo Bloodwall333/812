@@ -1,11 +1,12 @@
 import { Share } from '@capacitor/share';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  AlertCircle, ArrowUp, Camera, Check, Copy, HardDrive, Image as ImageIcon, Mic, Pause, Play, Plus, RotateCw,
+  AlertCircle, ArrowUp, Camera, Check, Copy, HardDrive, Image as ImageIcon, Mic, Pause, Play, Paperclip, Smile, SendHorizontal, RotateCw,
   ChevronDown, Lock, Share2, Trash2, Users, Video, X,
 } from 'lucide-react';
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import './conversation.css';
 import logo from '../assets/logo.webp';
 import { useFab } from '../components/Screen';
 import { Glass } from '../glass/Glass';
@@ -196,8 +197,8 @@ function MediaBox({ m }: { m: ChatMsg }) {
   );
 }
 
-export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpen, mine = true, name, avatar, hot, fresh, onRetry = retry }: {
-  m: ChatMsg; tail: boolean; progress?: number; onActions: (m: ChatMsg) => void; onOpen: (m: ChatMsg) => void;
+export const Bubble = memo(function Bubble({ m, head, tail, progress, onActions, onOpen, mine = true, name, avatar, hot, fresh, onRetry = retry }: {
+  m: ChatMsg; head?: boolean; tail: boolean; progress?: number; onActions: (m: ChatMsg) => void; onOpen: (m: ChatMsg) => void;
   mine?: boolean; name?: ReactNode; avatar?: ReactNode; hot?: boolean; onRetry?: (id: string) => void;
   /** only messages that arrive while the thread is open animate in; history renders instantly */
   fresh?: boolean;
@@ -208,12 +209,12 @@ export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpe
   const meta = (
     <span className="meta">
       {time(m.t)}
-      {m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <AlertCircle size={12} color="#ff6961" /> : <Check size={12} strokeWidth={2.6} />}
+      {m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <AlertCircle size={12} color="#ff6961" /> : mine ? <Check size={13} strokeWidth={2.4} /> : null}
     </span>
   );
   return (
     <motion.div
-      className={'msg' + (tail ? ' tail' : '') + (mine ? '' : ' theirs')}
+      className={'msg' + (head ? ' group-start' : '') + (tail ? ' tail' : '') + (mine ? '' : ' theirs')}
       initial={fresh ? { opacity: 0, y: 14, scale: 0.96 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring}
       style={{ transformOrigin: mine ? 'bottom right' : 'bottom left' }}
     >
@@ -228,7 +229,7 @@ export const Bubble = memo(function Bubble({ m, tail, progress, onActions, onOpe
         {isMedia && <MediaBox m={m} />}
         {m.kind === 'audio' && <AudioBubble m={m} />}
         {m.text && <div className="bubble-text" translate="no">{linkify(m.text, onMention)}{!isMedia && m.kind === 'text' && <span className="meta-spacer" />}</div>}
-        {isMedia && !m.text ? <span className="meta on-media">{time(m.t)}{m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <AlertCircle size={12} /> : <Check size={12} strokeWidth={2.6} />}</span> : meta}
+        {isMedia && !m.text ? <span className="meta on-media">{time(m.t)}{m.status === 'saving' ? <span className="spin meta-spin" /> : m.status === 'error' ? <AlertCircle size={12} /> : mine ? <Check size={13} strokeWidth={2.4} /> : null}</span> : meta}
         {m.status === 'saving' && progress !== undefined && isMedia && (
           <div className="save-veil">
             <svg width="46" height="46" viewBox="0 0 46 46" style={{ transform: 'rotate(-90deg)' }}>
@@ -321,6 +322,9 @@ function Composer({ active, bottom, onHeight, onText, onFiles, onAudio, suggest,
 }) {
   const toast = useToast();
   const [text, setText] = useState('');
+  const [emoji, setEmoji] = useState(false);
+  useBackHandler(emoji, () => setEmoji(false));
+  useEffect(() => { if (!active) setEmoji(false); }, [active]);
   const [attach, setAttach] = useState(false);
   const [rec, setRec] = useState<Recorder | null>(null);
   const [sugg, setSugg] = useState<Profile[]>([]);
@@ -415,29 +419,40 @@ function Composer({ active, bottom, onHeight, onText, onFiles, onAudio, suggest,
             </motion.div>
           )}
         </AnimatePresence>
+        {emoji && !rec && <div className="quick-emoji">
+          {['👍','❤️','😂','🔥','🙏','👏','🙌','👀','🤣','🥲','🤝','🖤'].map(icon =>
+            <button key={icon} onPointerDown={e => e.preventDefault()} onClick={() => {
+              const f = field.current;
+              if (!f || text.length - (f.selectionEnd - f.selectionStart) + icon.length > LIMITS.text) return;
+              const pos = f.selectionStart + icon.length;
+              setText(text.slice(0, f.selectionStart) + icon + text.slice(f.selectionEnd));
+              setEmoji(false);
+              requestAnimationFrame(() => { f.focus(); f.setSelectionRange(pos, pos); });
+            }}>{icon}</button>)}
+        </div>}
         <AnimatePresence mode="popLayout" initial={false}>
           {rec ? (
             <RecordBar key="rec" rec={rec} onCancel={() => stopRec(false)} onSend={() => stopRec(true)} />
           ) : (
             <motion.div key="type" className="comp-row" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-              <motion.button whileTap={{ scale: 0.88 }} className="comp-btn glass glass-float" aria-label="Anexar" onClick={() => { haptic.light(); setAttach(true); }}>
-                <Plus size={22} />
-              </motion.button>
-              <Glass float borderRadius="24px" className="comp-field">
-                <textarea ref={field} rows={1} value={text} maxLength={LIMITS.text} placeholder={suggest ? 'Mensagem · @ para marcar' : 'Mensagem'}
-                  onChange={(e) => setText(e.target.value)} aria-label="Mensagem" enterKeyHint="enter" />
-              </Glass>
+              <div className="comp-field">
+                <button aria-label="Emoji" aria-expanded={emoji} onPointerDown={e => e.preventDefault()} onClick={() => setEmoji(!emoji)}><Smile size={23} /></button>
+                <textarea ref={field} rows={1} value={text} maxLength={LIMITS.text} placeholder="Mensagem"
+                  onFocus={() => setEmoji(false)} onChange={(e) => { setEmoji(false); setText(e.target.value); }} aria-label="Mensagem" enterKeyHint="enter" />
+                <button aria-label="Anexar" onClick={() => { setEmoji(false); haptic.light(); setAttach(true); }}><Paperclip size={21} /></button>
+                {!text.trim() && <button aria-label="Tirar foto" onClick={() => { setEmoji(false); inPhoto.current?.click(); }}><Camera size={23} /></button>}
+              </div>
               <AnimatePresence mode="popLayout" initial={false}>
                 {text.trim() ? (
                   <motion.button key="send" whileTap={{ scale: 0.88 }} className="comp-btn send" aria-label="Enviar"
                     initial={{ scale: 0.4, opacity: 0, rotate: -40 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} exit={{ scale: 0.4, opacity: 0 }} transition={spring}
-                    onPointerDown={(e) => e.preventDefault() /* keep the keyboard up */} onClick={send}>
-                    <ArrowUp size={22} strokeWidth={2.6} />
+                    onPointerDown={(e) => e.preventDefault() /* keep the keyboard up */} onClick={() => { setEmoji(false); send(); }}>
+                    <SendHorizontal size={22} strokeWidth={2.6} />
                   </motion.button>
                 ) : (
-                  <motion.button key="mic" whileTap={{ scale: 0.88 }} className="comp-btn glass glass-float" aria-label="Gravar áudio"
+                  <motion.button key="mic" whileTap={{ scale: 0.88 }} className="comp-btn voice" aria-label="Gravar áudio"
                     initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={spring}
-                    onClick={startRec}>
+                    onClick={() => { setEmoji(false); startRec(); }}>
                     <Mic size={21} />
                   </motion.button>
                 )}
@@ -610,7 +625,7 @@ function LocalThread({ active, bottom, api }: { active: boolean; bottom: string;
             </div>
           </div>
         )}
-        {rowsOf(shown, (m) => m.t, (m, tail) => <Bubble key={m.id} m={m} tail={tail} fresh={m.t > opened.current} progress={progress[m.id]} onActions={setActions} onOpen={setViewing} />)}
+        {rowsOf(shown, (m) => m.t, (m, tail, head) => <Bubble key={m.id} m={m} head={head} tail={tail} fresh={m.t > opened.current} progress={progress[m.id]} onActions={setActions} onOpen={setViewing} />)}
       </div>
       <Composer active={active} bottom={bottom} onHeight={setCompH} api={api}
         limitNote={`Fotos até ${LIMITS.image / 1e6} MB · vídeos até ${LIMITS.video / 1e6} MB`}
@@ -707,7 +722,7 @@ function PublicThread({ active, bottom, api, openProfile }: { active: boolean; b
             const p = profiles[m.user_id];
             const v = viewById.get(m.id)!;
             return (
-              <Bubble key={m.id} m={v} tail={tail} mine={mine} fresh={v.t > opened.current} hot={!!uid && !mine && m.mentions?.includes(uid)}
+              <Bubble key={m.id} m={v} head={head} tail={tail} mine={mine} fresh={v.t > opened.current} hot={!!uid && !mine && m.mentions?.includes(uid)}
                 onActions={setActions} onOpen={setViewing} onRetry={(id) => retryPublic(id)}
                 name={!mine && head ? <button className="msg-name" style={{ color: p ? userColor(p.id) : 'var(--label2)' }} onClick={() => openProfile(m.user_id)}>{p?.nickname ?? '…'}</button> : undefined}
                 avatar={<button onClick={() => openProfile(m.user_id)} aria-label={`Perfil de ${p?.nickname ?? ''}`}><Avatar p={p} size={30} /></button>} />

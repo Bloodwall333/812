@@ -163,6 +163,29 @@ try {
   check('virada da meia-noite zera o dia', before === '8%' && (await p.locator('.hero-pct').innerText()) === '0%');
   await p.context().close();
 
+  p = await page();
+  await p.route('https://www.ebi.ac.uk/**', r => r.fulfill({json:{resultList:{result:[{title:'Estudo local',abstractText:'Resumo de teste'}]}}}));
+  await p.goto(url);
+  await p.waitForTimeout(1400);
+  await enter(p);
+  await nav(p, 'Música');
+  await p.getByText('Biblioteca', {exact:true}).first().click();
+  const wav = Buffer.alloc(44 + 160000);
+  wav.write('RIFF'); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);
+  wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(8000,24); wav.writeUInt32LE(16000,28); wav.writeUInt16LE(2,32);
+  wav.writeUInt16LE(16,34); wav.write('data',36); wav.writeUInt32LE(wav.length-44,40);
+  await p.locator('.mu input[type=file]').setInputFiles({name:'Teste - Aurora.wav',mimeType:'audio/wav',buffer:wav});
+  await p.locator('.mu-row').first().click();
+  await p.locator('.mu-mini').waitFor();
+  check('importação local e miniplayer', (await p.locator('.mu-mini').innerText()).includes('Aurora'));
+  await nav(p,'OSINT');
+  await p.locator('.acad summary').first().click();
+  await p.locator('.acad button').first().click();
+  await p.getByText('Estudo local',{exact:true}).click();
+  check('resumo acadêmico dentro do app',await p.getByText('Resumo de teste').isVisible());
+  await p.context().close();
+
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));
 } catch (e) {
   console.error(e);

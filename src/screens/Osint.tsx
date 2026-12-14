@@ -1,10 +1,11 @@
+import { Academic } from './Academic';
 import {
   Archive, Binary, Bug, Copy, Cpu, ExternalLink, FileJson, FileText, Fingerprint, Globe, Loader2, Lock, Mail, MapPin, Maximize2, Network, Radar, Search,
   Server, ShieldAlert, Square, X,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
 import { Segmented, Sheet, useToast } from '../glass/ui';
-import { haptic, openUrl } from '../lib/native';
+import { haptic } from '../lib/native';
 import {
   detect, expand, investigate, mergeGraph, neighbours, pivotOf, reportHtml, riskLabel, riskScore, TYPE_COLOR, TYPE_LABEL,
   type Entity, type EntityType, type Finding, type Graph, type Investigation, type SourceKind, type Summary,
@@ -14,7 +15,7 @@ import './osint.css';
 
 const HIST = 'misanthropy.osint.hist';
 interface Hist { q: string; type: EntityType; risk: number; at: number }
-const loadHist = (): Hist[] => { try { return JSON.parse(localStorage.getItem(HIST) || '[]'); } catch { return []; } };
+const loadHist = (): Hist[] => { try { const rows: Hist[] = JSON.parse(localStorage.getItem(HIST) || '[]'); return rows.filter(r=>typeof r?.q==='string' && !r.q.includes('@')); } catch { return []; } };
 
 const KIND_ICON: Record<SourceKind, typeof Globe> = {
   geo: MapPin, net: Network, dns: Server, whois: FileText, threat: ShieldAlert, scan: Radar, cert: Lock, web: Globe, archive: Archive, mail: Mail, file: Binary, vuln: Bug,
@@ -32,6 +33,7 @@ export function Osint({ active }: { active: boolean }) {
   const [view, setView] = useState<'res' | 'graph'>('res');
   const [sel, setSel] = useState<Entity | null>(null);
   const [hist, setHist] = useState<Hist[]>(loadHist);
+  useEffect(()=>{try{localStorage.setItem(HIST,JSON.stringify(hist))}catch{/* storage full */}},[hist]);
   const [expanding, setExpanding] = useState<string | null>(null);
   const [cur, setCur] = useState<{ input: string; type: EntityType | null; at: number } | null>(null);
   const ctrl = useRef<AbortController | null>(null);
@@ -55,8 +57,9 @@ export function Osint({ active }: { active: boolean }) {
     const s = await investigate(input, add, c.signal, { onStart: (n, root) => { setTotal(n); setGraph({ nodes: [root], edges: [] }); } });
     if (c.signal.aborted) return;
     setSummary(s); setBusy(false); haptic.success();
-    const h = [{ q: input, type: t, risk: s.risk, at: Date.now() }, ...loadHist().filter((x) => x.q !== input)].slice(0, 20);
-    localStorage.setItem(HIST, JSON.stringify(h)); setHist(h);
+    const key = t === 'email-domain' ? input.split('@').pop()!.trim() : input;
+    const h = [{ q: key, type: t, risk: s.risk, at: Date.now() }, ...loadHist().filter((x) => x.q !== key)].slice(0, 20);
+    setHist(h);
   };
   const stop = () => { ctrl.current?.abort(); setBusy(false); };
   useEffect(() => () => ctrl.current?.abort(), []);
@@ -89,7 +92,7 @@ export function Osint({ active }: { active: boolean }) {
       <header className="vd-head"><div><h1>OSINT</h1><p>Infraestrutura e inteligência de ameaças · fontes públicas</p></div></header>
       <label className="vd-search os-search">
         <Search size={17} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="IP, domínio, URL, hash ou e-mail corporativo" aria-label="Alvo"
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="IP, domínio, URL, hash ou e-mail" aria-label="Alvo"
           autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" onKeyDown={(e) => { if (e.key === 'Enter') void run(); }} />
         {q && <button onClick={() => setQ('')} aria-label="Limpar"><X size={15} /></button>}
       </label>
@@ -101,10 +104,11 @@ export function Osint({ active }: { active: boolean }) {
       {type === 'email-domain' && <p className="vd-hint">Só o domínio é consultado (MX, SPF, DMARC, DKIM…). Nenhuma busca sobre a pessoa.</p>}
 
       {!cur && hist.length > 0 && (<>
-        <h2 className="vd-sec">Recentes</h2>
+        <h2 className="vd-sec">Recentes <button style={{float:"right"}} onClick={()=>setHist([])}>Limpar</button></h2>
         <div className="vd-chips">{hist.map((h) => <button key={h.q} className="vd-chip" onClick={() => run(h.q)}><i className="os-dot" style={{ background: riskColor(h.risk) }} />{h.q}</button>)}</div>
       </>)}
 
+      {!cur && <Academic />}
       {cur && (<>
         <div className="os-prog">
           <div className="os-prog-t"><span>{busy ? <Loader2 size={13} className="spin" /> : null} {findings.length}/{total || '…'} fontes</span><span>{graph.nodes.length} entidades</span></div>
@@ -159,7 +163,7 @@ const Card = memo(function Card({ f }: { f: Finding }) {
         <span className={`os-ic k-${f.kind}`}><I size={15} strokeWidth={2.3} /></span>
         <div className="os-card-t"><b>{f.source}{f.pivot && <small> ↳ {f.pivot}</small>}</b><span>{f.title}</span></div>
         <span className="os-ms">{f.ms ? `${(f.ms / 1000).toFixed(1)}s` : ''}</span>
-        {f.url && <button onClick={() => openUrl(f.url!)} aria-label="Abrir fonte"><ExternalLink size={15} /></button>}
+        {f.url && <button onClick={() => copy(f.url!,toast)} aria-label="Copiar endereço da fonte"><Globe size={15} /></button>}
         <button onClick={() => copy(`${f.source} — ${f.title}\n` + f.rows.map(([k, v]) => `${k}: ${v}`).join('\n'), toast)} aria-label="Copiar"><Copy size={15} /></button>
       </div>
       <dl className="vd-kv os-kv">{rows.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd translate="no">{v}</dd></div>)}</dl>
