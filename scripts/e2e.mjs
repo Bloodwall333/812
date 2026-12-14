@@ -37,7 +37,7 @@ async function nav(p, name, fab) {
     await p.waitForTimeout(420);
   }
   let btn = p.getByRole('tab', { name, exact: true });
-  for (let i = 0; i < 3 && !(await btn.count()); i++) { await p.locator('.lg-item.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
+  for (let i = 0; i < 3 && !(await btn.count()); i++) { await p.locator('.pf-item.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
   await btn.click();
   await p.waitForTimeout(350);
   if (fab) { await p.locator('.dock-fab').click(); await p.waitForTimeout(350); }
@@ -65,18 +65,19 @@ try {
 
   // Interrupted navigation should settle on the last tab, with its lens aligned.
   await p.evaluate(() => {
-    const tabs = document.querySelectorAll('.xdock [role=tab]');
+    const tabs = document.querySelectorAll('.perfect-host [role=tab]');
     for (const i of [1,2,3,1,0]) tabs[i].click();
   });
   await p.waitForTimeout(550);
   check('dock e página sincronizadas após toques rápidos', await p.evaluate(() => {
     const rect = el => el.getBoundingClientRect();
-    const tab = document.querySelector('.xdock [aria-selected=true]');
-    const lens = document.querySelector('.xdock .lg-lens');
+    const tab = document.querySelector('.perfect-host [aria-selected=true]');
+    const lens = document.querySelector('.perfect-host .pf-lens');
     return tab?.getAttribute('aria-label') === 'Hoje' &&
       document.querySelector('.app-pane[aria-hidden=false]')?.id === 'pane-home' &&
       Math.abs(rect(lens).left + rect(lens).width/2 - rect(tab).left - rect(tab).width/2) < 2 &&
-      [...document.querySelectorAll('.xdock button svg')].every(icon => icon.clientWidth === 28);
+      Math.abs(rect(lens).top + rect(lens).height/2 - rect(tab).top - rect(tab).height/2) < 2 &&
+      [...document.querySelectorAll('.perfect-host button svg')].every(icon => icon.clientWidth === 28);
   }));
 
   // 2. Search survives switching sections
@@ -176,10 +177,10 @@ try {
   await enter(p);
   await p.locator('.screen').first().evaluate(async (e) => { for (let y = 0; y <= 400; y += 40) { e.scrollTop = y; await new Promise((r) => setTimeout(r, 16)); } });
   await p.waitForTimeout(600);
-  check('dock some ao rolar para baixo', Number(await p.locator('.xdock').evaluate((e) => getComputedStyle(e).opacity)) < 0.6);
+  check('dock some ao rolar para baixo', Number(await p.locator('.perfect-host').evaluate((e) => getComputedStyle(e).opacity)) < 0.6);
   await p.locator('.screen').first().evaluate(async (e) => { for (let i = 0, y0 = e.scrollTop; i < 6; i++) { e.scrollTop = y0 - (i + 1) * 20; await new Promise((r) => setTimeout(r, 16)); } });
   await p.waitForTimeout(700);
-  check('dock volta ao rolar para cima', Number(await p.locator('.xdock').evaluate((e) => getComputedStyle(e).opacity)) > 0.9);
+  check('dock volta ao rolar para cima', Number(await p.locator('.perfect-host').evaluate((e) => getComputedStyle(e).opacity)) > 0.9);
   await p.context().close();
 
   // 7. Midnight rollover with a fake clock

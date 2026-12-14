@@ -1,4 +1,4 @@
-# Misanthropy 1.0.42
+# Misanthropy 1.0.43
 
-- Novas docks de Casa, Social e Void com ícones preenchidos e lente de vidro que acompanha o gesto.
-- Vídeos com busca compacta, cartões animados e mais espaço para as capas.
+- Vídeos passa automaticamente para o player incorporado do YouTube quando o carregamento nativo falha ou demora demais.
+- Corrigidos o recorte da lente e o fundo duplicado nas três docks.

@@ -25,7 +25,7 @@
   const NS = "http://www.w3.org/2000/svg";
 
   const defs = document.createElementNS(NS, "svg");
-  defs.setAttribute("class", "lg-defs"); defs.setAttribute("aria-hidden", "true");
+  defs.setAttribute("class", "pf-defs"); defs.setAttribute("aria-hidden", "true");
   defs.innerHTML = "<defs></defs>";
   document.body.prepend(defs);
 
@@ -78,23 +78,23 @@
   export function createDock(host, tabs, opts = {}) {
     const id = ++uid;
     const dock = document.createElement("nav");
-    dock.className = "lg-dock"; dock.style.setProperty("--n", tabs.length);
+    dock.className = "pf-dock"; dock.style.setProperty("--n", tabs.length);
     dock.setAttribute("aria-label", opts.label || "Navegação");
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const itemsHTML = (tag, extra) => tabs.map((t, i) =>
-      `<${tag} class="lg-item" ${extra(i)}>${icon(t.icon)}</${tag}>`).join("");
+      `<${tag} class="pf-item" ${extra(i)}>${icon(t.icon)}</${tag}>`).join("");
     dock.innerHTML = `
-      <div class="lg-bg"></div>
-      <div class="lg-row" role="tablist">${itemsHTML("button", i => `role="tab" data-i="${i}" aria-label="${esc(tabs[i].label)}" title="${esc(tabs[i].label)}" aria-selected="false" tabindex="-1"`)}</div>
-      <div class="lg-lens" aria-hidden="true">
-        <div class="lg-tint"></div>
-        <div class="lg-mag"><div class="lg-row">${itemsHTML("div", () => "")}</div></div>
-        <div class="lg-rim"></div><div class="lg-shine"></div>
+      <div class="pf-bg"></div>
+      <div class="pf-row" role="tablist">${itemsHTML("button", i => `role="tab" data-i="${i}" aria-label="${esc(tabs[i].label)}" title="${esc(tabs[i].label)}" aria-selected="false" tabindex="-1"`)}</div>
+      <div class="pf-lens" aria-hidden="true">
+        <div class="pf-tint"></div>
+        <div class="pf-mag"><div class="pf-row">${itemsHTML("div", () => "")}</div></div>
+        <div class="pf-rim"></div><div class="pf-shine"></div>
       </div>`;
     host.appendChild(dock);
     const q = s => dock.querySelector(s);
-    const bg = q(".lg-bg"), row = q(".lg-row"), lens = q(".lg-lens"), tint = q(".lg-tint"),
-          mag = q(".lg-mag"), rim = q(".lg-rim"), shine = q(".lg-shine");
+    const bg = q(".pf-bg"), row = q(".pf-row"), lens = q(".pf-lens"), tint = q(".pf-tint"),
+          mag = q(".pf-mag"), rim = q(".pf-rim"), shine = q(".pf-shine");
     const items = [...row.children], magItems = [...mag.firstElementChild.children];
 
     // filtros próprios desta barra
@@ -243,7 +243,7 @@
     });
     row.addEventListener("click", e => {
       if (e.detail !== 0) return;
-      const b = e.target.closest(".lg-item"); if (b) select(+b.dataset.i, { focus: true });
+      const b = e.target.closest(".pf-item"); if (b) select(+b.dataset.i, { focus: true });
     });
     const resizeWatch = new ResizeObserver(() => { measure(); select(active, { animate: false, silent: true }); });
     resizeWatch.observe(dock);

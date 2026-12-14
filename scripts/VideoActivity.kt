@@ -298,9 +298,20 @@ class VideoActivity : ComponentActivity() {
     @Composable private fun Viewer(f:Film){
         var attempt by remember {mutableIntStateOf(0)}
         var failed by remember {mutableStateOf(false)}
+        if(failed){
+            EmbeddedVideo(f.id){attempt++;failed=false}
+            return
+        }
+        var ready by remember(attempt){mutableStateOf(false)}
+        LaunchedEffect(ready,attempt){
+            if(!ready){delay(8500);failed=true}
+        }
         val player=remember {ExoPlayer.Builder(this).build().apply{
             setAudioAttributes(AudioAttributes.DEFAULT,true)
             addListener(object:Player.Listener{
+                override fun onPlaybackStateChanged(state:Int){
+                    ready=state==Player.STATE_READY || state==Player.STATE_ENDED
+                }
                 override fun onPlayerError(error:PlaybackException){failed=true}
             })
         }}
@@ -309,15 +320,15 @@ class VideoActivity : ComponentActivity() {
             onDispose {if(engine===player)engine=null;player.release()}
         }
         LaunchedEffect(attempt){
-            failed=false
             try{
                 val links=withContext(Dispatchers.IO) {
-                    local(f.id)?.let { return@withContext listOf(it.toString()) }
+                    if(attempt==0) local(f.id)?.let { return@withContext listOf(it.toString()) }
+                    YouTubeStreams.ensureNewPipe()
                     val info=YouTubeStreams.info(f.id)
                     val combined=info.videoStreams.filter{it.content.startsWith("https://")}.maxByOrNull{it.height}
                     val video=info.videoOnlyStreams.filter{it.height in 1..1080 && it.format==MediaFormat.MPEG_4 && it.content.startsWith("https://")}.maxByOrNull{it.height}
                     val sound=info.audioStreams.filter{it.format==MediaFormat.M4A && it.content.startsWith("https://")}.maxByOrNull{it.averageBitrate}
-                    if(video!=null && sound!=null && attempt==0) listOf(video.content,sound.content)
+                    if(video!=null && sound!=null && (attempt==0 || combined==null)) listOf(video.content,sound.content)
                     else listOfNotNull(combined?.content)
                 }
                 if(links.isEmpty()){failed=true;return@LaunchedEffect}
@@ -329,8 +340,37 @@ class VideoActivity : ComponentActivity() {
             catch(e:Exception){failed=true}
         }
         AndroidView(factory={ctx-> PlayerView(ctx).apply{this.player=player;setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)}},modifier=Modifier.fillMaxSize())
-        if(failed) Box(Modifier.fillMaxSize().background(surface),contentAlignment=Alignment.Center){
-            TextButton(onClick={attempt++}){Text("Vídeo indisponível · tentar novamente")}
+    }
+
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    @Composable private fun EmbeddedVideo(id:String,retry:()->Unit){
+        if(!keyPattern.matches(id)) return
+        val web=remember(id){
+            android.webkit.WebView(this@VideoActivity).apply{
+                setBackgroundColor(android.graphics.Color.BLACK)
+                settings.javaScriptEnabled=true
+                settings.domStorageEnabled=true
+                settings.allowFileAccess=false
+                settings.allowContentAccess=false
+                settings.mediaPlaybackRequiresUserGesture=false
+                webViewClient=object:android.webkit.WebViewClient(){
+                    override fun shouldOverrideUrlLoading(view:android.webkit.WebView,request:android.webkit.WebResourceRequest):Boolean =
+                        request.isForMainFrame || request.url.scheme!="https"
+                }
+                val origin="https://${this@VideoActivity.packageName}"
+                val html="""<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+                    <style>*{margin:0;border:0}iframe{position:fixed;inset:0;width:100%;height:100%}</style>
+                    <iframe allow="autoplay; encrypted-media; fullscreen" allowfullscreen
+                    src="https://www.youtube.com/embed/$id?playsinline=1&amp;autoplay=1&amp;fs=0&amp;origin=$origin"></iframe>"""
+                loadDataWithBaseURL("$origin/",html,"text/html","UTF-8",null)
+            }
+        }
+        DisposableEffect(web){onDispose{web.stopLoading();web.destroy()}}
+        AndroidView(factory={web},modifier=Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopEnd){
+            IconButton(onClick=retry,modifier=Modifier.padding(6.dp).size(36.dp).background(Color.Black.copy(alpha=.75f),CircleShape)){
+                Icon(PhosphorIcons.Regular.ArrowClockwise,"Tentar player nativo novamente",tint=white)
+            }
         }
     }
 }

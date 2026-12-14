@@ -1,11 +1,11 @@
-.xdock{--dock-h:64px}
-  .lg-dock {
+.perfect-host{--dock-h:64px}
+  .pf-dock {
     --accent: #ffffff;
     --icon: rgba(236,233,255,.6);
     position: relative; width: min(94vw, calc(var(--n, 5) * 68px + 16px)); height: var(--dock-h); border-radius: 999px;
     pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; transform-origin: 50% 100%;
   }
-  .lg-bg {
+  .pf-bg {
     position: absolute; inset: 0; border-radius: inherit;
     background:
       linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.03) 45%, rgba(255,255,255,.07) 100%),
@@ -21,24 +21,24 @@
       inset 0 10px 22px -12px rgba(255,255,255,.3),
       0 12px 34px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.25);
   }
-  .lg-row { position: absolute; inset: 0; display: flex; padding: 0 8px; }
-  .lg-item {
+  .pf-row { position: absolute; inset: 0; display: flex; padding: 0 8px; }
+  .pf-item {
     flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     color: var(--icon); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; outline: none; position: relative;
     transition: color .25s;
   }
-  .lg-item svg { width: 28px; height: 28px; fill: currentColor; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.28));
+  .pf-item svg { width: 28px; height: 28px; fill: currentColor; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.28));
     transition: transform .35s cubic-bezier(.34,1.56,.64,1), filter .3s; }
-  .lg-item[aria-selected="true"] { color: var(--accent); }
-  .lg-item[aria-selected="true"] svg { transform: scale(1.08); filter: drop-shadow(0 0 10px rgba(255,255,255,.35)) drop-shadow(0 1px 1.5px rgba(0,0,0,.3)); }
-  @media (prefers-reduced-motion: reduce) { .lg-item svg { transition: none; } }
-  .lg-item:focus-visible::after { content: ""; position: absolute; inset: 8px 4px; border-radius: 999px; box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
+  .pf-item[aria-selected="true"] { color: var(--accent); }
+  .pf-item[aria-selected="true"] svg { transform: scale(1.08); filter: drop-shadow(0 0 10px rgba(255,255,255,.35)) drop-shadow(0 1px 1.5px rgba(0,0,0,.3)); }
+  @media (prefers-reduced-motion: reduce) { .pf-item svg { transition: none; } }
+  .pf-item:focus-visible::after { content: ""; position: absolute; inset: 8px 4px; border-radius: 999px; box-shadow: 0 0 0 2px rgba(255,255,255,.8); }
 
-  .lg-lens { position: absolute; left: 0; top: 50%; pointer-events: none; border-radius: 999px; overflow: hidden; will-change: transform, width, height; }
-  .fb .lg-lens { -webkit-backdrop-filter: blur(2px) saturate(2) brightness(1.1); backdrop-filter: blur(2px) saturate(2) brightness(1.1); }
-  .lg-tint { position: absolute; inset: 0; border-radius: inherit; background: rgba(255,255,255,.12);
+  .pf-lens { position: absolute; left: 0; top: 50%; pointer-events: none; border-radius: 999px; overflow: hidden; will-change: transform, width, height; }
+  .fb .pf-lens { -webkit-backdrop-filter: blur(2px) saturate(2) brightness(1.1); backdrop-filter: blur(2px) saturate(2) brightness(1.1); }
+  .pf-tint { position: absolute; inset: 0; border-radius: inherit; background: rgba(255,255,255,.12);
     box-shadow: inset 0 1px .5px rgba(255,255,255,.38), inset 0 0 0 .5px rgba(255,255,255,.14); }
-  .lg-rim { position: absolute; inset: 0; border-radius: inherit; opacity: 0;
+  .pf-rim { position: absolute; inset: 0; border-radius: inherit; opacity: 0;
     background:
       radial-gradient(90% 60% at 50% -10%, rgba(255,255,255,.35), transparent 60%),
       radial-gradient(90% 50% at 50% 115%, rgba(255,255,255,.16), transparent 65%);
@@ -47,10 +47,10 @@
       inset 2px 0 2px rgba(255,140,180,.28), inset -2px 0 2px rgba(140,210,255,.28),
       inset 0 0 0 1px rgba(255,255,255,.28), inset 0 0 14px rgba(255,255,255,.12);
   }
-  .lg-shine { position: absolute; inset: -20% -40%; opacity: 0;
+  .pf-shine { position: absolute; inset: -20% -40%; opacity: 0;
     background: linear-gradient(100deg, transparent 38%, rgba(255,255,255,.28) 48%, transparent 58%); mix-blend-mode: screen; }
-  .lg-mag { position: absolute; top: 0; left: 0; opacity: 0; display: none; will-change: transform; }
-  .fb .lg-mag { display: block; }
-  .lg-mag .lg-row { position: absolute; inset: 0; }
+  .pf-mag { position: absolute; top: 0; left: 0; opacity: 0; display: none; will-change: transform; }
+  .fb .pf-mag { display: block; }
+  .pf-mag .pf-row { position: absolute; inset: 0; }
 
-svg.lg-defs{position:absolute;width:0;height:0}
+svg.pf-defs{position:absolute;width:0;height:0}

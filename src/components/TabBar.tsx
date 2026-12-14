@@ -123,7 +123,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
         <MessageCircle size={22} fill="currentColor" />
       </button>}
       <div inert={launcher || collapsed} className={'tabbar' + (launcher ? ' away' : '')} aria-hidden={launcher || collapsed || undefined}>
-        <motion.div className="xdock" ref={host} initial={false}
+        <motion.div className="perfect-host" ref={host} initial={false}
           animate={{y:collapsed?112:0,opacity:collapsed?0:1}} transition={{type:'spring',stiffness:380,damping:36}}
           onContextMenu={e=>e.preventDefault()} />
       </div>
