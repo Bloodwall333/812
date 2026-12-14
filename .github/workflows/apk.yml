@@ -115,7 +115,7 @@ jobs:
           fi
 
       - name: Preparar modelo local de pose
-        run: node scripts/pose-assets.mjs
+        run: npm run prebuild
 
       - name: Build web
         env:
@@ -140,8 +140,14 @@ jobs:
         run: npx cap sync android
 
       # Apenas a chave existente nos secrets ou no cache da branch.
+      - name: Selecionar assinatura
+        id: source
+        env:
+          HAVE_SECRETS: ${{ secrets.KEYSTORE_B64 != '' && secrets.KEYSTORE_PASSWORD != '' }}
+        run: echo "stored=$HAVE_SECRETS" >> "$GITHUB_OUTPUT"
       - name: Restaurar chave de assinatura
-        uses: actions/cache@v4
+        if: steps.source.outputs.stored != 'true'
+        uses: actions/cache/restore@v4
         with:
           path: ~/.812-signing
           key: 812-signing-v2
@@ -152,7 +158,9 @@ jobs:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
+          set +x
           set -euo pipefail
+          umask 077
           DIR="$HOME/.812-signing"; TMP="$RUNNER_TEMP/official"
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
             mkdir -p "$TMP"; echo "$KEYSTORE_B64" | base64 -d > "$TMP/release.jks"
@@ -170,6 +178,10 @@ jobs:
       - name: Compilar APK release
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace assembleRelease -PversionCode=${{ steps.ver.outputs.code }} -PversionName=${{ steps.ver.outputs.version }}
+
+      - name: Remover arquivos temporários de assinatura
+        if: always()
+        run: rm -f android/keystore.properties "$RUNNER_TEMP/official/release.jks" "$RUNNER_TEMP/official/pass" "$HOME/.812-signing/release.jks" "$HOME/.812-signing/pass"
 
       - name: Verificar assinatura e integridade
         id: verify
@@ -207,29 +219,12 @@ jobs:
             echo "::error::Certificado diferente do oficial do 812."
             exit 1
           fi
+          bash scripts/compare-51.sh "$BT" "$APK"
           mkdir -p out
           cp "$APK" "out/Misanthropy-v$VERSION.apk"
           (cd out && sha256sum "Misanthropy-v$VERSION.apk" > "Misanthropy-v$VERSION.apk.sha256")
           cp signature.txt out/assinatura.txt
           cat out/*.sha256
-
-      # The cached key only lives while builds keep touching it (7 days) and only on its own branch.
-      # With an ADMIN_TOKEN secret (fine-grained PAT, this repo, "Secrets: read and write"), the build
-      # copies it into the repository secrets once, which makes it permanent and usable from any branch.
-      - name: Tornar a chave permanente (secrets)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/claude/pensive-edison-hvky3q' && steps.sign.outputs.source == 'cache' && steps.verify.outputs.official == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.ADMIN_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::notice::Chave ainda só no cache deste branch. Crie o secret ADMIN_TOKEN (veja o README) para torná-la permanente."
-            exit 0
-          fi
-          DIR="$HOME/.812-signing"
-          base64 -w0 "$DIR/release.jks" | gh secret set KEYSTORE_B64 --repo "$GITHUB_REPOSITORY"
-          gh secret set KEYSTORE_PASSWORD --repo "$GITHUB_REPOSITORY" < "$DIR/pass"
-          echo "::notice::Chave copiada para os secrets KEYSTORE_B64/KEYSTORE_PASSWORD. Pode apagar o ADMIN_TOKEN."
 
       - name: Notas da versão
         run: |
