@@ -42,6 +42,7 @@ function execute(spec:Spec,args:unknown[]):unknown{
  if(spec.lib==='decimal'){
   if(spec.method==='pow'&&Math.abs(Number(b))>1000)throw Error('Expoente fora do intervalo.');
   const result=Precise[spec.method](...args);
+  if(typeof result==='number'){if(!Number.isFinite(result))throw Error('Resultado fora do domínio ou intervalo.');return String(result);}
   if(!result.isFinite())throw Error('Resultado fora do domínio ou intervalo.');
   return result.toString();
  }
