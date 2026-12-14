@@ -133,7 +133,7 @@ export function Clips({ active }: { active: boolean }) {
       <div className="clips-top">
         <div className="clips-topics" role="tablist" aria-label="Feed">
           {TOPICS.map((t) => {
-            const on = t.id === 'foryou' ? topic === 'foryou' : topic !== 'foryou';
+            const on = t.id === topic || (topic === 'salvos' && t.id === 'busca');
             return (
               <button key={t.id} role="tab" aria-selected={on} className={'clips-topic lgb' + (on ? ' on' : '')} onClick={() => pick(t.id)}>
                 {t.id === 'busca' && <Search size={15} />}{t.label}
@@ -171,13 +171,13 @@ export function Clips({ active }: { active: boolean }) {
         {status === 'error' && !items.length && (
           <section className="clip-slide clip-empty">
             <b>Não deu para carregar</b><span>{error}</span>
-            <button className="clip-retry" onClick={() => (topic === 'busca' ? search(query) : load('foryou'))}><RefreshCw size={16} /> Tentar de novo</button>
+            <button className="clip-retry" onClick={() => (topic === 'busca' ? search(query) : load(topic, true))}><RefreshCw size={16} /> Tentar de novo</button>
           </section>
         )}
         {status === 'ready' && items.length > 0 && topic !== 'salvos' && (
           <section className="clip-slide clip-empty">
             <b>Você chegou ao fim</b><span>{topic === 'busca' ? 'Faça outra pesquisa ou volte para Para você.' : 'Puxando mais vídeos das fontes.'}</span>
-            <button className="clip-retry" onClick={() => (topic === 'busca' ? setAsking(true) : load('foryou', true))}><RefreshCw size={16} /> {topic === 'busca' ? 'Nova pesquisa' : 'Buscar mais'}</button>
+            <button className="clip-retry" onClick={() => (topic === 'busca' ? setAsking(true) : load(topic, true))}><RefreshCw size={16} /> {topic === 'busca' ? 'Nova pesquisa' : 'Buscar mais'}</button>
           </section>
         )}
       </div>
@@ -202,7 +202,7 @@ const Slide = memo(function Slide({ c, on, play, muted, onSound, onComments, onC
   const [burst, setBurst] = useState(0);
   const n = commentCount(c.key);
   const save = () => { const s = toggleSaved(c); setSavedNow(s); haptic.light(); if (s) setBurst((b) => b + 1); };
-  // shape of the video: Shorts/TikTok/Reels fill the screen, wide videos sit centred over the blurred poster
+  // shape of the video: Shorts/TikTok/Reels fit the stage, wide videos sit centred over the blurred poster
   const ar = c.ar ?? 9 / 16;
   const wide = ar > 0.9;
   const lastTap = useRef(0);
@@ -225,7 +225,7 @@ const Slide = memo(function Slide({ c, on, play, muted, onSound, onComments, onC
   return (
     <div className={'clip' + (wide ? ' wide' : '')} style={{ '--ar': ar } as React.CSSProperties}>
       <div className="clip-stage">
-        {c.thumb && wide && <img className="clip-bg" src={c.thumb} alt="" aria-hidden decoding="async" onError={thumbFallback} />}
+        {c.thumb && (wide || on) && <img className="clip-bg" src={c.thumb} alt="" aria-hidden decoding="async" onError={thumbFallback} />}
         {c.thumb ? <img className="clip-poster" src={c.thumb} alt="" decoding="async" draggable={false} onError={thumbFallback} /> : <div className="clip-poster ph">{PLATFORM_NAME[c.platform]}</div>}
         {on && <Player ref={player} c={c} play={play} muted={muted} />}
         <div className="clip-tap" onClick={onTap} />
@@ -400,7 +400,7 @@ const Player = memo(function Player({ c, play, muted, ref }: { c: Clip; play: bo
   return (
     <>
       {mounted && !failed && c.platform === 'rd' && (
-        <video ref={video} className={'clip-video' + (playing ? ' on' : '') + ((c.ar ?? 1) < 0.7 ? ' fill' : '')} playsInline loop muted={muted} preload="auto"
+        <video ref={video} className={'clip-video' + (playing ? ' on' : '')} playsInline loop muted={muted} preload="auto"
           poster={c.thumb} onPlaying={() => { setPlaying(true); setPaused(false); }} onPause={() => setPaused(true)} onError={onVideoError}
           onTimeUpdate={(e) => { const v = e.currentTarget; if (!seeking.current && v.duration) setProg({ t: v.currentTime, d: v.duration }); }} />
       )}

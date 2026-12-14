@@ -33,12 +33,15 @@ export interface Clip {
 }
 export interface Comment { id: string; clip_key: string; user_id: string; body: string; created_at: string; pending?: boolean }
 
-/** The feed has two doors only: the mixed feed and search. Community and saved live inside them. */
+/** Mixed feed, search and source filters. Community and saved live inside them. */
 export const TOPICS = [
   { id: 'foryou', label: 'Para você' },
   { id: 'busca', label: 'Pesquisar' },
+  { id: 'tiktok', label: 'TikTok' },
+  { id: 'instagram', label: 'Instagram' },
+  { id: 'forum', label: 'Looksmax.org' },
 ] as const;
-export type TopicId = 'foryou' | 'busca' | 'comunidade' | 'salvos';
+export type TopicId = typeof TOPICS[number]['id'] | 'comunidade' | 'salvos';
 /** themes a member can file a posted link under */
 export const TAGS = [
   { id: 'rosto', label: 'Rosto' }, { id: 'mewing', label: 'Mewing' }, { id: 'pele', label: 'Pele' }, { id: 'cabelo', label: 'Cabelo' },
@@ -303,6 +306,29 @@ function interleave(lists: Clip[][]): Clip[] {
 }
 
 type Src = () => Promise<Clip[]>;
+export function forumClips(html: string, title: string): Clip[] {
+  const clips = new Map<string,Clip>();
+  for (const match of html.slice(0, 900000).matchAll(/\b(?:href|src|data-src)=["'](https:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be|tiktok\.com|instagram\.com)\/[^"'<>\s]+)["']/gi)) {
+    const parsed = parseLink(match[1].replaceAll('&amp;', '&'));
+    if (!parsed) continue;
+    const key = parsed.platform + ':' + parsed.vid;
+    clips.set(key, { ...parsed, key, title, meta: 'Looksmax.org', tag: 'forum',
+      thumb: parsed.platform === 'yt' ? 'https://i.ytimg.com/vi/' + parsed.vid + '/hqdefault.jpg' : undefined });
+    if (clips.size >= 12) break;
+  }
+  return [...clips.values()];
+}
+
+async function forum(q: string) {
+  const threads = await webSearch(q + ' video site:looksmax.org/threads/', h =>
+    /^https:\/\/(?:www\.)?looksmax\.org\/threads\/[\w.-]+\/?(?:[?#].*)?$/.test(h.url), [q], true);
+  const results = await Promise.allSettled(threads.slice(0,3).map(async h => {
+    const r = await http(h.url, {timeout:6500});
+    return r.status === 200 && typeof r.data === 'string' ? forumClips(r.data,h.title) : [];
+  }));
+  return results.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+}
+
 function sourcesFor(topic: TopicId): Src[] {
   if (topic === 'comunidade') return [community];
   const o = spin;
@@ -311,12 +337,15 @@ function sourcesFor(topic: TopicId): Src[] {
   const [sp, se] = [SOC_PT[o % SOC_PT.length], SOC_EN[o % SOC_EN.length]];
   // PT and EN alternate source by source, so both languages show up in the same proportion
   const [sp2, se2] = [SOC_PT[(o + 1) % SOC_PT.length], SOC_EN[(o + 1) % SOC_EN.length]];
+  if (topic === 'tiktok') return [sp,se,sp2,se2].map(q => () => tiktok(q, topic));
+  if (topic === 'instagram') return [sp,se,sp2,se2].map(q => () => instagram(q, topic));
+  if (topic === 'forum') return [() => forum('looksmaxxing edits'), () => forum(se)];
   // TikTok leads: it opens the feed and has the most sources
   return [
     () => tiktok(sp, 'foryou'), () => tiktok(se, 'foryou'),
     () => youtube(p1, 'foryou', true), () => youtube(e1, 'foryou', true),
     () => tiktok(sp2, 'foryou'), () => tiktok(se2, 'foryou'),
-    community, () => reddit(RD_SUBS, 'foryou'),
+    community, () => reddit(RD_SUBS, 'foryou'), () => forum('looksmaxxing edits'),
     () => youtube(p2, 'foryou', false), () => youtube(e2, 'foryou', false),
     () => instagram(sp, 'foryou'), () => instagram(se, 'foryou'),
     () => pinterest(se, 'foryou'), () => twitter(se, 'foryou'),

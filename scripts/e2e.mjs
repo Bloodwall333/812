@@ -32,6 +32,10 @@ async function enter(p, space = 'Casa') {
 const SPACE = { Hoje: 'Casa', Treino: 'Casa', Looksmax: 'Casa', Notas: 'Casa', Painel: 'Social', Clipes: 'Social', Chat: 'Social', 'Conexões UX': 'Social', Perfil: 'Social' };
 // the dock shows every tab of the space it is in; the last button swaps space; create floats above
 async function nav(p, name, fab) {
+  if (await p.locator('.chat-reveal').isVisible()) {
+    await p.locator('.chat-reveal').click();
+    await p.waitForTimeout(420);
+  }
   let btn = p.getByRole('tab', { name, exact: true });
   for (let i = 0; i < 3 && !(await btn.count()); i++) { await p.locator('.dock-btn.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
   await btn.click();
@@ -104,6 +108,10 @@ try {
   await enter(p);
   await nav(p, 'Chat');
   await p.waitForTimeout(500);
+  await p.locator('.chat-reveal').click();
+  check('dock aberta no chat', await p.getByRole('tab',{name:'Chat',exact:true}).isVisible());
+  await p.locator('.chat-reveal').waitFor({timeout:6500});
+  check('dock recolhida após inatividade', !(await p.getByRole('tab',{name:'Chat',exact:true}).count()));
   await p.locator('.head-capsule').click(); await p.getByRole('menuitemradio', { name: /Só eu/ }).click(); await p.waitForTimeout(400);
   await p.waitForTimeout(400);
   await p.getByLabel('Mensagem').fill('primeira mensagem https://example.com');

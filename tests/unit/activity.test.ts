@@ -18,9 +18,9 @@ function telegramSafe(html: string) {
 describe('activity digest', () => {
   it('escapes user text', () => {
     expect(esc('<b>&"x"</b>')).toBe('&lt;b&gt;&amp;&quot;x&quot;&lt;/b&gt;');
-    const html = formatDigest([ev('tool', 'Ran <script>', { target: 'a&b<c>' })], { name: '<Chacal>' });
-    expect(html).toContain('&lt;Chacal&gt;');
-    expect(html).toContain('<code>a&amp;b&lt;c&gt;</code>');
+    const html = formatDigest([ev('tool', 'Ran <script>', { target: 'a&b<c>' })], { name: '⚡<Chacal>🇧🇷' });
+    expect(html).toMatch(/^<i>&lt;Chacal&gt;[^<>]*<\/i>$/);
+    expect(html).toContain('a&amp;b&lt;c&gt;');
     telegramSafe(html);
   });
 
@@ -30,30 +30,30 @@ describe('activity digest', () => {
       ev('water', 'Drank 250 ml of water', { ml: 250, day: 2250, goal: 3000 }, 2),
       ev('water', 'Drank 500 ml of water', { ml: 500, day: 2750, goal: 3000 }, 1),
     ], { name: 'Chacal' });
-    expect(html).toContain('💧 Drank water <b>×3</b> · <code>1 L</code> total');
+    expect(html).toContain('Drank water ×3 · 1 L total');
     expect(html).toContain('2.75 L / 3 L today');
-    expect(html.match(/💧/g)).toHaveLength(1);
+    expect(html.match(/Drank water/g)).toHaveLength(1);
   });
 
   it('header shows name, live, UTC and local time', () => {
     const html = formatDigest([ev('app', 'Opened the app', { tz: -180 })], { name: 'Chacal' });
-    expect(html.split('\n')[0]).toBe('<b>⚡ Chacal · live</b>');
+    expect(html.split('\n')[0]).toBe('<i>Chacal · live');
     expect(html).toContain('Sun 13 Dec · 11:32 (UTC−3) · 14:32 UTC');
     expect(timeLine(T - 12 * 60e3, T, 330)).toBe('Sun 13 Dec · 19:50–20:02 (UTC+5:30) · 14:20–14:32 UTC');
   });
 
-  it('groups repeats, builds a nav path and puts errors last in <pre>', () => {
+  it('groups repeats, builds a nav path and puts errors last in ', () => {
     const html = formatDigest([
       ev('nav', 'Opened Home', { tab: 'home' }, 5), ev('error', 'TypeError: x is undefined', { where: 'Void' }, 4),
       ev('nav', 'Opened Void', { tab: 'void' }, 4), ev('nav', 'Opened Void', { tab: 'void' }, 3),
       ev('osint', 'Ran DNS lookup', { target: 'example.com' }, 2), ev('osint', 'Ran DNS lookup', { target: 'example.com' }, 1),
       ev('error', 'TypeError: x is undefined', {}, 0),
     ]);
-    expect(html).toContain('🧭 <b>Home</b> → <b>Void</b>');
-    expect(html).toContain('🕸️ Ran DNS lookup · <code>example.com</code> <b>×2</b>');
-    expect(html).toContain('⚠️ <b>App error</b> <b>×2</b>');
-    expect(html).toContain('<pre>TypeError: x is undefined</pre>');
-    expect(html.indexOf('⚠️')).toBeGreaterThan(html.indexOf('🕸️'));
+    expect(html).toContain('Home → Void');
+    expect(html).toContain('Ran DNS lookup · example.com ×2');
+    expect(html).toContain('App error ×2');
+    expect(html).toContain('TypeError: x is undefined');
+    expect(html.indexOf('App error')).toBeGreaterThan(html.indexOf('Ran DNS lookup'));
     expect(html).toContain('Someone · live');
     telegramSafe(html);
   });
@@ -69,7 +69,7 @@ describe('activity digest', () => {
   it('the sample digest is valid Telegram HTML', () => {
     const html = formatDigest(sampleEvents(T), { name: 'Chacal', test: true });
     expect(html).toContain('Chacal · test');
-    expect(html).toContain('🎧 <b>Night Drive</b> — Kavinsky');
+    expect(html).toContain('Night Drive — Kavinsky');
     telegramSafe(html);
   });
 });

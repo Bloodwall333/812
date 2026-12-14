@@ -8,10 +8,7 @@ export const KINDS = ['water', 'training', 'protocol', 'note', 'task', 'music', 
 export type Kind = (typeof KINDS)[number];
 export const isKind = (k: unknown): k is Kind => typeof k === 'string' && (KINDS as readonly string[]).includes(k);
 
-export const EMOJI: Record<Kind, string> = {
-  water: '💧', training: '🥋', protocol: '🧪', note: '📝', task: '✅', music: '🎧', tool: '🛠️',
-  osint: '🕸️', terminal: '💻', social: '📡', error: '⚠️', nav: '🧭', app: '📱',
-};
+export const plainLabel = (s: string) => s.replace(/(?:[0-9#*]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D])/gu, '').trim();
 
 export interface ActEvent {
   kind: Kind;
@@ -27,11 +24,11 @@ export interface ActEvent {
 
 export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cut = (s: unknown, n: number) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
-const code = (s: unknown, n = 120) => `<code>${esc(cut(s, n))}</code>`;
+const detail = (s: unknown, n = 120) => `${esc(cut(s, n))}`;
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
 const str = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : undefined);
 const ms = (at: string | number) => (typeof at === 'number' ? at : Date.parse(at));
-const times = (n: number) => (n > 1 ? ` <b>×${n}</b>` : '');
+const times = (n: number) => (n > 1 ? ` ×${n}` : '');
 const liters = (ml: number) => (ml >= 1000 ? `${+(ml / 1000).toFixed(2)} L` : `${Math.round(ml)} ml`);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -59,13 +56,13 @@ function waterLines(list: ActEvent[]): Line[] {
   const adds = list.filter((e) => (num(e.meta?.ml) ?? 0) > 0);
   const undos = list.length - adds.length;
   const total = adds.reduce((s, e) => s + (num(e.meta?.ml) ?? 0), 0);
-  let line = adds.length === 1 ? `${EMOJI.water} Drank ${code(liters(total))} of water`
-    : adds.length > 1 ? `${EMOJI.water} Drank water${times(adds.length)} · ${code(liters(total))} total`
-    : `${EMOJI.water} Water log edited`;
+  let line = adds.length === 1 ? `Drank ${detail(liters(total))} of water`
+    : adds.length > 1 ? `Drank water${times(adds.length)} · ${detail(liters(total))} total`
+    : `Water log edited`;
   if (undos) line += ` · ${undos} undone`;
   const last = list[list.length - 1].meta;
   const day = num(last?.day), goal = num(last?.goal);
-  if (day !== undefined) line += ` · <i>${esc(liters(day))}${goal ? ' / ' + esc(liters(goal)) : ''} today${goal && day >= goal ? ' 🎯' : ''}</i>`;
+  if (day !== undefined) line += ` · ${esc(liters(day))}${goal ? ' / ' + esc(liters(goal)) : ''} today${goal && day >= goal ? ' · goal reached' : ''}`;
   return [line];
 }
 
@@ -75,9 +72,9 @@ function navLines(list: ActEvent[]): Line[] {
     const t = cap(cut(str(e.meta?.tab) ?? e.text.replace(/^opened\s+/i, ''), 24));
     if (path[path.length - 1] !== t) path.push(t);
   }
-  if (path.length === 1) return [`${EMOJI.nav} Opened <b>${esc(path[0])}</b>`];
+  if (path.length === 1) return [`Opened ${esc(path[0])}`];
   const shown = path.slice(-8);
-  return [`${EMOJI.nav} ${path.length > shown.length ? '… → ' : ''}${shown.map((p) => `<b>${esc(p)}</b>`).join(' → ')}`];
+  return [`${path.length > shown.length ? '… → ' : ''}${shown.map((p) => `${esc(p)}`).join(' → ')}`];
 }
 
 function musicLines(list: ActEvent[]): Line[] {
@@ -86,9 +83,9 @@ function musicLines(list: ActEvent[]): Line[] {
   const all = [...seen.values()];
   const out = all.slice(-4).map((e) => {
     const title = str(e.meta?.title), artist = str(e.meta?.artist);
-    return title ? `${EMOJI.music} <b>${esc(cut(title, 80))}</b>${artist ? ' — ' + esc(cut(artist, 60)) : ''}` : `${EMOJI.music} ${esc(cut(e.text, 140))}`;
+    return title ? `${esc(cut(title, 80))}${artist ? ' — ' + esc(cut(artist, 60)) : ''}` : `${esc(cut(e.text, 140))}`;
   });
-  if (all.length > 4) out.unshift(`${EMOJI.music} <i>${all.length - 4} earlier tracks</i>`);
+  if (all.length > 4) out.unshift(`${all.length - 4} earlier tracks`);
   return out;
 }
 
@@ -98,17 +95,17 @@ function errorLines(list: ActEvent[]): Line[] {
   const out: Line[] = [];
   for (const { e, n } of [...groups.values()].slice(0, 3)) {
     const where = str(e.meta?.where);
-    out.push(`${EMOJI.error} <b>App error</b>${times(n)}${where ? ' · ' + code(where, 60) : ''}`);
+    out.push(`App error${times(n)}${where ? ' · ' + detail(where, 60) : ''}`);
     const stack = str(e.meta?.stack);
-    out.push(`<pre>${esc(cut(e.text, 300))}${stack ? '\n' + esc(stack.split('\n').slice(0, 3).map((l) => cut(l, 90)).join('\n')) : ''}</pre>`);
+    out.push(`${esc(cut(e.text, 300))}${stack ? '\n' + esc(stack.split('\n').slice(0, 3).map((l) => cut(l, 90)).join('\n')) : ''}`);
   }
-  if (groups.size > 3) out.push(`<i>+${groups.size - 3} other errors</i>`);
+  if (groups.size > 3) out.push(`+${groups.size - 3} other errors`);
   return out;
 }
 
 function trainingLine(e: ActEvent, n: number): Line {
   const min = num(e.meta?.min), int = num(e.meta?.intensity);
-  return `${EMOJI.training} ${esc(cut(e.text, 140))}${min ? ' · ' + code(`${min} min`) : ''}${int ? ` · intensity ${code(`${int}/5`)}` : ''}${times(n)}`;
+  return `${esc(cut(e.text, 140))}${min ? ' · ' + detail(`${min} min`) : ''}${int ? ` · intensity ${detail(`${int}/5`)}` : ''}${times(n)}`;
 }
 
 function genericLines(kind: Kind, list: ActEvent[]): Line[] {
@@ -121,9 +118,9 @@ function genericLines(kind: Kind, list: ActEvent[]): Line[] {
   const out = all.slice(-6).map(({ e, n }) => {
     if (kind === 'training') return trainingLine(e, n);
     const target = str(e.meta?.target), value = str(e.meta?.value);
-    return `${EMOJI[kind]} ${esc(cut(e.text, 160))}${target ? ' · ' + code(target) : ''}${value ? ' → ' + code(value, 80) : ''}${times(n)}`;
+    return `${esc(cut(e.text, 160))}${target ? ' · ' + detail(target) : ''}${value ? ' → ' + detail(value, 80) : ''}${times(n)}`;
   });
-  if (all.length > 6) out.unshift(`${EMOJI[kind]} <i>${all.length - 6} more earlier</i>`);
+  if (all.length > 6) out.unshift(`${all.length - 6} more earlier`);
   return out;
 }
 
@@ -138,7 +135,7 @@ export function formatDigest(events: ActEvent[], opts: { name?: string | null; t
   const now = Date.now();
   const from = list.length ? ms(list[0].at) || now : now;
   const to = list.length ? ms(list[list.length - 1].at) || now : now;
-  const head = [`<b>⚡ ${esc(name)} · ${opts.test ? 'test' : 'live'}</b>`, `<i>${esc(timeLine(from, to, tz))}</i>`, ''];
+  const head = [`${esc(name)} · ${opts.test ? 'test' : 'live'}`, `${esc(timeLine(from, to, tz))}`, ''];
 
   const byKind = new Map<Kind, ActEvent[]>();
   for (const e of list) { const g = byKind.get(e.kind); if (g) g.push(e); else byKind.set(e.kind, [e]); }
@@ -149,17 +146,17 @@ export function formatDigest(events: ActEvent[], opts: { name?: string | null; t
     body.push(...(kind === 'water' ? waterLines(group) : kind === 'nav' ? navLines(group) : kind === 'music' ? musicLines(group) : genericLines(kind, group)));
   }
   if (errors) { if (body.length) body.push(''); body.push(...errorLines(errors)); }
-  if (!body.length) body.push('<i>Nothing new.</i>');
+  if (!body.length) body.push('Nothing new.');
 
-  const foot = ['', `<i>${list.length} event${list.length === 1 ? '' : 's'} · Misanthropy</i>`];
+  const foot = ['', `${list.length} event${list.length === 1 ? '' : 's'} · Misanthropy`];
   const out = [...head];
   let size = [...head, ...foot].join('\n').length;
   for (let i = 0; i < body.length; i++) {
-    if (size + body[i].length + 40 > MAX) { out.push(`<i>…and ${body.length - i} more lines</i>`); break; }
+    if (size + body[i].length + 40 > MAX) { out.push(`…and ${body.length - i} more lines`); break; }
     out.push(body[i]);
     size += body[i].length + 1;
   }
-  return [...out, ...foot].join('\n');
+  return '<i>' + [...out, ...foot].map(plainLabel).join('\n') + '</i>';
 }
 
 /** What a digest looks like: used by the app's preview and by the function's `test` action. */

@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Music2, Clapperboard, FolderClosed, House, LayoutGrid, Layers, PenTool, Wrench, MessageCircle, MessagesSquare, NotebookText, Globe2, Plus, BookOpen, Dumbbell, UserRound, Users,
 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { spring } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { setDock, useDockCollapsed } from '../lib/dock';
@@ -45,7 +45,28 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   // the last button walks the spaces in order: Casa → Social → Void → Casa
   const other = SPACES[(SPACES.findIndex((s) => s.id === space) + 1) % SPACES.length];
   const items = TABS.filter((t) => t.space === space);
-  const collapsed = useDockCollapsed() && !launcher;
+  const scrolling = useDockCollapsed();
+  const chat = tab === 'chat' && !launcher;
+  const [expanded, expand] = useState(false);
+  const [preview, previewTab] = useState<number | null>(null);
+  const drag = useRef<{x:number; index:number | null} | null>(null);
+  const collapsed = chat ? !expanded : scrolling && !launcher;
+  useEffect(() => {
+    if (!chat) { expand(false); return; }
+    if (!expanded) return;
+    let timer: number;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => expand(false), 5000);
+    };
+    const events = ['pointerdown','pointerup','keydown','input','scroll'];
+    reset();
+    events.forEach(k => document.addEventListener(k, reset, true));
+    return () => {
+      clearTimeout(timer);
+      events.forEach(k => document.removeEventListener(k, reset, true));
+    };
+  }, [chat, expanded]);
   const idx = Math.max(0, items.findIndex((t) => t.id === tab));
   useEffect(() => { setDock(false); }, [tab, launcher]);
 
@@ -67,21 +88,46 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
         )}
       </AnimatePresence>
 
-      <div className={'tabbar' + (launcher ? ' away' : '')} aria-hidden={launcher || undefined}>
+      {chat && collapsed && <button className="chat-reveal" aria-label="Mostrar dock" onClick={() => { haptic.light(); expand(true); }}>
+        <MessageCircle size={22} fill="currentColor" />
+      </button>}
+      <div inert={launcher || collapsed} className={'tabbar' + (launcher ? ' away' : '')} aria-hidden={launcher || collapsed || undefined}>
         <motion.div className="dock xdock" initial={false}
           animate={{ y: collapsed ? 'calc(100% + 40px)' : '0%', opacity: collapsed ? 0 : 1 }} transition={{ type: 'spring', stiffness: 380, damping: 36 }}
           onContextMenu={(e) => { e.preventDefault(); onLauncher(); }}>
           {!launcher && <motion.span aria-hidden className="xdock-lens" style={{ width: `calc((100% - 12px) / ${n})` }} initial={false}
-            animate={{ x: `${idx * 100}%` }} transition={{ type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }} />}
-          <div role="tablist" aria-label="Navegação" className="dock-row">
+            animate={{ x: `${(preview ?? idx) * 100}%` }} transition={{ type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }} />}
+          <div role="tablist" aria-label="Navegação" className="dock-row"
+            onPointerDown={e => {
+              if (!e.isPrimary) return;
+              drag.current = (e.target as Element).closest('.swap') ? null : {x:e.clientX, index:null};
+            }}
+            onPointerMove={e => {
+              const d = drag.current;
+              if (!d || !e.isPrimary || (!e.buttons && e.pointerType === 'mouse')) return;
+              if (d.index === null && Math.abs(e.clientX - d.x) < 8) return;
+              const row = e.currentTarget;
+              if (!row.hasPointerCapture(e.pointerId)) row.setPointerCapture(e.pointerId);
+              const rect = row.getBoundingClientRect();
+              const next = Math.max(0, Math.min(items.length - 1, Math.floor((e.clientX - rect.left) * n / rect.width)));
+              if (next !== d.index) { d.index = next; previewTab(next); }
+            }}
+            onPointerCancel={() => { drag.current = null; previewTab(null); }}
+            onPointerUp={() => {
+              const target = drag.current?.index;
+              drag.current = null;
+              previewTab(null);
+              if (target != null && target !== idx) { haptic.select(); onChange(items[target].id); }
+            }}>
             {items.map((t) => {
               const on = !launcher && t.id === tab;
               return (
-                <button key={t.id} role="tab" aria-selected={on} aria-label={t.label} title={t.label} className={'dock-btn' + (on ? ' on' : '')}
+                <button key={t.id} role="tab" aria-selected={on} aria-label={t.label} title={t.label} className={'dock-btn' + ((preview === null ? on : items[preview]?.id === t.id) ? ' on' : '')}
                   onClick={() => { if (!on) { haptic.select(); onChange(t.id); } }}>
                   <span className="dock-ico">
-                    <t.Icon size={24} strokeWidth={on ? 2.45 : 2} />
+                    <t.Icon size={23} strokeWidth={2.25} fill={on && t.fill ? "currentColor" : "none"} />
                   </span>
+                  <span className="dock-label">{t.id === 'pesquisa' ? 'Guia' : t.id === 'kit' ? 'Kit' : t.id === 'ux' ? 'UX' : t.label}</span>
                 </button>
               );
             })}
@@ -89,7 +135,7 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
               onPointerDown={() => { held.current = false; clearTimeout(hold.current); hold.current = window.setTimeout(() => { held.current = true; haptic.medium(); onLauncher(); }, 420); }}
               onPointerCancel={() => clearTimeout(hold.current)} onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}
               onClick={() => { if (held.current) return; haptic.light(); onSpace(other.id); }}>
-              <span className="dock-ico"><other.Icon size={22} strokeWidth={2} /></span>
+              <span className="dock-ico"><other.Icon size={22} strokeWidth={2} /></span><span className="dock-label">{other.label}</span>
             </button>
           </div>
         </motion.div>

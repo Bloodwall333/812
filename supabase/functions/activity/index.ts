@@ -3,7 +3,7 @@
 // (no client can read it back). One Telegram message per user per 15 s at most: calls in between
 // only store, and the next call sends everything unsent as one grouped digest.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { esc, formatDigest, isKind, sampleEvents, type ActEvent } from './format.ts';
+import { plainLabel, esc, formatDigest, isKind, sampleEvents, type ActEvent } from './format.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -181,7 +181,7 @@ Deno.serve(async (req) => {
     if (error) return fail('store_failed', 500);
     if (!chat.id) return json({ linked: false, has_token: true, bot_username: username, reason: 'no_chat' });
     const who = esc(name ?? 'you');
-    const hello = await send(token, chat.id, `<b>⚡ Void link established ✓</b>\n\nFrom now on this bot posts what <b>${who}</b> does in Misanthropy: water, training, protocols, tools, music and errors, as short live digests.\n\n<i>Turn it off anytime in the app: Settings → Activity bot.</i>`, false);
+    const hello = await send(token, chat.id, '<i>Misanthropy · Connected\n\nActivity summaries for ' + plainLabel(who) + ' will appear here. Manage sharing in Settings → Activity bot.</i>', false);
     if (!hello.ok) {
       await admin.from('mz_activity_bots').update({ last_error: `${hello.error_code}: ${hello.description}`.slice(0, 300) }).eq('user_id', uid);
       return fail(hello.error_code === 403 ? 'bot_blocked' : 'telegram', 400, { telegram_error: hello.description, bot_username: username });
@@ -210,7 +210,7 @@ Deno.serve(async (req) => {
 
   if (action === 'unlink') {
     const bot = await getBot(uid);
-    if (bot?.chat_id) await send(bot.bot_token, bot.chat_id, '<b>🔌 Void link closed.</b>\n<i>This bot will stay quiet now.</i>');
+    if (bot?.chat_id) await send(bot.bot_token, bot.chat_id, '<i>Misanthropy · Disconnected. Activity sharing has stopped.</i>');
     await admin.from('mz_activity_events').delete().eq('user_id', uid);
     await admin.from('mz_activity_bots').delete().eq('user_id', uid);
     return json({ ok: true, linked: false });

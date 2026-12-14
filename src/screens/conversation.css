@@ -1,16 +1,17 @@
-/* Stationary tile, so scrolling the conversation never moves the wallpaper. */
-.chat-screen {
-  background: #0b1013 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='152' viewBox='0 0 164 152'%3E%3Cg fill='none' stroke='%2320272b' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(-20 19 24)'%3E%3Crect x='5' y='14' width='28' height='20' rx='4'/%3E%3Cpath d='M12 14l2-4h9l2 4M8 18h2'/%3E%3Ccircle cx='20' cy='24' r='6'/%3E%3C/g%3E%3Cpath d='M52 13l4 7 8 1-6 6 1 8-7-4-7 4 2-8-6-6 8-1zM76 7l5 4m4-5 1 3M103 36l31-19-9 31-9-9-5 5 1-9 16-14M111 35l-8 1M15 48l-2 6m6-3-7-2M21 79c-23-14-6-26 1-15 10-9 21 7-1 15zM45 60q13-18 28-6t-2 24l-1 8-8-6q-23 0-17-20zm8 2h13m-15 6h10M87 43l5 5m-6 0 7-6M101 84V60l18-3v23m0-18-18 3M139 73q-1-15 13-13m-13 13 8 3m-8-3-3-8M5 128l18-23 13 10-19 23zm8-3 8 6M56 107l4-5m8 9 8 5M96 107l4-5 5 5m-4-3v9M117 122c7-23 36-14 31 6s-39 17-31-6zm10-2v1m9 1v1m-10 5q3 7 10 2M44 133q6-12 12 0t12 0 12 0M94 141l-6-5m10 8 4-7M153 20l-5 6'/%3E%3Cellipse cx='97' cy='84' rx='4' ry='3'/%3E%3Cellipse cx='115' cy='80' rx='4' ry='3'/%3E%3Ccircle cx='43' cy='93' r='3'/%3E%3Ccircle cx='141' cy='93' r='6'/%3E%3Ccircle cx='85' cy='24' r='5'/%3E%3C/g%3E%3C/svg%3E");
-}
-.chat-screen .chat-head.tg {background:linear-gradient(#0c1115 77%,transparent)}
+.chat-screen {background:#000}
+.chat-screen .chat-head.tg {background:linear-gradient(#000e,transparent)}
+html:not([data-kb]) body:has(.chat-reveal) .chat-screen {--chat-gap:10px}
+html:not([data-kb]) body:has(.chat-reveal) .chat-screen .composer {left:62px}
+.chat-screen .composer {transition:bottom .22s ease,left .22s ease}
+@media(max-width:370px){.chat-screen .composer .comp-field button {width:32px}}
 .chat-screen .chat-list {padding-inline:16px}
-.chat-screen .chat-list .msg {--ink:#134e3b; flex:none; margin-top:3px}
-.chat-screen .chat-list .msg.theirs {--ink:#1b242b}
+.chat-screen .chat-list .msg {--ink:#353542; flex:none; margin-top:3px}
+.chat-screen .chat-list .msg.theirs {--ink:#1c1c20}
 .chat-screen .msg .msg-av {display:none}
 .chat-screen .msg-line {position:relative; width:100%}
 .chat-screen .chat-list .msg .msg-line .bubble {
-  background:var(--ink) !important; color:#f5f7f8; border-radius:13px;
-  max-width:min(87%,460px); min-width:0; line-height:1.28; font-weight:510; letter-spacing:-.01em
+  background:var(--ink) !important; color:#f5f7f8; border-radius:16px;
+  max-width:min(87%,460px); min-width:0; line-height:1.35; font-weight:510; letter-spacing:-.01em
 }
 .chat-screen .chat-list .msg .msg-line .bubble.audio {width:min(80%,285px)}
 .chat-screen .chat-list .msg .msg-line .bubble.media {width:min(74vw,320px); padding:3px}
@@ -27,10 +28,10 @@
 .chat-screen .chat-list .msg.theirs .meta-spacer {width:6.5ch}
 .chat-screen .chat-list .bubble-name .msg-name {font-size:14px; font-weight:700}
 .chat-screen .composer {left:8px; right:8px}
-.chat-screen .comp-field {background:#20292e; border-radius:25px; padding:0 4px; align-items:flex-end}
+.chat-screen .comp-field {background:#19191d; border-radius:25px; padding:0 4px; align-items:flex-end}
 .chat-screen .comp-field button {display:grid; place-items:center; width:41px; height:48px; flex:none; color:#a8b1b7}
 .chat-screen .comp-field textarea {flex:1; min-width:0; padding:13px 3px; color:white}
 .chat-screen .comp-field textarea::placeholder {color:#99a2a8}
 .chat-screen .comp-btn.send,.chat-screen .comp-btn.voice {background:#fff; color:#0b1013; width:48px; height:48px; box-shadow:none}
-.chat-screen .quick-emoji {display:flex; overflow-x:auto; background:#20292e; border-radius:24px; margin-bottom:6px; scrollbar-width:none}
+.chat-screen .quick-emoji {display:flex; overflow-x:auto; background:#19191d; border-radius:24px; margin-bottom:6px; scrollbar-width:none}
 .chat-screen .quick-emoji button {font-size:22px; flex:0 0 44px; height:46px}

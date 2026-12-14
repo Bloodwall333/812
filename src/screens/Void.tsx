@@ -38,11 +38,11 @@ export function Kit({ active }: { active: boolean }) {
   useEffect(() => { void vfs.ensure(); }, []);
   if (!active && !tool) { /* keep state; nothing to pause */ }
   return (
-    <VoidScreen title="Ferramentas" sub={`${TOOLS.length} ferramentas · tudo roda no seu aparelho`}>
+    <VoidScreen title="Ferramentas" sub={`${TOOLS.length} utilitários para texto, mídia e dados`}>
       <Segmented value={mode} onChange={setMode} label="Seção" options={[{ id: 'tools', label: 'Catálogo' }, { id: 'req', label: 'Requisições' }]} />
       {mode === 'tools' ? (
         <>
-          <label className="vd-search"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Pesquisar: ip, dns, clonar, senha…" enterKeyHint="search" aria-label="Pesquisar ferramentas" />{q && <button onClick={() => setQ('')} aria-label="Limpar"><X size={15} /></button>}</label>
+          <label className="vd-search"><Search size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou função" enterKeyHint="search" aria-label="Pesquisar ferramentas" />{q && <button onClick={() => setQ('')} aria-label="Limpar"><X size={15} /></button>}</label>
           {!q && recent.length > 0 && (
             <>
               <h2 className="vd-sec">Recentes</h2>
@@ -169,7 +169,7 @@ export function Files({ active }: { active: boolean }) {
     void load();
   };
   return (
-    <VoidScreen title="Arquivos" sub={usage || 'Armazenamento do app no seu celular'}
+    <VoidScreen title="Arquivos" sub={usage || 'Gerencie pastas e documentos locais.'}
       right={<div className="vd-actions"><button onClick={() => create(true)} aria-label="Nova pasta"><FolderPlus size={19} /></button><button onClick={() => create(false)} aria-label="Novo arquivo"><Plus size={20} /></button></div>}>
       <nav className="vd-crumbs" aria-label="Caminho">
         <button onClick={() => setCwd('')} className={!cwd ? 'on' : ''}>Void</button>
@@ -213,7 +213,7 @@ export function Files({ active }: { active: boolean }) {
 export function Studio() {
   const [tab, setTab] = useState<'docs' | 'map' | 'deploy'>('docs');
   return (
-    <VoidScreen title="Estúdio" sub="Escrever, mapear e publicar">
+    <VoidScreen title="Estúdio" sub="Crie documentos, organize ideias e publique páginas.">
       <Segmented value={tab} onChange={setTab} label="Seção" options={[{ id: 'docs', label: 'Docs' }, { id: 'map', label: 'Mapa' }, { id: 'deploy', label: 'Deploy' }]} />
       <div className="vd-studio">
         {tab === 'docs' && <Docs />}
@@ -317,14 +317,14 @@ function Deploy() {
   };
   return (
     <div className="vd-deploy">
-      <p className="vd-tool-d">Publica um clone, um doc ou um HTML seu no GitHub Pages, de graça, com endereço próprio.</p>
+      <p className="vd-tool-d">Selecione uma página HTML ou um documento para publicar no GitHub Pages.</p>
       <label className="lbl">Token do GitHub (fica só neste aparelho)</label>
       <input className="field vd-mono" type="password" value={cfg.token} onChange={(e) => setCfg({ ...cfg, token: e.target.value })} placeholder="github_pat_…" autoCapitalize="off" />
       <label className="lbl">Nome do site (repositório)</label>
       <input className="field" value={cfg.repo} onChange={(e) => setCfg({ ...cfg, repo: e.target.value })} autoCapitalize="off" />
       <label className="lbl">Arquivo</label>
       {files.length ? <select className="field" value={pick} onChange={(e) => setPick(e.target.value)}>{files.map((f) => <option key={f.path} value={f.path}>{f.path}</option>)}</select>
-        : <p className="vd-empty">Clone uma página ou crie um doc primeiro.</p>}
+        : <p className="vd-empty">Crie um documento ou importe uma página para começar.</p>}
       <button className="vd-run" disabled={busy || !cfg.token.trim() || !pick} onClick={go}>{busy ? <Loader2 className="spin" size={18} /> : <Rocket size={17} />} Publicar</button>
       {log.length > 0 && <pre className="vd-pre">{log.join('\n')}</pre>}
       {done && <a className="vd-link" href={done} target="_blank" rel="noopener">{done}</a>}

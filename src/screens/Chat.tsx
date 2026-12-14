@@ -757,7 +757,7 @@ export function Chat({ active }: { active: boolean }) {
   const api = useRef<ComposerApi | null>(null);
   const choose = (m: Mode) => { setMode(m); localStorage.setItem('misanthropy.chat.mode', m); };
   useFab('chat', () => api.current?.camera());
-  const bottom = kb.open ? `${kb.inset + 8}px` : 'calc(var(--sab) + var(--tabbar) + 14px)';
+  const bottom = kb.open ? `${kb.inset + 8}px` : 'calc(var(--sab) + var(--chat-gap, 80px))';
 
   return (
     <div className="chat-screen">
