@@ -2,12 +2,12 @@
 set -eu
 mkdir -p android-captures
 # Preserve the original exit status and collect evidence even if the app disappears
-# after the initial successful launch. No retries or skipped assertions.
+# after the initial successful launch. Bound evidence collection; never skip assertions.
 trap 'status=$?; if [ "$status" -ne 0 ]; then
-  adb logcat -b crash -d > android-captures/crash.txt 2>&1 || true
-  adb shell dumpsys activity exit-info app.oitodoze.app812 > android-captures/exit-info.txt 2>&1 || true
-  adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > android-captures/foreground.txt || true
-  adb exec-out screencap -p > android-captures/encerramento.png || true
+  timeout 15s adb logcat -b crash -d > android-captures/crash.txt 2>&1 || true
+  timeout 15s adb shell dumpsys activity exit-info app.oitodoze.app812 > android-captures/exit-info.txt 2>&1 || true
+  timeout 15s adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > android-captures/foreground.txt || true
+  timeout 15s adb exec-out screencap -p > android-captures/encerramento.png || true
 fi; exit "$status"' EXIT
 adb install -r "$1"
 adb shell pm grant app.oitodoze.app812 android.permission.POST_NOTIFICATIONS
@@ -24,18 +24,20 @@ done
 # Verify the replacement workspace from the real Android launcher.
 python3 - <<'PY'
 import subprocess as sp,time,re,xml.etree.ElementTree as ET
-def adb(*args):
-    return sp.check_output(["adb","shell",*args],timeout=30)
+def adb(*args,timeout=15):
+    return sp.check_output(["adb","shell",*args],timeout=timeout)
 from pathlib import Path
 captures=Path('android-captures')
 captures.mkdir(exist_ok=True)
 def capture(name):
-    data=sp.check_output(['adb','exec-out','screencap','-p'],timeout=30)
+    data=sp.check_output(['adb','exec-out','screencap','-p'],timeout=15)
     if not data.startswith(bytes.fromhex('89504e470d0a1a0a')):
         raise RuntimeError('Captura Android inválida')
     (captures/(name+'.png')).write_bytes(data)
 def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False):
     deadline=time.monotonic()+60
+    root=None
+    dump_errors=0
     while time.monotonic()<deadline:
         time.sleep(2)
         foreground=adb("dumpsys","activity","activities").decode(errors="replace")
@@ -45,11 +47,20 @@ def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False):
         if not adb("pidof","app.oitodoze.app812").strip():
             capture("falha")
             raise AssertionError("Processo do aplicativo encerrou ao buscar: "+label)
-        adb("rm","-f","/sdcard/intelligence.xml")
-        adb("uiautomator","dump","/sdcard/intelligence.xml")
+        # A busy WebView can prevent UiAutomator from reaching its idle state.
+        # Retry only the snapshot operation within the existing assertion deadline.
+        # Kill timed-out dumps on the device as well as on the host.
+        remaining=deadline-time.monotonic()
+        if remaining<3:
+            break
+        budget=min(12,max(1,int(remaining)-2))
         try:
-            root=ET.fromstring(adb("cat","/sdcard/intelligence.xml"))
-        except (ET.ParseError,sp.CalledProcessError):
+            adb("rm","-f","/sdcard/intelligence.xml",timeout=min(3,remaining))
+            adb("timeout",str(budget),"uiautomator","dump","--compressed","/sdcard/intelligence.xml",timeout=budget+2)
+            root=ET.fromstring(adb("cat","/sdcard/intelligence.xml",timeout=3))
+        except (ET.ParseError,sp.CalledProcessError,sp.TimeoutExpired) as error:
+            dump_errors+=1
+            print("Android: coleta XML indisponível ao buscar",label,"—",type(error).__name__,"tentativa",dump_errors,flush=True)
             continue
         for node in root.iter("node"):
             values=(node.get("text",""),node.get("content-desc",""))
@@ -61,9 +72,9 @@ def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False):
                 print("Android OK",label,flush=True)
                 return
     capture("falha")
-    if 'root' in locals():
+    if root is not None:
         print("Rótulos da tela do emulador:",[(n.get("text"),n.get("content-desc")) for n in root.iter("node") if n.get("text") or n.get("content-desc")][:35])
-    raise AssertionError(label)
+    raise AssertionError(f"{label}: não confirmado; falhas de coleta XML={dump_errors}")
 capture("abertura")
 find("Mostrar Intelligence",True)
 find("Abrir Intelligence",True)
