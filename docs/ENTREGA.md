@@ -7,13 +7,15 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - 0.3 FALTA · eb13bbb · Disponibilidade do Cinema no Android
 - 0.4 FALTA · 44b1368 · Início, meta de água e idioma no Android
 
+- 0.5 FEITO · f210e80 · Português nas 14 abas em Chromium e medidas do Início em 320, 360 e 393 px
+
 ## Fase 2
 
 - 2.1 FALTA · 44b1368 · Worker
 - 2.2 FALTA · 44b1368 · SQLite
 - 2.3 FALTA · 44b1368 · Cofre
 - 2.4 FALTA · 44b1368 · Navegação
-- 2.5 FALTA · 44b1368 · Orçamento e ícones
+- 2.5 FEITO · f210e80 · Orçamento e ícones
 
 ## Fase 3
 
