@@ -402,6 +402,25 @@ try {
     check('Português em '+id,!hit,hit?.[0]);
   }
   await p.context().close();
+  for(const [width,height] of [[360,800],[393,873],[412,915]]){
+    p=await page({viewport:{width,height}});
+    const route=(path,json)=>p.route(config.url+path,r=>r.fulfill({json}));
+    await route('/health',{ok:true,service:'812-edge',tmdb:true,yt:true});
+    await route('/flags',{flags:{cinema:true}});
+    await route('/tmdb/**',{results:[{id:9,title:'Catálogo de teste'}]});
+    await route('/yt/trending',{items:[]});
+    await p.goto(url);
+    await p.locator('.shortcut052').getByText('Cinema').click();
+    await p.getByText('Ver detalhes',{exact:true}).waitFor();
+    for(const [i,name] of ['Filmes e séries','Minha lista','YouTube'].entries()){
+      const button=p.locator('.cineSegments button').nth(i);
+      await button.click();
+      check(name+' inteiro '+width,await button.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth&&el.getBoundingClientRect().left>=0));
+      await p.waitForTimeout(220);
+      await p.screenshot({path:'out/cinema-'+width+'-'+i+'.png'});
+    }
+    await p.context().close();
+  }
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));
 } catch (e) {
   console.error(e);

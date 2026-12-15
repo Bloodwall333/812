@@ -311,7 +311,7 @@ export default function App() {
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
                     {id==='dev'&&flags.dev&&on&&<Dev/>}
-                    {id==='cinema'&&flags.cinema&&<Cinema/>}
+                    {id==='cinema'&&flags.cinema&&<Cinema active={on}/>}
                     {id === 'music' && <Music active={on} />}
                     {id === 'chat' && <Chat active={on} />}
                     {id === 'perfil' && <Profile active={on} />}
