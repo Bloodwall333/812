@@ -21,7 +21,7 @@ import { Barbell } from '@phosphor-icons/react/Barbell';
 import { User } from '@phosphor-icons/react/User';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { spring, Sheet } from '../glass/ui';
-import { haptic } from '../lib/native';
+import { haptic, isNative } from '../lib/native';
 import { resetDock, useDockCollapsed } from '../lib/dock';
 
 export type TabId = 'dev' | 'cinema' | 'home' | 'treino' | 'pesquisa' | 'notas' | 'music' | 'dash' | 'chat' | 'perfil' | 'kit' | 'files' | 'studio' | 'osint';
@@ -105,7 +105,12 @@ export function TabBar({ tab, launcher, onChange, onFab, onLauncher }: {
   const engine=useRef<ReturnType<typeof createDock>|null>(null);
   const choose=useRef((_i:number)=>{});
   choose.current=i=>{
-    if (i<items.length) {setMore(false);onChange(items[i].id as TabId)}
+    if (i<items.length) {
+      setMore(false);
+      // Square is a separate Activity. Keep the underlying pane selected for Back.
+      if (isNative && items[i].id === 'music') engine.current?.select(idx);
+      onChange(items[i].id as TabId);
+    }
     else if (!held.current) { engine.current?.select(idx);setMore(true); }
   };
   useLayoutEffect(()=>{
