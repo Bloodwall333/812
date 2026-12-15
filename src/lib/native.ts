@@ -1,5 +1,6 @@
 import {metric,square} from './monitor';
 import {youtubeVideoId,validVideoId} from './youtubeLinks';
+import {YOUTUBE_INTEGRATION_ENABLED} from './features';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Browser } from '@capacitor/browser';
@@ -129,14 +130,14 @@ export async function http(url: string, opts: HttpOpts = {}): Promise<HttpResult
 }
 
 export async function openYouTubeVideo(id:string,title?:string){
-  if(!validVideoId(id))return;
+  if(!YOUTUBE_INTEGRATION_ENABLED||!validVideoId(id))return;
   if(isNative){
     try{await square.officialVideo({id,title});return}catch{/* internal browser player fallback, never a silent external redirect */}
   }
   window.dispatchEvent(new CustomEvent('812:youtube',{detail:id}));
 }
 export async function openUrl(url: string) {
-  const video=youtubeVideoId(url);
+  const video=YOUTUBE_INTEGRATION_ENABLED?youtubeVideoId(url):null;
   if(video){await openYouTubeVideo(video);return}
   if (!/^https?:\/\//i.test(url)) return;
   if (isNative) {

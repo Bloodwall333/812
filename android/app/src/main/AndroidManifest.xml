@@ -38,7 +38,7 @@
 
         </activity>
 
-        <activity android:name=".YouTubePlayerActivity" android:exported="false"
+        <activity android:name=".YouTubePlayerActivity" android:exported="false" android:enabled="false"
             android:supportsPictureInPicture="true" android:resizeableActivity="true"
             android:theme="@style/AppTheme.NoActionBar"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />

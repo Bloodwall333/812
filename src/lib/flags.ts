@@ -1,8 +1,9 @@
 import {useSyncExternalStore} from 'react';
 import {edge,health} from './edge';
+import {YOUTUBE_INTEGRATION_ENABLED} from './features';
 const defaults={cinema:false,youtube:false,dev:true,kit_v2:true,calistenia:true,busca_universal:true};
 type Flags=typeof defaults;
-function clean(r:Partial<Flags>){const f={...defaults};for(const k of Object.keys(f) as (keyof Flags)[])f[k]=r?.[k]===true;return f}
+function clean(r:Partial<Flags>){const f={...defaults};for(const k of Object.keys(f) as (keyof Flags)[])f[k]=r?.[k]===true;f.youtube=YOUTUBE_INTEGRATION_ENABLED&&f.youtube;return f}
 const cacheKey='812.flags.last-good.v2';
 function cached():Flags{try{const v=localStorage.getItem(cacheKey);return v?clean({...defaults,...JSON.parse(v)}):defaults}catch{return defaults}}
 const goodKey='812.catalogue.verified';
@@ -16,6 +17,7 @@ function offlineFlags(){
 let state=globalThis.navigator?.onLine===false?offlineFlags():{...cached(),cinema:false,youtube:false};
 let pending:AbortController|undefined;
 export function cinemaAvailable(){return state.cinema}
+export function youtubeAvailable(){return state.youtube}
 
 async function verifyCinema(signal:AbortSignal){
 
@@ -35,7 +37,7 @@ export async function refreshFlags(){
   next=clean({...defaults,...r.flags,cinema:false,youtube:false});
   try{localStorage.setItem(cacheKey,JSON.stringify(next))}catch{/* storage unavailable */}
   if(r.flags.cinema===true&&h.ok&&h.tmdb)next.cinema=await verifyCinema(c.signal);
-  next.youtube=next.cinema&&h.yt;
+  next.youtube=YOUTUBE_INTEGRATION_ENABLED&&next.cinema&&h.yt;
   if(pending===c)try{
    if(next.cinema)localStorage.setItem(goodKey,JSON.stringify({at:Date.now(),flags:next}));
    else localStorage.removeItem(goodKey);

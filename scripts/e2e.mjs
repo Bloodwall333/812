@@ -422,25 +422,22 @@ try {
     await p.screenshot({path:'out/inicio-'+width+'.png'});
     await p.locator('.shortcut052').getByText('Cinema').click();
     await p.getByText('Ver detalhes',{exact:true}).waitFor();
-    for(const [i,name] of ['Filmes e séries','Minha lista','YouTube'].entries()){
+    for(const [i,name] of ['Filmes e séries','Minha lista'].entries()){
       const button=p.locator('.cineSegments button').nth(i);
       await button.click();
       check(name+' inteiro '+width,await button.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth&&el.getBoundingClientRect().left>=0));
       await p.waitForTimeout(220);
       await p.screenshot({path:'out/cinema-'+width+'-'+i+'.png'});
     }
-    const field=p.locator('.youtube-link-form').getByRole('textbox',{name:'Link do YouTube',exact:true});
-    await field.fill('https://example.org/video');
-    await p.locator('.youtube-link-form').getByRole('button',{name:'Abrir link',exact:true}).click();
-    check('Link inválido é recusado '+width,await p.locator('.youtube-link-form [role=alert]').isVisible());
-    await field.fill('https://youtu.be/M7lc1UVf-VE');
-    await p.locator('.youtube-link-form').getByRole('button',{name:'Abrir link',exact:true}).click();
-    const player=p.getByRole('dialog',{name:'Player do YouTube'});
-    await player.waitFor({timeout:5000});
-    check('Link abre o player interno correto '+width,(await player.locator('iframe').getAttribute('src'))?.includes('/embed/M7lc1UVf-VE'));
-    await player.getByRole('button',{name:'Voltar',exact:true}).click();
-    check('Retorno preserva o link '+width,await field.inputValue()==='https://youtu.be/M7lc1UVf-VE');
-    await p.screenshot({path:'out/cinema-link-'+width+'.png'});
+    check('YouTube suspenso no Cinema '+width,await p.locator('.cineSegments button').count()===2&&await p.locator('.youtube-link-form').count()===0&&await p.getByRole('dialog',{name:'Player do YouTube'}).count()===0);
+    check('Lista não expõe vídeos suspensos '+width,await p.locator('.cine').getByText('Vídeos salvos',{exact:true}).count()===0);
+    await p.locator('.cineSegments button').first().click();
+    await p.getByText('Ver detalhes',{exact:true}).waitFor();
+    await route('/tmdb/movie/9',{id:9,title:'Catálogo de teste',videos:{results:[{site:'YouTube',type:'Trailer',key:'M7lc1UVf-VE',iso_639_1:'pt'}]}});
+    await p.getByText('Ver detalhes',{exact:true}).click();
+    await p.locator('.detail-heading').waitFor();
+    check('Trailer suspenso nos detalhes '+width,await p.locator('.cine').getByRole('button',{name:'Ver trailer',exact:true}).count()===0);
+    await p.screenshot({path:'out/cinema-detalhes-'+width+'.png'});
     await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'treino'})));
     const controls=p.locator('#pane-treino .calistenia-tabs');
     await controls.waitFor({timeout:12000});

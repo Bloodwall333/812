@@ -39,12 +39,12 @@ export default function Cinema({active}:{active:boolean}){
  const [savedVideos,setSavedVideos]=useState<{id:string;title:string}[]>([]),[positions,setPositions]=useState<Record<string,number>>({});
  const [recent,setRecent]=useState<Video[]>([]),[problem,setProblem]=useState<EdgeError>(),[old,setOld]=useState(false);
  useEffect(()=>{
-  if(!active||!isNative)return;
+  if(!youtube||!active||!isNative)return;
   let live=true;
   const read=()=>void square.youtubeLibrary({ids:recent.map(v=>v.id)}).then(data=>{if(live){setSavedVideos(data.favorites);setPositions(data.positions)}}).catch(()=>{});
   read();const listener=NativeApp.addListener('resume',read);
   return()=>{live=false;void listener.then(x=>x.remove()).catch(()=>{})};
- },[active,recent]);
+ },[active,recent,youtube]);
  const [videoLink,setVideoLink]=useState(''),[linkError,setLinkError]=useState('');
  const reload=useRef<(i:number)=>void>(()=>{});
  const [tab,select]=useState('Cinema'),[shelf,setShelf]=useState<Row[]>([]),[query,type]=useState(''),[q,search]=useState(''),[busy,load]=useState(true),[error,fail]=useState(''),[current,show]=useState<Item>(),[detail,set]=useState<Details>(),[videos,watch]=useState<Video[]>([]),[list,save]=useState<Saved[]>([]),[retry,again]=useState(0);
@@ -127,7 +127,7 @@ export default function Cinema({active}:{active:boolean}){
  {tab==='YouTube'&&!current&&<form className="youtube-link-form" onSubmit={e=>{e.preventDefault();const value=videoLink.trim();if(!youtubeVideoId(value)){setLinkError('Insira um link de vídeo válido do YouTube.');return}setLinkError('');void openUrl(value)}}><label className="youtube-link-label" htmlFor="cinema-video-url">Link do YouTube</label><input id="cinema-video-url" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field" aria-label="Link do YouTube" placeholder="Cole o endereço do vídeo" value={videoLink} onChange={e=>setVideoLink(e.target.value)} maxLength={2048}/><button type="submit" className="pill">Abrir link</button>{linkError&&<p role="alert">{linkError}</p>}</form>}
  {busy?<DesignState kind="loading" compact/>:problem&&!old?<Failure error={problem} provider={tab==='YouTube'?'YouTube':'TMDB'} retry={()=>again(x=>x+1)}/>:error?<><DesignState kind="error" description={error}/><button className="pill" onClick={()=>again(x=>x+1)}>Tentar novamente</button></>:current&&detail&&parsed?<article>
  <div className="feature detail-feature"><SmartImage className="backdrop" kind="tmdb" path={detail.backdrop_path||detail.poster_path} size="w780" title={label(detail)} width={780} height={439} priority/><button className="cine-back pill" aria-label="Voltar" onClick={()=>open()}><ArrowLeft size={20}/></button></div><div className="detail-heading"><SmartImage kind="tmdb" path={detail.poster_path} size="w342" title={label(detail)} width={100} height={150} priority/><div><h1>{label(detail)}</h1><p>{[detail.release_date?.slice(0,4)||detail.first_air_date?.slice(0,4),detail.genres?.map(g=>g.name).slice(0,2).join(' · '),typeof detail.vote_average==='number'?'Nota '+detail.vote_average.toFixed(1).replace('.',','):null].filter(Boolean).join(' · ')}</p></div></div>
- <div className="vd-chips"><span className="pill" style={{background:badges[parsed.rating||''],color:['12','14'].includes(parsed.rating||'')?'black':'white'}}>{parsed.rating&&badges[parsed.rating]?parsed.rating:'Sem classificação BR'}</span>{parsed.trailer&&<button className="pill on" onClick={()=>openUrl(parsed.trailer)}>Ver trailer</button>}<button className="pill" onClick={()=>change(false,0,!!entry)}>{entry?'Remover da lista':'Quero ver'}</button><button className="pill" onClick={()=>change(true,entry?.score||0)}>Já vi</button></div>
+ <div className="vd-chips"><span className="pill" style={{background:badges[parsed.rating||''],color:['12','14'].includes(parsed.rating||'')?'black':'white'}}>{parsed.rating&&badges[parsed.rating]?parsed.rating:'Sem classificação BR'}</span>{youtube&&parsed.trailer&&<button className="pill on" onClick={()=>openUrl(parsed.trailer)}>Ver trailer</button>}<button className="pill" onClick={()=>change(false,0,!!entry)}>{entry?'Remover da lista':'Quero ver'}</button><button className="pill" onClick={()=>change(true,entry?.score||0)}>Já vi</button></div>
  {entry?.seen&&<div className="lbl">Minha nota <GlassSelect value={String(entry.score)} onChange={v=>change(true,+v)} options={Array.from({length:11},(_,n)=>({value:String(n),label:n?String(n):"Sem nota"}))}/></div>}
  <p>{detail.overview}</p><h2>Onde assistir no Brasil</h2>
  {parsed.provider?Object.entries(offers).map(([k,title])=>{const items=parsed.provider?.[k as keyof typeof offers];return items?.length?<section key={k}><h3>{title}</h3><div className="filmRail">{items.map(v=><button key={v.provider_id} disabled={!parsed.link} onClick={()=>openUrl(parsed.link)}><SmartImage kind="tmdb" path={v.logo_path} size="w92" title={v.provider_name} width={54} height={54}/></button>)}</div></section>:null}):<p>Sem oferta informada.</p>}
@@ -144,8 +144,8 @@ export default function Cinema({active}:{active:boolean}){
  const row={...hero,media_type:hero.media_type,score:0,seen:false};
  try{await movies.put(key(row),row);save(prev=>[row,...prev])}catch{fail('Falha ao salvar a lista.')}
  }}>{heroSaved?'Na lista':'Quero ver'}</button></div></div>}
- {tab==='Minha lista'&&savedVideos.length>0&&<section><h2>Vídeos salvos</h2><div className="videoGrid">{savedVideos.map(v=><button className="videoCard" key={v.id} onClick={()=>void openYouTubeVideo(v.id,v.title)}><div className="frame"><SmartImage kind="yt" path={v.id} title={v.title} width={320} height={180}/></div><b>{v.title}</b></button>)}</div></section>}
- {!rows.some(x=>x.items.length||x.pending||x.error)&&!(tab==='Minha lista'&&savedVideos.length)&&<DesignState kind="empty" title="Nenhum título encontrado"/>}
+ {youtube&&tab==='Minha lista'&&savedVideos.length>0&&<section><h2>Vídeos salvos</h2><div className="videoGrid">{savedVideos.map(v=><button className="videoCard" key={v.id} onClick={()=>void openYouTubeVideo(v.id,v.title)}><div className="frame"><SmartImage kind="yt" path={v.id} title={v.title} width={320} height={180}/></div><b>{v.title}</b></button>)}</div></section>}
+ {!rows.some(x=>x.items.length||x.pending||x.error)&&!(youtube&&tab==='Minha lista'&&savedVideos.length)&&<DesignState kind="empty" title="Nenhum título encontrado"/>}
  {rows.map((r,i)=>r.pending?<section key={r.name} aria-busy="true"><h2>{r.name}</h2><div className="filmRail placeholders"><i/><i/><i/></div></section>:r.error?<section key={r.name}><h2>{r.name}</h2><Failure provider="TMDB" error={r.error} retry={()=>reload.current(i)}/></section>:r.items.length?rail(r.name,r.items):null)}</>}
  </div></Screen>
 }

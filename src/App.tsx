@@ -1,4 +1,5 @@
 import {YouTubeBrowser} from './components/YouTubeBrowser';
+import {YOUTUBE_INTEGRATION_ENABLED} from './lib/features';
 import {cinemaAvailable,refreshFlags,useFlags} from './lib/flags';
 import {retiredRoute,restoreTab} from './lib/retiredRoutes';
 import { VersionNews } from './components/VersionNews';
@@ -356,7 +357,7 @@ export default function App() {
         <SocialBridge go={go} />
         {flags.busca_universal&&<Suspense fallback={null}><Universal go={go} settings={openSettings}/></Suspense>}
         <ErrorCenter />
-        <YouTubeBrowser />
+        {YOUTUBE_INTEGRATION_ENABLED&&<YouTubeBrowser />}
         {intro && <Intro onDone={endIntro} />}
     </OverlayProvider>
   );

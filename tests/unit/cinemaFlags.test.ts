@@ -1,5 +1,5 @@
 import {expect,it,vi,afterEach} from 'vitest';
-import {cinemaAvailable,refreshFlags} from '../../src/lib/flags';
+import {cinemaAvailable,youtubeAvailable,refreshFlags} from '../../src/lib/flags';
 afterEach(()=>vi.unstubAllGlobals());
 it('exige saúde e títulos mesmo com flag ativa ou cache positivo',async()=>{
  for(const [health,catalog,expected] of [
@@ -13,4 +13,11 @@ it('exige saúde e títulos mesmo com flag ativa ou cache positivo',async()=>{
   await refreshFlags();
   expect(cinemaAvailable()).toBe(expected);
  }
+});
+
+it('mantém a integração YouTube desativada mesmo com flags e API positivas',async()=>{
+ vi.stubGlobal('fetch',async(url:string)=>Response.json(url.endsWith('/flags')?{flags:{cinema:true,youtube:true}}:url.endsWith('/health')?{ok:true,service:'812-edge',tmdb:true,yt:true}:{results:[{id:1,title:'Teste'}]}));
+ await refreshFlags();
+ expect(cinemaAvailable()).toBe(true);
+ expect(youtubeAvailable()).toBe(false);
 });

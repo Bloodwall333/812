@@ -35,7 +35,7 @@ def capture(name):
     if not data.startswith(bytes.fromhex('89504e470d0a1a0a')):
         raise RuntimeError('Captura Android inválida')
     (captures/(name+'.png')).write_bytes(data)
-def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node_class=None,adjacent_edit=False):
+def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node_class=None,adjacent_edit=False,absent=()):
     print("Android: verificando",label,"em",activity,flush=True)
     deadline=time.monotonic()+60
     root=None
@@ -70,26 +70,13 @@ def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node
             dump_errors+=1
             print("Android: coleta XML indisponível ao buscar",label,"—",type(error).__name__,"tentativa",dump_errors,flush=True)
             continue
-        if label=="Reproduzindo" and activity=="YouTubePlayerActivity":
-            labels=[v.strip() for node in root.iter("node") for v in (node.get("text",""),node.get("content-desc","")) if v]
-            reason=next((v for v in labels if v.startswith("Reprodução indisponível (código")),None)
-            challenge=any("confirme que você não é um bot" in v.lower() or "confirmar que você não é um bot" in v.lower() for v in labels)
-            if challenge and reason in ("Reprodução indisponível (código 101)","Reprodução indisponível (código 150)"):
-                # Explicit upstream refusal, plus correct app error handling and visible official fallback.
-                # Not a successful playback assertion. Report it distinctly.
-                if "Abrir no YouTube" not in labels:
-                    raise AssertionError("Bloqueio do YouTube sem alternativa oficial visível")
-                capture("player-reproducao-recusada")
-                (captures/"player-reproducao-recusada.txt").write_text("\n".join(labels),encoding="utf-8")
-                print("Android: reprodução externa BLOQUEADA pelo YouTube; tratamento do erro confirmado.",flush=True)
-                return "blocked_external"
-            if reason and not challenge:
-                capture("player-reproducao-recusada")
-                (captures/"player-reproducao-recusada.txt").write_text("\n".join(labels),encoding="utf-8")
-                raise AssertionError("Falha de reprodução: "+reason)
         for node in root.iter("node"):
             values=(node.get("text",""),node.get("content-desc",""))
             if ((any(v.startswith(label) for v in values) if prefix else label in values) and (not enabled or node.get("enabled")=="true") and (node_class is None or node.get("class")==node_class)):
+                for forbidden in absent:
+                    if any(forbidden in (n.get("text",""),n.get("content-desc","")) for n in root.iter("node")):
+                        capture("falha")
+                        raise AssertionError("Funcionalidade suspensa ainda visível: "+forbidden)
                 if label=='Mostrar Intelligence': capture('inicio')
                 if tap:
                     def bounds(n):
@@ -129,49 +116,13 @@ adb("input","keyevent","4")
 find("Cinema",True)
 find("Ver detalhes")
 capture("cinema")
-# Real user interaction with the film detail and trailer; the player must be
-# the resumed Activity of the same installed APK (not Chrome or YouTube).
-find("Ver detalhes",True)
-find("Ver trailer",True)
-find("YouTube · Cinema",activity="YouTubePlayerActivity")
-capture("player-trailer")
+# Cinema remains functional; the suspended YouTube feature must not be exposed.
+find("Ver detalhes",True,absent=("YouTube",))
+find("Onde assistir no Brasil",absent=("Ver trailer","YouTube"))
+capture("cinema-detalhes")
 adb("input","keyevent","4")
-find("Ver trailer")
-adb("input","keyevent","4")
-find("Minha lista",True)
+find("Minha lista",True,absent=("YouTube",))
+find("Minha lista",absent=("YouTube","Vídeos salvos","Link do YouTube"))
 capture("lista")
-find("YouTube",True)
-time.sleep(5)
-capture("youtube")
-# Open a real catalogue card, then an explicit official YouTube URL through the
-# same production router as the trailer. No mock Activity or bypass of the player.
-find("Assistir vídeo:",True,prefix=True)
-find("YouTube · Cinema",activity="YouTubePlayerActivity")
-capture("player-video")
-adb("input","keyevent","4")
-find("Link do YouTube")
-find("Abrir link",True,adjacent_edit=True)
-adb("input","text","https://youtu.be/M7lc1UVf-VE")
-find("https://youtu.be/M7lc1UVf-VE",node_class="android.widget.EditText")
-find("Abrir link",True)
-find("YouTube · Cinema",activity="YouTubePlayerActivity")
-capture("player-link")
-# Exercise the real player. Only a documented refusal accompanied by an actual
-# provider login challenge and our official fallback is classified as external.
-find("Reproduzir",True,activity="YouTubePlayerActivity",enabled=True)
-playback=find("Reproduzindo",activity="YouTubePlayerActivity")
-if playback=="confirmed":
-    capture("player-reproduzindo")
-    (captures/"player-result.txt").write_text("REPRODUCAO_REAL_CONFIRMADA\n",encoding="utf-8")
-elif playback=="blocked_external":
-    find("Abrir no YouTube",activity="YouTubePlayerActivity")
-    (captures/"player-result.txt").write_text("REPRODUCAO_REAL_BLOQUEADA_PELO_YOUTUBE\nTESTE_EM_APARELHO_FISICO_PENDENTE\n",encoding="utf-8")
-    print("::warning::YouTube exigiu login no emulador; reprodução real NÃO validada. Abertura e tratamento da recusa foram validados.",flush=True)
-else:
-    raise AssertionError("Resultado de reprodução desconhecido")
-(captures/"player-native.txt").write_bytes(sp.check_output(["adb","logcat","-d","-s","812Player:I"],timeout=15))
-adb("input","keyevent","4")
-find("Abrir link")
-find("https://youtu.be/M7lc1UVf-VE",node_class="android.widget.EditText")
-print("Android OK: vídeo, trailer e link mantiveram o aplicativo em primeiro plano; retorno confirmado. Reprodução externa: "+playback,flush=True)
+print("Android OK: Cinema, detalhes e lista; integração YouTube temporariamente desativada.",flush=True)
 PY
