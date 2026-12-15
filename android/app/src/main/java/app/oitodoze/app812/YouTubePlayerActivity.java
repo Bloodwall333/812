@@ -1,6 +1,12 @@
 package app.oitodoze.app812;
 
 import android.content.Intent;
+import android.app.PictureInPictureParams;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.os.Build;
+import android.os.PowerManager;
+import android.util.Rational;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
@@ -37,9 +43,15 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
     private String videoTitle;
     private int lastPosition=-1;
     private int originalOrientation;
+    private boolean videoPlaying;
+    private boolean stopped;
+    private boolean resumed;
+    private boolean pipAvailable(){return Build.VERSION.SDK_INT>=26&&getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);}
+    private boolean inPip(){return Build.VERSION.SDK_INT>=26&&isInPictureInPictureMode();}
+    private boolean interactive(){PowerManager power=(PowerManager)getSystemService(POWER_SERVICE);return power!=null&&power.isInteractive();}
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable sample = new Runnable() {
-        @Override public void run() { savePosition(false); handler.postDelayed(this, 5000); }
+        @Override public void run() { savePosition(false); handler.postDelayed(this, 1000); }
     };
 
     @Override protected void onCreate(Bundle state) {
@@ -77,10 +89,11 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
                 if(request.hasGesture()&&"app812-player".equals(url.getScheme())) {
                     String action=url.getHost();
                     if("back".equals(action)) finish();
-                    else if("share".equals(action)) share();
-                    else if("external".equals(action)) external();
-                    else if("favorite".equals(action)) favorite();
+                    else if("share".equals(action)) withCurrent(this::share);
+                    else if("external".equals(action)) withCurrent(this::external);
+                    else if("favorite".equals(action)) withCurrent(this::favorite);
                     else if("play".equals(action)) play(url.getQueryParameter("id"));
+                    else if("pip".equals(action)) enterPip();
                     else if("link".equals(action)) link(url.getQueryParameter("url"));
                 }
                 return true; // No remote top-level navigation in the isolated WebView.
@@ -120,7 +133,7 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
             lastPosition=position;
             boolean favorite=getSharedPreferences("youtube-favorites",MODE_PRIVATE).contains(videoId);
             String html=new String(out.toByteArray(),StandardCharsets.UTF_8).replace("__VIDEO_ID__",videoId)
-                    .replace("__START__",String.valueOf(position)).replace("__FAVORITE__",String.valueOf(favorite)).replace("__TITLE__",TextUtils.htmlEncode(title));
+                    .replace("__PIP_AVAILABLE__",String.valueOf(pipAvailable())).replace("__START__",String.valueOf(position)).replace("__FAVORITE__",String.valueOf(favorite)).replace("__TITLE__",TextUtils.htmlEncode(title));
             // The app identifier as HTTPS base URL supplies the official YouTube Referer.
             web.loadDataWithBaseURL("https://"+getPackageName()+"/",html,"text/html","UTF-8",null);
         }catch(Exception unavailable){
@@ -138,14 +151,43 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
         WebChromeClient.CustomViewCallback callback=fullCallback;fullCallback=null;
         if(callback!=null)callback.onCustomViewHidden();
     }
+    private void acceptState(String value){
+        try{
+            org.json.JSONObject state=new org.json.JSONObject(value);
+            String id=state.optString("id");
+            if(!id.matches("[A-Za-z0-9_-]{11}"))return;
+            if(!id.equals(videoId)){videoId=id;lastPosition=-1;}
+            String title=state.optString("title","Vídeo do YouTube");
+            videoTitle=title.length()>300?title.substring(0,300):title;
+            videoPlaying=state.optBoolean("playing")&&state.optBoolean("visible")&&!stopped;
+            double seconds=state.optDouble("position",Double.NaN);
+            if(Double.isFinite(seconds)&&seconds>=0&&seconds<=86400&&(int)seconds!=lastPosition){
+                lastPosition=(int)seconds;
+                getSharedPreferences("youtube-resume",MODE_PRIVATE).edit().putInt(id,lastPosition).apply();
+            }
+        }catch(Exception ignored){videoPlaying=false;}
+    }
+    private void withCurrent(Runnable action){
+        if(web==null)return;
+        web.evaluateJavascript("typeof playerSnapshot==='function'?playerSnapshot():null",value->{acceptState(value);if(!isFinishing())action.run();});
+    }
     private void savePosition(boolean pause){
-        if(web==null||videoId==null)return;
-        web.evaluateJavascript(pause?"typeof pauseAndPosition==='function'?pauseAndPosition():null":"typeof currentPosition==='function'?currentPosition():null",value->{
-            try{
-                double seconds=Double.parseDouble(value);
-                if(Double.isFinite(seconds)&&seconds>=0&&seconds<=86400&&(int)seconds!=lastPosition){lastPosition=(int)seconds;getSharedPreferences("youtube-resume",MODE_PRIVATE).edit().putInt(videoId,lastPosition).apply();}
-            }catch(Exception ignored){}
-        });
+        if(web==null)return;
+        web.evaluateJavascript(pause?"typeof pauseAndSnapshot==='function'?pauseAndSnapshot():null":"typeof playerSnapshot==='function'?playerSnapshot():null",this::acceptState);
+    }
+    private void enterPip(){
+        if(!pipAvailable()||!resumed||!interactive()||!videoPlaying||inPip()||isFinishing())return;
+        // Only the visible official player, never a hidden audio service.
+        try{
+            if(full!=null)exitFull();
+            enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new Rational(16,9)).build());
+        }catch(IllegalStateException|IllegalArgumentException ignored){}
+    }
+    @Override protected void onUserLeaveHint(){super.onUserLeaveHint();enterPip();}
+    @Override public void onPictureInPictureModeChanged(boolean active,Configuration config){
+        super.onPictureInPictureModeChanged(active,config);
+        if(web!=null)web.evaluateJavascript("typeof setMiniPlayer==='function'&&setMiniPlayer("+active+")",null);
+        if(!active&&!resumed)savePosition(true);
     }
     private void favorite(){
         android.content.SharedPreferences prefs=getSharedPreferences("youtube-favorites",MODE_PRIVATE);
@@ -179,13 +221,17 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/watch?v="+videoId)));}
         catch(Exception ignored){Toast.makeText(this,"YouTube indisponível.",Toast.LENGTH_SHORT).show();}
     }
-    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();handler.removeCallbacks(sample);handler.postDelayed(sample,5000);}
+    @Override protected void onResume(){super.onResume();stopped=false;resumed=true;if(web!=null)web.onResume();handler.removeCallbacks(sample);handler.postDelayed(sample,1000);}
     @Override protected void onPause(){
-        handler.removeCallbacks(sample);
-        // YouTube disallows hidden/background playback; pause on lock or when leaving the player.
-        savePosition(true);
-        if(web!=null)web.onPause();
+        resumed=false;
+        // PiP remains visible. Locking the screen or hiding the player pauses it.
+        if(!inPip()||!interactive()){handler.removeCallbacks(sample);savePosition(true);if(web!=null)web.onPause();}
         super.onPause();
+    }
+    @Override protected void onStop(){
+        stopped=true;videoPlaying=false;handler.removeCallbacks(sample);
+        savePosition(true);if(web!=null)web.onPause();
+        super.onStop();
     }
     @Override protected void onDestroy(){
         handler.removeCallbacks(sample);
