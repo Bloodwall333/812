@@ -136,6 +136,13 @@ jobs:
           npx playwright install --with-deps chromium > /dev/null
           npm run e2e
 
+      - name: Capturas web em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: falha-web-${{ github.run_id }}
+          path: out/*.png
+          if-no-files-found: ignore
       - name: Capacitor sync
         run: npx cap sync android
 

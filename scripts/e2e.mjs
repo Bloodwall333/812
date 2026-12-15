@@ -429,7 +429,8 @@ try {
       await controls.getByText(name,{exact:true}).click();
       await p.waitForTimeout(350);
       if(name!=='Treinar')check('Sem botão flutuante em '+name+' '+width,!await p.locator('.dock-fab').isVisible());
-      check('Abas de treino inteiras '+width,await controls.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      const dimensions=await controls.evaluate(el=>[el.scrollWidth,el.clientWidth,...Array.from(el.children).map(b=>b.scrollWidth-b.clientWidth)]);
+      check('Abas de treino inteiras '+width,dimensions[0]<=dimensions[1]+1&&dimensions.slice(2).every(n=>n<=1),JSON.stringify(dimensions));
       await p.screenshot({path:'out/treino-'+width+'-'+name+'.png'});
     }
     await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'home'})));
@@ -437,6 +438,9 @@ try {
     await p.waitForTimeout(700);
     await p.locator('.serviceStatus').getByText('Status dos serviços',{exact:true}).click();
     await p.locator('.serviceStatus').getByRole('button',{name:'Verificar agora',exact:true}).click();
+    await p.waitForTimeout(1500);
+    console.log('Status do painel',await p.locator('.serviceStatus').allInnerTexts(),errors.slice(-2));
+    await p.screenshot({path:'out/painel-'+width+'.png'});
     await p.locator('.serviceStatus').getByText('Atualizações (GitHub)',{exact:true}).waitFor();
     await p.getByText('Servidor 812-edge',{exact:true}).waitFor();
     await p.getByText('Servidor 812-edge',{exact:true}).scrollIntoViewIfNeeded();

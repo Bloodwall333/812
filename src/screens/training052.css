@@ -14,9 +14,9 @@
 #pane-treino .training-section{border:none;border-radius:0;background:transparent}
 #pane-treino .calistenia-content{padding-inline:0}
 #pane-treino .calistenia-tabs{top:var(--header-h);background:#000;overflow:visible;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px 0;box-shadow:0 -2px #000}
-#pane-treino .calistenia-tabs:before{content:'';position:absolute;inset:-2px 0 0;background:black;box-shadow:0 0 0 100vw black;clip-path:inset(0 -100vw);z-index:-1}
-#pane-treino .calistenia-tabs:after{content:'';position:absolute;inset:100% 0 auto;height:16px;background:linear-gradient(#000,transparent);pointer-events:none}
-#pane-treino .calistenia-tabs .pill{min-width:0;padding-inline:2px;font-size:clamp(12px,3.5vw,15px)}
+#pane-treino .calistenia-tabs{width:100%;min-width:0;box-sizing:border-box;box-shadow:0 -2px black,0 0 0 100vw black;clip-path:inset(-2px -100vw 0)}
+#pane-treino .calistenia-tabs+.training-history{scroll-margin-top:calc(var(--header-h) + 64px)}
+#pane-treino .calistenia-tabs .pill{width:100%;max-width:100%;box-sizing:border-box;min-width:0;padding-inline:2px;font-size:clamp(12px,3.5vw,15px)}
 body:has(#pane-treino[aria-hidden=false] :is([data-section=skills],[data-section=biblioteca])) .dock-fab{display:none}
 .pathCard{padding:8px 14px;border-radius:18px}
 .pathToggle{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;font-weight:650}
