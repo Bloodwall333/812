@@ -10,7 +10,7 @@ binding = "EDGE_KV"
 id = "17097b1019f9418089410ce33fcbf6fe"
 
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/30 * * * *"]
 
 [observability]
 enabled = false

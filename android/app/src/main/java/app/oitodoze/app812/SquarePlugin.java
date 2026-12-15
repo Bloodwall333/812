@@ -20,6 +20,24 @@ public class SquarePlugin extends Plugin {
         });
     }
 
+    @PluginMethod public void officialVideo(PluginCall call) {
+        String id = call.getString("id");
+        if (id == null || !id.matches("[a-zA-Z0-9_-]{11}")) {
+            call.reject("Vídeo inválido");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                Intent video = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:" + id));
+                video.setPackage("com.google.android.youtube");
+                getActivity().startActivity(video);
+                call.resolve();
+            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                call.reject("Aplicativo do YouTube indisponível");
+            }
+        });
+    }
+
     @PluginMethod public void videos(PluginCall call) {
         String id = call.getString("video");
         if (id != null && !id.matches("[a-zA-Z0-9_-]{11}")) {

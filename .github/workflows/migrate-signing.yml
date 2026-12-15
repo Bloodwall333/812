@@ -1,0 +1,32 @@
+name: Migrar assinatura oficial uma vez
+on: workflow_dispatch
+permissions: {}
+concurrency: assinatura-oficial
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/claude/pensive-edison-hvky3q' && github.repository == 'Bloodwall333/812' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.812-signing
+          key: 812-signing-v2
+          fail-on-cache-miss: true
+      - name: Validar o certificado e cadastrar os quatro secrets
+        env:
+          GH_TOKEN: ${{ secrets.SIGNING_MIGRATION_TOKEN }}
+        run: |
+          set +x
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "::error::Permissão temporária de escrita de Secrets ausente"; exit 1; }
+          cd "$HOME/.812-signing"
+          test "$(keytool -exportcert -alias app812 -keystore release.jks -storepass:file pass 2>/dev/null | sha256sum | cut -d' ' -f1)" = "2c562f3b78c4dcdbf12bda358e1b2e9cdfddd80bba7a177b2a4e144ce4c82c84"
+          existing="$(gh secret list --repo "$GITHUB_REPOSITORY" --json name --jq '.[].name')"
+          if grep -Eq '^(KEYSTORE_B64|KEYSTORE_PASSWORD|KEY_ALIAS|KEY_PASSWORD)$' <<< "$existing"; then echo "::error::Assinatura já cadastrada ou incompleta. Nenhum valor substituído."; exit 1; fi
+          printf '%s' app812 | gh secret set KEY_ALIAS --repo "$GITHUB_REPOSITORY"
+          for name in KEY_PASSWORD KEYSTORE_PASSWORD; do
+            gh secret set "$name" --repo "$GITHUB_REPOSITORY" < pass
+          done
+          base64 -w0 release.jks | gh secret set KEYSTORE_B64 --repo "$GITHUB_REPOSITORY"
+      - if: always()
+        run: rm -f "$HOME/.812-signing/release.jks" "$HOME/.812-signing/pass"

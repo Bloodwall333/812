@@ -31,8 +31,8 @@ env:
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integracao-052' && github.event.pull_request.base.ref == 'claude/pensive-edison-hvky3q')
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integracao-055' && github.event.pull_request.base.ref == 'claude/pensive-edison-hvky3q')
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -133,9 +133,19 @@ jobs:
       # A failure here stops the build, so a broken version never reaches the phone.
       - name: Testes ponta a ponta (Chromium)
         run: |
-          npx playwright install --with-deps chromium > /dev/null
+          npx playwright install chromium > /dev/null || npx playwright install --with-deps chromium
+          if ! node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(()=>process.exit(1))"; then
+            npx playwright install-deps chromium
+          fi
           npm run e2e
 
+      - name: Capturas web em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: falha-web-${{ github.run_id }}
+          path: out/*.png
+          if-no-files-found: ignore
       - name: Capacitor sync
         run: npx cap sync android
 
@@ -157,6 +167,8 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set +x
           set -euo pipefail
@@ -172,10 +184,12 @@ jobs:
             exit 1
           fi
           echo "source=$SRC" >> "$GITHUB_OUTPUT"
-          CERT=$(keytool -exportcert -alias app812 -keystore "$K/release.jks" -storepass:file "$K/pass" 2>/dev/null | sha256sum | cut -d' ' -f1)
+          ALIAS="${KEY_ALIAS:-app812}"
+          if [ "$SRC" = cache ]; then ALIAS=app812; unset KEY_PASSWORD; fi
+          CERT=$(keytool -exportcert -alias "$ALIAS" -keystore "$K/release.jks" -storepass:file "$K/pass" 2>/dev/null | sha256sum | cut -d' ' -f1)
           test "$CERT" = "$SIGNING_CERT_SHA256" || { echo "::error::Chave divergente do certificado oficial. Compilação interrompida."; exit 1; }
           P="$(cat "$K/pass")"
-          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=app812\nkeyPassword=%s\n' "$K/release.jks" "$P" "$P" > android/keystore.properties
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$K/release.jks" "$P" "$ALIAS" "${KEY_PASSWORD:-$P}" > android/keystore.properties
 
       - name: Compilar APK release
         working-directory: android
@@ -249,10 +263,23 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          # Current emulator backend; avoid deprecated indirect SwiftShader and Vulkan on headless CI.
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
 
+      - name: Guardar capturas do Android
+        if: always() && steps.launch.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas-${{ steps.ver.outputs.version }}-${{ github.run_number }}
+          path: |
+            android-captures/*.png
+            android-captures/*.txt
+            out/*.png
+          if-no-files-found: error
+
       - name: Validar serviços e flags em produção
-        run: node scripts/check-edge.mjs || echo "::warning::812-edge indisponível"
+        run: node scripts/check-edge.mjs
 
       - name: Tag ainda livre?
         id: tagfree

@@ -1,3 +1,4 @@
+import {resuming} from './resume';
 /**
  * Error capture for everyone who runs the app. Catches crashes (window errors, unhandled promise
  * rejections, React render failures), freezes (long main-thread tasks, stalled frames) and slow or
@@ -198,7 +199,7 @@ function watchFreezes() {
   let lastFreeze = 0;
   const freeze = (ms: number, how: string) => {
     // the first seconds parse and lay out lazy screens: only freezes after that are worth a report
-    if (document.visibilityState !== 'visible' || performance.now() < 10_000 || Date.now() - lastFreeze < 60_000) return;
+    if (ms<3000 || resuming() || document.visibilityState !== 'visible' || performance.now() < 10_000 || Date.now() - lastFreeze < 60_000) return;
     lastFreeze = Date.now();
     report('freeze', `interface parada por ${ms} ms`, { ms, detectedBy: how }, 'minor');
   };

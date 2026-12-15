@@ -23,7 +23,7 @@ async def heartbeat():
             body = json.dumps(dict(uptime=int(time.monotonic()-started),memory=memory,version="1.0"))
             sig = hmac.new(secret, f"{bot}.{stamp}.{body}".encode(), hashlib.sha256).hexdigest()
             try:
-                await client.post("https://812-edge.kenedyreichskonkordat.workers.dev/hb/"+bot,
+                await client.post("https://812-edge.inluvianna812.workers.dev/hb/"+bot,
                     content=body, headers={"X-812-Time":stamp,"X-812-Signature":sig})
             except httpx.HTTPError:
                 pass
@@ -39,7 +39,7 @@ async function heartbeat(){
  const stamp=String(Math.floor(Date.now()/1000))
  const body=JSON.stringify({version:'1.0',uptime:process.uptime(),memory:process.memoryUsage().rss/1048576})
  const signature=createHmac('sha256',key).update(bot+'.'+stamp+'.'+body).digest('hex')
- await fetch('https://812-edge.kenedyreichskonkordat.workers.dev/hb/'+bot,{method:'POST',body,signal:AbortSignal.timeout(8000),headers:{'X-812-Time':stamp,'X-812-Signature':signature}}).catch(()=>{})
+ await fetch('https://812-edge.inluvianna812.workers.dev/hb/'+bot,{method:'POST',body,signal:AbortSignal.timeout(8000),headers:{'X-812-Time':stamp,'X-812-Signature':signature}}).catch(()=>{})
 }
 void heartbeat()
 setInterval(heartbeat,60000)

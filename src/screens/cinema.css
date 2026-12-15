@@ -3,3 +3,11 @@
 .feature .backdrop{position:absolute;inset:0;object-fit:cover;width:100%;height:100%;z-index:-2}.cine .feature:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 35%,#000c);z-index:-1}.filmlogo{max-width:84%;max-height:37%;object-fit:contain}
 .filmRail{display:flex;gap:12px;overflow:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.filmRail>*{flex:none;scroll-snap-align:start;text-align:left;max-width:133px}.filmRail img,.frame img{border-radius:16px;object-fit:cover;background:var(--ds-surface)}.cine b,.filmRail small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;margin-top:5px}.filmRail small{color:var(--label2)}
 .videoGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:18px}.videoGrid button{text-align:left}.frame{position:relative;aspect-ratio:16/9}.frame img{width:100%;height:100%}.frame small{position:absolute;bottom:8px;right:8px;padding:3px 6px;background:#000c;border-radius:8px}.shorts .frame{aspect-ratio:9/16}.cine .channel{border-radius:50%;width:28px;height:28px;margin-right:8px;vertical-align:middle}
+
+.cineSegments{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;background:#19191b;padding:3px;border-radius:18px}
+.cineSegments .vd-chip{margin:0;min-width:0;width:100%;min-height:48px;white-space:normal;line-height:1.2;font-size:clamp(11px,3vw,14px);padding:3px}
+.cine .feature.cineHero{flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:12px;padding:16px}
+.cine .heroActions,.cine .vd-chips{display:flex;flex-wrap:wrap;gap:6px}
+.cine .heroActions button{min-height:48px}
+.cine .placeholders i{flex:none;width:133px;aspect-ratio:2/3;border-radius:14px;background:linear-gradient(135deg,#222,#141414)}
+.cine{padding-bottom:calc(var(--dock-h,76px) + 24px + env(safe-area-inset-bottom))}
