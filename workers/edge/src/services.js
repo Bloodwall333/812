@@ -77,8 +77,26 @@ export async function service(req,env){
   return reply(rows);
  }
  if(p==='/gh/repos'){
-  const rows=await github('/users/Bloodwall333/repos?type=owner&sort=pushed&per_page=100');
-  return reply(rows.filter(r=>!r.private).map(({name,default_branch,pushed_at})=>({name,default_branch,pushed_at})));
+  // This public Worker has no user authentication. Never expose private repository metadata.
+  const rows=[];
+  for(let page=1;page<=10;page++){
+   const result=await upstream(gh+'/users/Bloodwall333/repos?type=owner&sort=pushed&per_page=100&page='+page,300);
+   if(!Array.isArray(result))break;
+   rows.push(...result.filter(r=>r.private===false).map(({name,full_name,default_branch,pushed_at,description,language,stargazers_count,fork,archived,owner})=>({name,full_name,default_branch,pushed_at,description,language,stars:stargazers_count,fork,archived,avatar:owner?.avatar_url})));
+   if(result.length<100)break;
+  }
+  return reply(rows);
+ }
+ if(p==='/gh/repo'){
+  const full=q.get('full')||'';
+  if(!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(full)||full.split('/').some(x=>x==='.'||x==='..'))return reply({},400);
+  const path='/repos/'+full;
+  // Intentionally no GH_TOKEN: public browsing must not grant access to private repositories.
+  const meta=await upstream(gh+path,300);
+  if(meta.private!==false)return reply({},404);
+  const languages=await upstream(gh+path+'/languages',300).catch(()=>({}));
+  const {full_name,description,language,stargazers_count,forks_count,open_issues_count,default_branch,pushed_at,topics,fork,archived}=meta;
+  return reply({full_name,description,language,stars:stargazers_count,forks:forks_count,issues:open_issues_count,default_branch,pushed_at,topics,fork,archived,languages});
  }
  if(p==='/gh/releases'){
   const rel=await github('/repos/Bloodwall333/812/releases?per_page=30');

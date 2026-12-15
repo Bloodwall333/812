@@ -3,7 +3,7 @@ import {imageSources,imageKind,rememberDirectFailure,imageDiagnostic,type ImageK
 import './smartImage.css';
 type Props={kind?:ImageKind;path?:string;src?:string;size?:string;title?:string;width:number;height:number;className?:string;priority?:boolean;circle?:boolean;logo?:boolean;style?:CSSProperties};
 export function SmartImage(props:Props){
- const {kind,path,width,height,size,src}=props;
+ const {kind,path,size,src}=props;
  const resolved=kind?{kind,path:path||'',width:size}:imageKind(src||'');
  return <Attempt key={[resolved.kind,resolved.path,resolved.width].join(':')} {...props} kind={resolved.kind} path={resolved.path} size={resolved.width||size}/>;
 }

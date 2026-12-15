@@ -98,3 +98,5 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 
 - PARCIAL · Proxy de imagens ligado ao roteador, cache TMDB de sete dias, validação de formato e tamanho, componente de fallback no Cinema/YouTube e testes unitários adicionados. Diagnóstico real no aparelho e no emulador, demais telas, srcset, cache do catálogo e validação visual ainda pendentes.
 - NÃO FEITO · Publicação assinada, validação do CI e seções Dev: pendentes.
+
+- PARCIAL · Dev: paginação de repositórios públicos, busca e filtros, estados traduzidos, detalhe interno com metadados e linguagens, chips roláveis e sinal dos bots traduzido. Repositórios privados não são expostos por este Worker sem autenticação de usuário; adicionar autenticação é pré-requisito. Sete abas, virtualização, biblioteca, telemetria e validação ainda pendentes.
