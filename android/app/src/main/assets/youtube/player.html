@@ -58,7 +58,7 @@ h1{font-size:20px;line-height:1.3;margin:15px 0 4px;font-weight:660;letter-spaci
 <script>
 let player,playing=false;
 const state=document.getElementById('state'),toggle=document.getElementById('toggle');
-let ready=false,dragging=false,mini=false,nextVideo=null;
+let ready=false,dragging=false,mini=false,nextVideo=null,playbackError=null;
 const seenIds=new Set();
 const progress=document.getElementById('progress');
 function clock(n){n=Math.max(0,Math.floor(Number(n)||0));return (n>=3600?Math.floor(n/3600)+':':'')+String(Math.floor(n/60)%60).padStart(n>=3600?2:1,'0')+':'+String(n%60).padStart(2,'0')}
@@ -80,11 +80,11 @@ window.setMiniPlayer=value=>{mini=value;document.body.classList.toggle('mini-pla
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&ready)player.pauseVideo()});
 window.addEventListener('resize',()=>{if(mini&&!playerVisible()&&ready)player.pauseVideo()});
 window.onYouTubeIframeAPIReady=()=>{
- player=new YT.Player('yt-frame',{events:{onReady:()=>{ready=true;state.textContent='Pronto para reproduzir';for(const id of ['rewind','toggle','forward','progress'])document.getElementById(id).disabled=false;speedOptions();refreshProgress()},
+ player=new YT.Player('yt-frame',{events:{onReady:()=>{if(playbackError!==null)return;ready=true;state.textContent='Pronto para reproduzir';for(const id of ['rewind','toggle','forward','progress'])document.getElementById(id).disabled=false;speedOptions();refreshProgress()},
  onPlaybackRateChange:()=>{if(ready)speedOptions()},
- onAutoplayBlocked:()=>{state.textContent='Toque em Reproduzir para continuar.'},
- onStateChange:e=>{playing=e.data===YT.PlayerState.PLAYING;toggle.setAttribute('aria-label',playing?'Pausar':'Reproduzir');toggle.innerHTML=playing?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path class=\"filled\" d=\"M8 5h3v14H8zm5 0h3v14h-3z\"/></svg>":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path class=\"filled\" d=\"m9 5 11 7-11 7z\"/></svg>";state.textContent=playing?'Reproduzindo':e.data===YT.PlayerState.BUFFERING?'Carregando…':e.data===YT.PlayerState.ENDED?'Reprodução concluída':'Pausado';if(e.data===YT.PlayerState.ENDED)void advanceNext()},
- onError:e=>{ready=false;for(const id of ['rewind','toggle','forward','progress'])document.getElementById(id).disabled=true;document.getElementById('speeds').replaceChildren();speedPanel.hidden=true;speedTrigger.disabled=true;state.textContent='Vídeo indisponível';document.getElementById('error').hidden=false;const restricted=[101,150].includes(e.data);document.getElementById('message').textContent=restricted?'O dono deste vídeo não permite assistir fora do YouTube.':e.data===153?'O YouTube não reconheceu a identificação do player.':'Não foi possível reproduzir este vídeo agora.';document.getElementById('external').hidden=!restricted;}}});
+ onAutoplayBlocked:()=>{if(playbackError!==null)return;state.textContent='Toque em Reproduzir para continuar.'},
+ onStateChange:e=>{if(playbackError!==null)return;playing=e.data===YT.PlayerState.PLAYING;toggle.setAttribute('aria-label',playing?'Pausar':'Reproduzir');toggle.innerHTML=playing?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path class=\"filled\" d=\"M8 5h3v14H8zm5 0h3v14h-3z\"/></svg>":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path class=\"filled\" d=\"m9 5 11 7-11 7z\"/></svg>";state.textContent=playing?'Reproduzindo':e.data===YT.PlayerState.BUFFERING?'Carregando…':e.data===YT.PlayerState.ENDED?'Reprodução concluída':'Pausado';if(e.data===YT.PlayerState.ENDED)void advanceNext()},
+ onError:e=>{playbackError=Number(e.data);ready=false;playing=false;dragging=false;for(const id of ['rewind','toggle','forward','progress'])document.getElementById(id).disabled=true;document.getElementById('speeds').replaceChildren();speedPanel.hidden=true;speedTrigger.disabled=true;state.textContent='Reprodução indisponível (código '+playbackError+')';toggle.setAttribute('aria-label','Reproduzir');document.getElementById('error').hidden=false;const restricted=[101,150].includes(playbackError);document.getElementById('message').textContent=restricted?'O YouTube não autorizou a reprodução incorporada deste vídeo. Caso solicite login, use o serviço oficial.':playbackError===153?'O YouTube não reconheceu a identificação do player.':playbackError===100?'Vídeo indisponível ou privado.':'Não foi possível reproduzir este vídeo agora.';document.getElementById('external').hidden=!restricted;}}});
 };
 toggle.onclick=()=>{if(ready){if(playing)player.pauseVideo();else player.playVideo()}};
 function seek(delta){if(ready)player.seekTo(Math.max(0,Math.min(player.getDuration()||Infinity,player.getCurrentTime()+delta)),true)}
@@ -107,7 +107,7 @@ async function advanceNext(){
  const next=nextVideo;nextVideo=null;seenIds.add(VIDEO_ID);
  VIDEO_ID=next.id;
  document.querySelector('h1').textContent=next.title;
- document.getElementById('error').hidden=true;window.setFavorite(false);
+ playbackError=null;document.getElementById('error').hidden=true;window.setFavorite(false);
  byId('description').replaceChildren();byId('description').hidden=true;byId('desc-toggle').hidden=true;byId('chapters').replaceChildren();byId('comments').replaceChildren();byId('comments-load').hidden=false;commentsPage='';
  byId('uploads').replaceChildren();uploads='';uploadsPage='';byId('uploads-load').hidden=true;
  byId('next-status').textContent='Próximo vídeo';player.loadVideoById(VIDEO_ID);void metadata();

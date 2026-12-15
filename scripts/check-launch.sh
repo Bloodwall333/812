@@ -69,6 +69,14 @@ def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node
             dump_errors+=1
             print("Android: coleta XML indisponível ao buscar",label,"—",type(error).__name__,"tentativa",dump_errors,flush=True)
             continue
+        if label=="Reproduzindo" and activity=="YouTubePlayerActivity":
+            labels=[v.strip() for node in root.iter("node") for v in (node.get("text",""),node.get("content-desc","")) if v]
+            reason=next((v for v in labels if v.startswith("Reprodução indisponível (código")),None)
+            challenge=any("confirme que você não é um bot" in v.lower() or "confirmar que você não é um bot" in v.lower() for v in labels)
+            if reason or challenge:
+                capture("player-reproducao-recusada")
+                (captures/"player-reproducao-recusada.txt").write_text("\n".join(labels),encoding="utf-8")
+                raise AssertionError("YouTube não autorizou a reprodução real: "+("verificação de login/antibot exibida" if challenge else reason))
         for node in root.iter("node"):
             values=(node.get("text",""),node.get("content-desc",""))
             if ((any(v.startswith(label) for v in values) if prefix else label in values) and (not enabled or node.get("enabled")=="true") and (node_class is None or node.get("class")==node_class)):
