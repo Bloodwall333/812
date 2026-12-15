@@ -1,4 +1,5 @@
-export const EDGE_URL='https://812-edge.inluvianna812.workers.dev';
+import config from '../../config/edge.json' with {type:'json'};
+export const EDGE_URL=config.url;
 export async function edge<T>(path:string,signal?:AbortSignal):Promise<T>{
  if(!/^\/[a-z]/.test(path))throw Error('Rota inválida');
  const c=new AbortController(),stop=()=>c.abort(),timer=setTimeout(stop,4000);

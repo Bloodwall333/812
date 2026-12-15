@@ -1,3 +1,4 @@
+import config from '../config/edge.json' with {type:'json'};
 import { forbidden } from './check-i18n.mjs';
 import { LANGUAGE_KEY } from '../src/lib/languageKey.ts';
 // End-to-end smoke test of the built web app (dist/) in Chromium. Fails the CI build on any
@@ -301,7 +302,7 @@ try {
   await p.context().close();
 
   p=await page();
-  await p.route('https://812-edge.inluvianna812.workers.dev/flags',r=>r.fulfill({json:{flags:{cinema:false,dev:false,kit_v2:true,calistenia:true,busca_universal:true}}}));
+  await p.route(config.url+'/flags',r=>r.fulfill({json:{flags:{cinema:false,dev:false,kit_v2:true,calistenia:true,busca_universal:true}}}));
   await p.goto(url);
   await p.waitForTimeout(1300);
   await enter(p);
@@ -342,9 +343,9 @@ try {
   await p.context().close();
 
   p=await page({hasTouch:true});
-  await p.route('https://812-edge.inluvianna812.workers.dev/health',r=>r.fulfill({json:{ok:true}}));
-  await p.route('https://812-edge.inluvianna812.workers.dev/tmdb/trending',r=>r.fulfill({json:{results:[{id:1,title:'Filme de teste'}]}}));
-  await p.route('https://812-edge.inluvianna812.workers.dev/flags',r=>r.fulfill({json:{flags:{cinema:true,kit_v2:true,calistenia:true,dev:true,busca_universal:true}}}));
+  await p.route(config.url+'/health',r=>r.fulfill({json:{ok:true}}));
+  await p.route(config.url+'/tmdb/trending',r=>r.fulfill({json:{results:[{id:1,title:'Filme de teste'}]}}));
+  await p.route(config.url+'/flags',r=>r.fulfill({json:{flags:{cinema:true,kit_v2:true,calistenia:true,dev:true,busca_universal:true}}}));
   await p.goto(url);
   await p.locator('.shortcut052').getByText('Cinema').waitFor();
   for(const width of [320,360,393]){
@@ -378,7 +379,7 @@ try {
   check('sem lupa no topo da busca',await p.locator('.universal svg').count()===0);
   await p.context().close();
   p=await page();
-  const mock=(path,json)=>p.route('https://812-edge.inluvianna812.workers.dev/'+path,r=>r.fulfill({json}));
+  const mock=(path,json)=>p.route(config.url+'/'+path,r=>r.fulfill({json}));
   await mock('flags',{flags:{cinema:true,dev:true}});
   await mock('health',{ok:true});
   await mock('tmdb/**',{results:[{id:12,title:'Filme de teste',media_type:'movie'}]});
