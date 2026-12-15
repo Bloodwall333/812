@@ -18,6 +18,8 @@ import android.view.View;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
+import android.util.Log;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -44,6 +46,7 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
     private int lastPosition=-1;
     private int originalOrientation;
     private boolean videoPlaying;
+    private boolean sampling;
     private boolean stopped;
     private boolean resumed;
     private boolean pipAvailable(){return Build.VERSION.SDK_INT>=26&&getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);}
@@ -51,7 +54,7 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
     private boolean interactive(){PowerManager power=(PowerManager)getSystemService(POWER_SERVICE);return power!=null&&power.isInteractive();}
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable sample = new Runnable() {
-        @Override public void run() { savePosition(false); handler.postDelayed(this, 1000); }
+        @Override public void run() { if(!sampling)return;savePosition(false); handler.postDelayed(this, 1500); }
     };
 
     @Override protected void onCreate(Bundle state) {
@@ -82,6 +85,10 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
         settings.setMediaPlaybackRequiresUserGesture(true);
+        // Keep default WebView Media Integrity configuration and genuine app identity.
+        android.content.pm.PackageInfo provider=WebView.getCurrentWebViewPackage();
+        Log.i("812Player","WebView="+(provider==null?"unknown":provider.packageName+" "+provider.versionName)+" Android="+Build.VERSION.SDK_INT);
+
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if(!request.isForMainFrame()) return false;
@@ -97,6 +104,10 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
                     else if("link".equals(action)) link(url.getQueryParameter("url"));
                 }
                 return true; // No remote top-level navigation in the isolated WebView.
+            }
+            @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
+                if(request.isForMainFrame())Log.w("812Player","Main frame network error="+error.getErrorCode());
+                super.onReceivedError(view,request,error);
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 root.removeView(view);
@@ -227,20 +238,20 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/watch?v="+videoId)));}
         catch(Exception ignored){Toast.makeText(this,"YouTube indisponível.",Toast.LENGTH_SHORT).show();}
     }
-    @Override protected void onResume(){super.onResume();stopped=false;resumed=true;if(web!=null)web.onResume();handler.removeCallbacks(sample);handler.postDelayed(sample,1000);}
+    @Override protected void onResume(){super.onResume();stopped=false;resumed=true;sampling=true;if(web!=null)web.onResume();handler.removeCallbacks(sample);handler.postDelayed(sample,1000);}
     @Override protected void onPause(){
         resumed=false;
         // PiP remains visible. Locking the screen or hiding the player pauses it.
-        if(!inPip()||!interactive()){handler.removeCallbacks(sample);savePosition(true);if(web!=null)web.onPause();}
+        if(!inPip()||!interactive()){sampling=false;handler.removeCallbacks(sample);savePosition(true);if(web!=null)web.onPause();}
         super.onPause();
     }
     @Override protected void onStop(){
-        stopped=true;videoPlaying=false;handler.removeCallbacks(sample);
+        stopped=true;videoPlaying=false;sampling=false;handler.removeCallbacks(sample);
         savePosition(true);if(web!=null)web.onPause();
         super.onStop();
     }
     @Override protected void onDestroy(){
-        handler.removeCallbacks(sample);
+        sampling=false;handler.removeCallbacks(sample);
         if(full!=null)exitFull();
         if(web!=null){root.removeView(web);web.stopLoading();web.destroy();web=null;}
         super.onDestroy();

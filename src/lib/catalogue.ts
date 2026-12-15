@@ -31,7 +31,8 @@ export function seconds(iso:string){
  return m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):0;
 }
 export function duration(n:number){return [n>=3600?Math.floor(n/3600):null,Math.floor(n/60)%60,n%60].filter(x=>x!==null).map((x,i)=>String(x).padStart(i?2:1,'0')).join(':')}
-export type Video={player?:{embedHeight?:number;embedWidth?:number};id:string;snippet:{channelId:string;title:string;channelTitle:string;description:string};contentDetails:{duration:string};avatar?:string};
+export type Video={status?:{embeddable?:boolean};player?:{embedHeight?:number;embedWidth?:number};id:string;snippet:{channelId:string;title:string;channelTitle:string;description:string};contentDetails:{duration:string};avatar?:string};
+export const canEmbedVideo=(v:Video)=>v.status?.embeddable!==false;
 export async function videosFor(query:string,signal?:AbortSignal){
  let path='/yt/trending';
  if(query){
@@ -43,10 +44,11 @@ export async function videosFor(query:string,signal?:AbortSignal){
  }
  const {items,enabled}=await edge<{items:Video[];enabled?:boolean}>(path,signal);
  if(enabled===false||!Array.isArray(items))throw Error('YouTube indisponível agora');
- const ids=[...new Set(items.map(v=>v.snippet.channelId))].slice(0,50);
+ const playable=items.filter(v=>videoURL(v.id)&&canEmbedVideo(v));
+ const ids=[...new Set(playable.map(v=>v.snippet.channelId))].slice(0,50);
  if(ids.length)try{
   const channels=await edge<{items:{id:string;snippet:{thumbnails:{default:{url:string}}}}[]}>('/yt/channels?ids='+ids.join(','),signal);
-  for(const v of items){const u=channels.items.find(c=>c.id===v.snippet.channelId)?.snippet.thumbnails.default.url;if(u&&/^https:\/\/yt3\.ggpht\.com\/[\w.=-]+$/.test(u))v.avatar=u}
+  for(const v of playable){const u=channels.items.find(c=>c.id===v.snippet.channelId)?.snippet.thumbnails.default.url;if(u&&/^https:\/\/yt3\.ggpht\.com\/[\w.=-]+$/.test(u))v.avatar=u}
  }catch{/* avatars are optional */}
- return items.filter(v=>videoURL(v.id));
+ return playable;
 }

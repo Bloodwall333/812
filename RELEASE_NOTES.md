@@ -9,3 +9,5 @@
 - Cinema: contraste do seletor, superfícies sem recortes quadrados, proporções de capas e espaçamento da dock.
 - Dev: biblioteca compacta com ações por ícones, cartões de repositórios refinados, seletores e espaçamento consistentes.
 - Corrigida a referência de métodos Java que impedia a compilação do player.
+
+- Player: checagem de incorporação no catálogo, preservação do estado de erro, comandos testados e diagnóstico separado da disponibilidade do YouTube. O teste Android confirma a abertura e retorno. Se o YouTube exigir login no emulador, o resultado da reprodução é registrado como bloqueado, não como aprovado; a reprodução em aparelho físico fica pendente nesse caso.

@@ -138,3 +138,7 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 
 - #201: indisponibilidade de dependência Kotlin do Square; #202: referências Java no WebViewClient corrigidas; #203/#204: coleta XML e encerramento do emulador; #205: trailer e vídeo internos confirmados, falha ao identificar campo; #206: Maven Central HTTP 429 antes da compilação Android.
 - Retentativa limitada a falhas de transporte Maven; armazenamento somente das dependências Gradle baixadas, antes do teste Android. Testes e pin permanecem intactos. O teste Android usa o campo EditText associado ao botão da própria linha e confirma a URL exata. O E2E web também verifica URL inválida, player correto e retorno em três tamanhos. Validação completa pendente do CI.
+
+### Validação do player após #208
+
+O #208 confirmou o bloqueio externo de login/antibot. A identificação de origem por loadDataWithBaseURL já atende à documentação oficial; mantida a configuração padrão de Media Integrity e sem extrair streams. O catálogo usa status.embeddable já retornado pelo Worker, sem nova rota ou chamada. Os testes determinísticos executam os callbacks do HTML real e verificam play, pause e estado de erro. No emulador, a classificação externa só é aceita quando a exigência de login coincide com código 101/150 e o fallback oficial está visível; erros desconhecidos, de identificação, ausência do player e falhas de navegação continuam bloqueantes. O resultado da reprodução efetiva é registrado separadamente no artefato. Validação física pendente se o provedor recusar.
