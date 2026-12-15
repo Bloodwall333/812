@@ -1,0 +1,97 @@
+name: Assinatura oficial (chave v2)
+
+# Mantém a chave de assinatura do APK no cache "assinatura-v2" da branch padrão (main).
+# Caches da branch padrão podem ser restaurados por qualquer branch deste repositório,
+# então os builds de push e de PR do apk.yml assinam com a mesma chave.
+#
+# - Primeira execução: gera a chave (RSA 4096, 30 anos, senha aleatória) e salva no cache.
+# - Depois: só restaura e confere o certificado fixado. Roda todo dia porque o GitHub
+#   apaga caches que ficam 7 dias sem uso.
+# Nada da chave ou da senha é impresso; só o SHA-256 do certificado.
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/assinatura.yml]
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assinatura-oficial-v2
+  cancel-in-progress: false
+
+env:
+  # Vazio só até a primeira execução gerar a chave.
+  SIGNING_CERT_SHA256: ''
+
+jobs:
+  chave:
+    if: github.repository == 'Bloodwall333/812' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Restaurar chave
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.812-signing-v2
+          key: assinatura-v2
+
+      - name: Gerar chave nova (só se o cache não existir)
+        if: steps.restore.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          if [ -n "$SIGNING_CERT_SHA256" ]; then
+            echo "::error::A chave fixada sumiu do cache. Não gero outra por cima do pin; troque o pin de propósito se quiser uma chave nova."
+            exit 1
+          fi
+          DIR="$HOME/.812-signing-v2"
+          mkdir -p "$DIR"
+          P="$(openssl rand -hex 32)"
+          echo "::add-mask::$P"
+          printf '%s' "$P" > "$DIR/pass"
+          unset P
+          keytool -genkeypair -noprompt \
+            -keystore "$DIR/release.jks" -storetype PKCS12 \
+            -storepass:file "$DIR/pass" -keypass:file "$DIR/pass" \
+            -alias app812 -keyalg RSA -keysize 4096 -validity 10950 \
+            -dname "CN=Misanthropy 812, O=oitodoze, C=BR" > /dev/null 2>&1
+          test -s "$DIR/release.jks"
+
+      - name: Salvar chave no cache da main
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.812-signing-v2
+          key: assinatura-v2
+
+      - name: Conferir certificado
+        shell: bash
+        run: |
+          set +x
+          set -euo pipefail
+          DIR="$HOME/.812-signing-v2"
+          test -s "$DIR/release.jks" && test -s "$DIR/pass"
+          CERT=$(keytool -exportcert -alias app812 -keystore "$DIR/release.jks" -storepass:file "$DIR/pass" 2>/dev/null | sha256sum | cut -d' ' -f1)
+          [[ "$CERT" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Não consegui ler o certificado da chave."; exit 1; }
+          echo "Certificado SHA-256: $CERT"
+          if [ -n "$SIGNING_CERT_SHA256" ] && [ "$CERT" != "$SIGNING_CERT_SHA256" ]; then
+            echo "::error::Chave do cache diferente do certificado fixado."
+            exit 1
+          fi
+
+      - name: Remover arquivos da chave
+        if: always()
+        run: rm -f "$HOME/.812-signing-v2/release.jks" "$HOME/.812-signing-v2/pass"
