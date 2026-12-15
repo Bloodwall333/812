@@ -2,6 +2,7 @@ import {useState,useEffect} from 'react';
 import {health,edge,EdgeError,edgeMessage} from '../lib/edge';
 type Service={name:string;state:'ok'|'atenção'|'fora';note:string};
 export function ServiceStatus(){
+ const [open,toggle]=useState(false);
  const [rows,show]=useState<Service[]>([]),[busy,setBusy]=useState(false),[at,setAt]=useState(0),[now,setNow]=useState(Date.now());
  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(id)},[]);
  async function verify(){
@@ -10,6 +11,7 @@ export function ServiceStatus(){
    const result:Service[]=[];
    const h=await health().catch(e=>{result.push({name:'Servidor 812-edge',state:'fora',note:e instanceof EdgeError?edgeMessage(e):'Servidor inacessível'});return null});
    if(h)result.push({name:'Servidor 812-edge',state:h.ok?'ok':'atenção',note:h.kv?'Armazenamento disponível':'Armazenamento indisponível'});
+   show([...result]);setAt(Date.now());setNow(Date.now());
    const probe=async(name:string,enabled:boolean,path:string):Promise<Service>=>{
     if(!h||!enabled||!h.flags.cinema)return {name,state:'atenção',note:!h?'Servidor inacessível':!enabled?'Chave ausente':'Catálogo desligado'};
     try{
@@ -25,7 +27,8 @@ export function ServiceStatus(){
    show(result);setAt(Date.now());setNow(Date.now());
   }finally{setBusy(false)}
  }
- return <details style={{padding:16}}><summary>Status dos serviços</summary>
+ return <section className="serviceStatus" style={{padding:16}}><button type="button" aria-expanded={open} style={{minHeight:48,width:'100%',textAlign:'left'}} onClick={()=>toggle(!open)}>Status dos serviços</button>
+ {open&&<div><button type="button" className="pill" disabled={busy} onClick={()=>void verify()}>{busy?'Verificando…':'Verificar agora'}</button>
  {rows.map(r=><div key={r.name} style={{paddingBlock:10}}><b>{r.name}</b><div className="sub"><span aria-hidden style={{color:r.state==='ok'?'white':r.state==='atenção'?'#f5ce78':'#ff8888'}}>● </span>{r.state} · {r.note}</div><small>Verificado há {Math.max(0,Math.floor((now-at)/60000))} min</small></div>)}
- <button className="pill" disabled={busy} onClick={()=>void verify()}>{busy?'Verificando…':'Verificar agora'}</button></details>
+ </div>}</section>
 }

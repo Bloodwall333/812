@@ -434,8 +434,10 @@ try {
     }
     await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'home'})));
     await p.getByRole('button',{name:'Ajustes',exact:true}).click();
-    await p.getByText('Status dos serviços',{exact:true}).click();
-    await p.getByRole('button',{name:'Verificar agora',exact:true}).click();
+    await p.waitForTimeout(700);
+    await p.locator('.serviceStatus').getByText('Status dos serviços',{exact:true}).click();
+    await p.locator('.serviceStatus').getByRole('button',{name:'Verificar agora',exact:true}).click();
+    await p.locator('.serviceStatus').getByText('Atualizações (GitHub)',{exact:true}).waitFor();
     await p.getByText('Servidor 812-edge',{exact:true}).waitFor();
     await p.getByText('Servidor 812-edge',{exact:true}).scrollIntoViewIfNeeded();
     await p.screenshot({path:'out/diagnostico-'+width+'.png'});
