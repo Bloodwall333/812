@@ -338,3 +338,10 @@ ET.SubElement(a,'activity',{ns+'name':'dev.lelonio.square.ui.VideoActivity',
     ns+'exported':'false',ns+'theme':'@style/Theme.Square',
     ns+'configChanges':'orientation|screenSize|smallestScreenSize|keyboardHidden'})
 tree.write(manifest,encoding='utf-8',xml_declaration=True)
+
+# The host owns updates. Keep credits, licenses and support in About.
+settings = java / 'ui/settings/SettingsScreen.kt'
+source = settings.read_text()
+begin = source.index('        if (shown == SettingsPage.About) item("version")')
+end = source.index('        if (shown == SettingsPage.About) groupHeading(Group.ABOUT', begin)
+settings.write_text((source[:begin] + source[end:]).replace('"Misanthropy ${BuildConfig.VERSION_NAME}"', '"Misanthropy"'))

@@ -307,14 +307,12 @@ function RecordBar({ rec, onCancel, onSend }: { rec: Recorder; onCancel: () => v
   const [t, setT] = useState(0);
   const [levels, setLevels] = useState<number[]>(() => Array(32).fill(0));
   useEffect(() => {
-    let raf = 0, lastPush = 0;
-    const loop = (now: number) => {
+    const timer = setInterval(() => {
+      if (document.hidden) return;
       setT(rec.elapsed());
-      if (now - lastPush > 90) { lastPush = now; setLevels((l) => [...l.slice(1), rec.level()]); }
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+      setLevels(l => [...l.slice(1), rec.level()]);
+    }, 100);
+    return () => clearInterval(timer);
   }, [rec]);
   return (
     <motion.div className="rec-bar" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={spring}>

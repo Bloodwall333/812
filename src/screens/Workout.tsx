@@ -25,8 +25,16 @@ export default function Workout({blocks,finish}:{blocks:Block[];finish:(logs:Log
  const remain=Math.max(0,Math.ceil((until-clock)/1000));
  function togglePause(){const time=Date.now();if(paused){const shifted=resumeClocks({until,hold,began:began.current},paused,time);rest(shifted.until);start(shifted.hold);began.current=shifted.began;tick(time);pause(0)}else{pause(time);watch(false);window.speechSynthesis?.cancel()}}
  useEffect(()=>{let wl:WakeLockSentinel|undefined,done=false;const wake=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').then(w=>{if(done)void w.release();else wl=w}).catch(()=>{})};
- wake();document.addEventListener('visibilitychange',wake);const id=setInterval(()=>tick(Date.now()),250);
- return()=>{done=true;void wl?.release();clearInterval(id);document.removeEventListener('visibilitychange',wake);window.speechSynthesis?.cancel()}},[]);
+ wake();document.addEventListener('visibilitychange',wake);
+ return()=>{done=true;void wl?.release();document.removeEventListener('visibilitychange',wake);window.speechSynthesis?.cancel()}},[]);
+ useEffect(()=>{
+  if(paused||stopped||summary||(!until&&!hold))return;
+  const refresh=()=>{if(!document.hidden)tick(Date.now())};
+  refresh();
+  const id=setInterval(refresh,250);
+  document.addEventListener('visibilitychange',refresh);
+  return()=>{clearInterval(id);document.removeEventListener('visibilitychange',refresh)};
+ },[until,hold,paused,stopped,summary]);
  useEffect(()=>{
   if(!until||paused||stopped||summary)return;
   if(remain&&remain<=3&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(String(remain));u.lang='pt-BR';speechSynthesis.speak(u)}
@@ -44,7 +52,7 @@ export default function Workout({blocks,finish}:{blocks:Block[];finish:(logs:Log
     }
     save([]);next(i+1);set(blocks[i+1].min)
    }else{save(series);set(b.min)}
-   start(0);watch(false);rest(Date.now()+1000*(mode==='EMOM'?60-Math.floor((Date.now()-began.current)/1000)%60:mode==='Tabata'?10:mode==='Circuito'?30:b.rest))
+   start(0);watch(false);tick(Date.now());rest(Date.now()+1000*(mode==='EMOM'?60-Math.floor((Date.now()-began.current)/1000)%60:mode==='Tabata'?10:mode==='Circuito'?30:b.rest))
   }catch{say('Falha ao registrar. Tente novamente.')}finally{lock(false)}
  }
  async function exclude(region:string){

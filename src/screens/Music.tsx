@@ -26,7 +26,9 @@ import { UploadSimple } from '@phosphor-icons/react/UploadSimple';
 import { X } from '@phosphor-icons/react/X';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { GlassSlider, GlassSwitch, Segmented, Sheet, spring, useToast } from '../glass/ui';
-import { haptic } from '../lib/native';
+import {MusicOptions, LibraryList, QueueTools, PlaybackTools} from './MusicTools';
+import {square, metric} from '../lib/monitor';
+import { haptic, isNative } from '../lib/native';
 import * as M from '../lib/music';
 import type { Playlist, Track } from '../lib/music';
 import { lineAt, lyricsFor, type Lyrics } from '../lib/lyrics';
@@ -55,7 +57,7 @@ function OfflineMark({ id }: { id: string }) {
 
 const Row = memo(({ t, list, i }: { t: Track; list: Track[]; i: number }) => {
   const cur = M.usePlayer((s) => s.queue[s.index]?.id === t.id);
-  const playing = M.usePlayer((s) => s.playing);
+  const playing = M.usePlayer((s) => s.playing && s.queue[s.index]?.id === t.id);
   return (
     <div className={'mu-row' + (cur ? ' on' : '')}>
       <button className="mu-row-main" onClick={() => { haptic.light(); M.playList(list, i); }} onContextMenu={(e) => { e.preventDefault(); haptic.medium(); openMenu(t); }}>
@@ -69,7 +71,8 @@ const Row = memo(({ t, list, i }: { t: Track; list: Track[]; i: number }) => {
 });
 
 function List({ tracks }: { tracks: Track[] }) {
-  return <div className="mu-list">{tracks.map((t, i) => <Row key={t.id} t={t} list={tracks} i={i} />)}</div>;
+  const [limit,more] = useState(60);
+  return <div className="mu-list">{tracks.slice(0,limit).map((t, i) => <Row key={t.id} t={t} list={tracks} i={i} />)}{limit<tracks.length && <button className="pill" onClick={()=>more(limit+60)}>Mostrar mais</button>}</div>;
 }
 
 function Shelf({ title, sub, tracks, loading }: { title: string; sub?: string; tracks: Track[] | null; loading?: boolean }) {
@@ -103,7 +106,11 @@ function OfflineBanner() {
 
 /* ───────── screen ───────── */
 export function Music({ active }: { active: boolean }) {
-  const [mode, setMode] = useState<'explore' | 'lib'>('explore');
+  const prefs = M.preferences();
+  const [options, showOptions] = useState(false);
+  const [retry, refresh] = useState(0);
+  const toast = useToast();
+  const [mode, setMode] = useState<'explore' | 'lib'>(()=>prefs.libraryFirst?'lib':'explore');
   const [q, setQ] = useState('');
   const [res, setRes] = useState<Awaited<ReturnType<typeof M.search>> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -114,36 +121,50 @@ export function Music({ active }: { active: boolean }) {
   const [hot, setHot] = useState<Track[] | null>(null);
   const [artist, setArtist] = useState<{ name: string; tracks: Track[] | null } | null>(null);
   const [tick, setTick] = useState(0);
+  const queries = useMemo(()=>M.recentQueries(),[tick,q]);
   const likeIds = M.useLib((s) => s.likes);
   const offline = M.useLib((s) => s.offline);
   const localHits=useMemo(()=>M.searchOffline(q),[q,offline]);
   const online = M.useLib((s) => s.online);
-  const recent = useMemo(() => { const seen = new Set<string>(); return M.history().filter((p) => !seen.has(p.id) && seen.add(p.id)).map((p) => M.known(p.id)).filter(Boolean).slice(0, 20) as Track[]; }, [tick, offline]); // eslint-disable-line react-hooks/exhaustive-deps
+  const recent = useMemo(() => {
+    const seen = new Set<string>(), result: Track[] = [];
+    for (const {id} of M.history()) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const track = M.known(id);
+      if (track) result.push(track);
+      if (result.length === 20) break;
+    }
+    return result;
+  }, [tick, offline]); // eslint-disable-line react-hooks/exhaustive-deps
   const liked = useMemo(() => likeIds.map(M.known).filter(Boolean) as Track[], [likeIds, offline]);
   const saved = useMemo(() => M.offlineTracks('download'), [offline]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = useMemo(() => M.offlineTracks('local'), [offline]); // eslint-disable-line react-hooks/exhaustive-deps
   const playingId = M.usePlayer((s) => s.queue[s.index]?.id);
   useEffect(() => { if (active) setTick((x) => x + 1); }, [active, playingId]);
   const loaded = useRef(false);
+  const [mixFailed,setMixFailed] = useState(false);
   useEffect(() => {
-    if (!active || loaded.current) return;
+    if (!active || loaded.current || mode !== 'explore' || !online || q.trim()) return;
     loaded.current = true;
     void M.initLibrary().then(() => {
-      M.dailyMix().then((m) => setMix(m.tracks)).catch((e) => { setMix([]); setErr((e as Error).message); });
+      M.dailyMix().then((m) => setMix(m.tracks)).catch(() => { setMix([]); setMixFailed(true); });
       M.similar().then(setForYou).catch(() => setForYou([]));
     });
-  }, [active]);
+  }, [active,mode,online,q]);
+  useEffect(()=>{if(active)void M.initLibrary()},[active]);
   useEffect(() => {
+    if(!active || mode!=='explore' || !online || q.trim()) return;
     let stale = false;
     setHot(null);
     M.trending(genre ?? undefined).catch(()=>[]).then(rows=>{if(!stale)setHot(rows)});
     return ()=>{stale=true};
-  }, [genre, online]);
+  }, [genre, online, active, mode, !!q.trim()]);
   useEffect(() => {
     const t = q.trim();
     let stale = false;
     setBusy(false); setRes(null); setErr('');
-    if (!t) return;
+    if (!active || !online || prefs.localOnly || t.length<2) return;
     if (/^(https?:|spotify:)/i.test(t)) return;
     const h = setTimeout(async () => {
       setBusy(true);
@@ -152,19 +173,36 @@ export function Music({ active }: { active: boolean }) {
       finally { if(!stale)setBusy(false); }
     }, 350);
     return () => {stale=true;clearTimeout(h)};
-  }, [q]);
-  const openArtist = async (id: string, name: string) => { setArtist({ name, tracks: null }); setArtist({ name, tracks: await M.artistTracks(id).catch(() => []) }); };
-
+  }, [q,active,online,prefs.localOnly,retry]);
+  const openArtist = async (id: string, name: string) => {
+    const request = { name, tracks: null };
+    setArtist(request);
+    const tracks = await M.artistTracks(id).catch(()=>[]);
+    setArtist(old=>old===request?{name,tracks}:old);
+  };
+  async function openSquare() {
+    M.pause();
+    metric('square',100);
+    try { await square.open(); metric('square',200); }
+    catch { metric('square',500); toast('Não foi possível abrir o Square. Sua biblioteca continua disponível.'); }
+  }
   return (
-    <div className="vd screen mu">
-      <header className="vd-head"><div><h1>Música</h1><p>YouTube · Audius · prévias · biblioteca local</p></div></header>
+    <div className={'vd screen mu'+(prefs.compact?' dense':'')}>
+      <header className="vd-head"><h1>Música</h1><div className="music-actions">
+        {isNative && <button onClick={openSquare}>Square</button>}
+        <button aria-label="Preferências de música" onClick={()=>showOptions(true)}><DotsThree size={22}/></button>
+      </div></header>
+      <Sheet open={options} onClose={()=>showOptions(false)} title="Preferências de música">
+        <MusicOptions refresh={()=>setTick(v=>v+1)}/>
+      </Sheet>
       <OfflineBanner />
       <SearchField label="Pesquisar músicas" placeholder="Músicas, artistas, suas faixas…" value={q} onChange={setQ}/>
       {busy&&<DesignState kind="loading" compact/>}
       {localHits.length>0 && <section className="mu-sec"><h3><HardDrive size={14}/> No aparelho</h3><List tracks={localHits}/></section>}
-      {q.trim() && <Catalogue key={q.trim()} query={q.trim()} active={active} />}
-      {err && <DesignState kind={online?'error':'offline'} description={err} action={()=>{setErr('');if(q.trim()){setBusy(true);void M.search(q.trim()).then(setRes).catch(()=>setErr('Audius indisponível.')).finally(()=>setBusy(false));}else{void M.dailyMix().then(m=>setMix(m.tracks)).catch(()=>setErr('Audius indisponível.'));}}}/>}
-      {q ? (
+      {q.trim() && (!online || prefs.localOnly) && !localHits.length && <p className="vd-empty">Nenhuma faixa no aparelho.</p>}
+      {q.trim() && active && online && !prefs.localOnly && <Catalogue key={q.trim()} query={q.trim()} active={active} />}
+      {err && <DesignState kind={online?'error':'offline'} description={err} action={()=>{setErr('');refresh(n=>n+1)}}/>}
+      {q.trim() ? (
         res && (
           <>
             {res.artists.length > 0 && (
@@ -182,28 +220,34 @@ export function Music({ active }: { active: boolean }) {
           <div className="mu-mode"><Segmented label="Seção" value={mode} onChange={setMode} options={[{ id: 'explore', label: 'Explorar' }, { id: 'lib', label: 'Biblioteca' }]} /></div>
           {mode === 'explore' ? (
             <>
-              {M.recentQueries().length > 0 && <div className="vd-chips">{M.recentQueries().slice(0, 8).map((x) => <button key={x} className="vd-chip" onClick={() => setQ(x)}>{x}</button>)}</div>}
+              {queries.length > 0 && <div className="vd-chips">{queries.slice(0, 8).map((x) => <span key={x} className="music-query"><button onClick={()=>setQ(x)}>{x}</button><button aria-label={`Esquecer ${x}`} onClick={()=>{M.forgetSearch(x);setTick(v=>v+1)}}><X size={14}/></button></span>)}</div>}
               {recent.length>0 && <Shelf title="Continue ouvindo" tracks={recent} />}
               {mine.length>0 && <Shelf title="No aparelho" tracks={mine.slice(0,20)} />}
-              <motion.button className="mu-mix" whileTap={{ scale: 0.98 }} disabled={!mix?.length} onClick={() => { haptic.medium(); if (mix) M.playList(mix, 0); }}
+              {online && <motion.button className="mu-mix" whileTap={{ scale: 0.98 }} disabled={!mix?.length && !mixFailed} onClick={() => {
+                haptic.medium();
+                if (mixFailed) {
+                  setMixFailed(false); setMix(null);
+                  void M.dailyMix().then(m=>setMix(m.tracks)).catch(()=>{setMix([]);setMixFailed(true)});
+                } else if (mix) M.playList(mix, 0);
+              }}
                 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
                 <div className="mu-mix-art">{(mix ?? []).slice(0, 4).map((t) => t.art ? <img key={t.id} src={t.art} alt="" /> : <span key={t.id} />)}</div>
                 <div className="mu-mix-t">
                   <span><Sparkle size={14} /> Mix do dia</span>
                   <b>{mix ? mix.length ? `${mix.length} faixas para você` : "Mix indisponível" : 'Montando seu mix…'}</b>
-                  <small>Muda todo dia · aprende com o que você ouve, pula e curte</small>
+                  <small>{mixFailed?'Tentar novamente':'Seleção diária'}</small>
                 </div>
                 <span className="mu-mix-play">{mix ? <Play size={22} weight="fill" /> : <SpinnerGap className="spin" size={20} />}</span>
-              </motion.button>
-              <Shelf title="Para você" sub="combina com o que você ouve" tracks={forYou} loading={!forYou} />
+              </motion.button>}
+              {online && <Shelf title="Para você" sub="combina com o que você ouve" tracks={forYou} loading={!forYou} />}
               {saved.length > 0 && <Shelf title="Baixadas" sub="tocam sem internet" tracks={saved} />}
 
               {liked.length > 0 && <Shelf title="Curtidas" tracks={liked} />}
-              <section className="mu-shelf">
+              {online && <section className="mu-shelf">
                 <h2>Em alta</h2>
                 <div className="vd-chips">{[null, ...M.GENRES].map((g) => <button key={g ?? 'all'} className={'vd-chip' + (genre === g ? ' on' : '')} onClick={() => setGenre(g)}>{g ?? 'Tudo'}</button>)}</div>
                 {hot ? <List tracks={hot.slice(0, 25)} /> : <p className="vd-empty"><SpinnerGap className="spin" size={20} /></p>}
-              </section>
+              </section>}
               <p className="vd-hint">Catálogo do Audius: música independente, completa e liberada pelos próprios artistas. Letras: LRCLIB.</p>
             </>
           ) : (
@@ -273,10 +317,13 @@ function Library({ liked, saved, mine, recent }: { liked: Track[]; saved: Track[
           {!playlists.length && !naming && <p className="vd-empty">Crie uma playlist ou use “Adicionar à playlist” no menu ⋯ de qualquer faixa.</p>}
         </div>
       ) : lists[section].length ? (
-        <>
-          {section !== 'hist' && <div className="mu-play-all"><button onClick={() => { haptic.medium(); M.playList(lists[section]); }}><Play size={16} weight="fill" /> Tocar</button><button onClick={() => { haptic.medium(); M.setShuffle(true); M.playList(lists[section], Math.floor(Math.random() * lists[section].length)); }}><Shuffle size={16} /> Aleatório</button></div>}
-          <List tracks={lists[section]} />
-        </>
+        <LibraryList key={section} tracks={lists[section]} render={items=><>
+          <div className="mu-play-all">
+            <button onClick={()=>{M.setShuffle(false);M.playList(items)}}><Play size={16} weight="fill"/> Tocar</button>
+            <button onClick={()=>{M.setShuffle(true);M.playList(items, Math.floor(Math.random()*items.length))}}><Shuffle size={16}/> Aleatório</button>
+          </div>
+          <List tracks={items}/>
+        </>}/>
       ) : (
         <p className="vd-empty">{section === 'saved' ? 'Toque em ⋯ › Baixar em qualquer faixa para ouvir sem internet.' : section === 'mine' ? 'Importe músicas do celular para tocá-las aqui, nos mixes e nas buscas.' : section === 'liked' ? 'Curta faixas com o coração no player.' : 'Nada tocado ainda.'}</p>
       )}
@@ -353,6 +400,7 @@ function TrackMenu() {
           <div className="mu-menu-head"><Art t={t} size={52} /><span className="mu-row-t"><b translate="no">{t.title}</b><small translate="no">{t.artist}</small></span></div>
           {!pick ? (
             <>
+              <button onClick={()=>{void navigator.clipboard.writeText(t.title+' — '+t.artist).then(()=>toast('Nome copiado')).catch(()=>toast('Não foi possível copiar'));close()}}>Copiar faixa e artista</button>
               <button onClick={() => run(() => M.playNext(t), 'Toca em seguida')}><ListPlus size={20} /> Tocar em seguida</button>
               <button onClick={() => run(() => M.addToQueue(t), 'Adicionada à fila')}><ListBullets size={20} /> Adicionar à fila</button>
               <button onClick={() => setPick(true)}><Plus size={20} /> Adicionar à playlist…</button>
@@ -404,6 +452,15 @@ export function MiniPlayer({ hidden, space, tab }: { hidden: boolean; space?: st
   useEffect(() => { if (playing) setDismissed(false); }, [playing, t?.id]);
   useEffect(() => { if (playing || !t) return; const h = setTimeout(() => setDismissed(true), 120_000); return () => clearTimeout(h); }, [playing, t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const show = !!t && !hidden && inVoid && !dismissed;
+  useEffect(() => {
+    if (!show || tab !== 'music') return;
+    const frame = requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>('#pane-music .mu-row.on');
+      if (row && row.getBoundingClientRect().bottom > window.innerHeight - 160)
+        row.scrollIntoView({block:'nearest'});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [show,tab,t?.id]);
   useEffect(() => {
     if (!show) return;
     const paint = (x: number) => { const d = M.duration(); if (bar.current) bar.current.style.transform = `scaleX(${d ? Math.min(1, x / d) : 0})`; };
@@ -497,22 +554,28 @@ function NowPlaying({ open, onClose }: { open: boolean; onClose: () => void }) {
   const liked = M.useLib((s) => !!t && s.likes.includes(t.id));
   const [view, setView] = useState<View>('art');
   const [match, setMatch] = useState<Track[] | null>(null);
-  const accent = useAccent(t?.art);
+  const accent = useAccent(open ? t?.art : undefined);
   useEffect(() => { setMatch(null); }, [t?.id]);
-  useEffect(() => { if (open && view === 'match' && t && !match) M.similar(t, 25).then(setMatch).catch(() => setMatch([])); }, [open, view, t, match]);
+  useEffect(() => {
+    let live = true;
+    if (open && view === 'match' && t && !match) {
+      M.similar(t,25).catch(()=>[]).then(rows=>{if(live)setMatch(rows)});
+    }
+    return ()=>{live=false};
+  }, [open, view, t, match]);
   if (!t) return null;
   const like = () => { M.toggleLike(t); haptic.medium(); };
   return (
     <Sheet open={open} onClose={onClose} height="full" solid>
       <div className={'mu-np' + (view === 'art' ? '' : ' compact')} style={accent ? ({ '--acc': accent } as React.CSSProperties) : undefined}>
-        {t.artBig && <img className="mu-np-bg" src={t.artBig} alt="" aria-hidden />}
+
         <i className="mu-np-tint" aria-hidden />
         <button className="mu-np-close" onClick={onClose} aria-label="Fechar"><CaretDown size={26} /></button>
         {view === 'art' ? (
           <div className={'mu-np-cover' + (playing ? ' go' : '')}>
             <AnimatePresence mode="popLayout" initial={false}>
               {t.artBig || t.art ? <motion.img key={t.id} src={t.artBig ?? t.art} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} />
-                : <motion.span key={t.id} className="mu-art ph"><ListBullets size={80} /></motion.span>}
+                : <motion.span key={t.id} className="mu-art vinyl" aria-hidden><i>{t.title.slice(0,1)}</i></motion.span>}
             </AnimatePresence>
           </div>
         ) : (
@@ -524,10 +587,10 @@ function NowPlaying({ open, onClose }: { open: boolean; onClose: () => void }) {
           </div>
         )}
         {view !== 'art' && (
-          <div className="mu-np-panel">
+          <div className={M.preferences().largeLyrics?"mu-np-panel large-lyrics":"mu-np-panel"}>
             {view === 'lyrics' ? <LyricsView key={t.id} t={t} />
               : view === 'queue' ? <QueueView />
-                : view === 'fx' ? <FxPanel />
+                : view === 'fx' ? <><PlaybackTools key={t.id} track={t}/><FxPanel /></>
                   : match ? <List tracks={match} /> : <p className="vd-empty"><SpinnerGap className="spin" size={20} /></p>}
           </div>
         )}
@@ -550,7 +613,7 @@ function NowPlaying({ open, onClose }: { open: boolean; onClose: () => void }) {
           <button className={repeat !== 'off' ? 'on' : ''} onClick={M.cycleRepeat} aria-label="Repetir">{repeat === 'one' ? <RepeatOnce size={20} /> : <Repeat size={20} />}</button>
         </div>
         <div className="mu-np-tabs" role="tablist">
-          {([['art', 'Capa'], ['lyrics', 'Letra'], ['queue', 'A seguir'], ['match', 'Combina'], ['fx', 'Efeitos']] as const).map(([k, l]) => (
+          {([['art', 'Capa'], ['lyrics', 'Letra'], ['queue', 'A seguir'], ['match', 'Combina'], ['fx', 'Ajustes']] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => { haptic.select(); setView(k); }}>{l}</button>
           ))}
         </div>
@@ -559,7 +622,7 @@ function NowPlaying({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-/** position, remaining time and the bar: painted from the element in rAF, no React state per frame */
+/** Keep the playhead in sync with the audio clock without a perpetual frame loop. */
 function Scrubber({ id, fallback }: { id: string; fallback: number }) {
   const input = useRef<HTMLInputElement>(null);
   const a = useRef<HTMLSpanElement>(null);
@@ -577,10 +640,9 @@ function Scrubber({ id, fallback }: { id: string; fallback: number }) {
     if (b.current && b.current.textContent !== s2) b.current.textContent = s2;
   }, [fallback]);
   useEffect(() => {
-    let raf = 0;
-    const loop = () => { if (!dragging.current) paint(M.position()); raf = requestAnimationFrame(loop); };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    dragging.current = false;
+    paint(M.position());
+    return M.onTime(time=>{if(!dragging.current)paint(time)});
   }, [paint, id]);
   const commit = () => { if (!dragging.current || !input.current) return; dragging.current = false; M.seek(Number(input.current.value)); };
   return (
@@ -611,7 +673,7 @@ function LyricsView({ t }: { t: Track }) {
   useEffect(() => {
     if (!synced || !ly) return;
     const lines = ly.lines;
-    let raf = 0, last = -2, lastY = NaN;
+    let last = -2, lastY = NaN;
     const place = (i: number, instant = false) => {
       const bx = box.current, inn = inner.current;
       if (!bx || !inn) return;
@@ -633,12 +695,12 @@ function LyricsView({ t }: { t: Track }) {
         last = i;
         if (performance.now() > manual.current.until) place(i, jump);
       } else if (performance.now() > manual.current.until && manual.current.until) { manual.current.until = 0; place(i); }
-      raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
+    loop();
+    const unsubscribe = M.onTime(loop);
     const onResize = () => { lastY = NaN; place(last); };
     window.addEventListener('resize', onResize);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); };
+    return () => { unsubscribe(); window.removeEventListener('resize', onResize); };
   }, [ly, synced]);
 
   // drag to look around; the view returns to the sung line 3 s after you let go; a tap on a line seeks
@@ -686,9 +748,10 @@ function QueueView() {
   const [ids, setIds] = useState(() => upcoming.map((t) => t.id));
   useEffect(() => setIds(upcoming.map((t) => t.id)), [upcoming]);
   const map = useMemo(() => new Map(upcoming.map((t) => [t.id, t])), [upcoming]);
-  if (!upcoming.length) return <p className="vd-empty">Nada na fila. O player completa com faixas parecidas quando chega ao fim.</p>;
+  if (!upcoming.length) return <><QueueTools/><p className="vd-empty">Nada na fila.</p></>;
   return (
     <>
+      <QueueTools/>
       <p className="mu-q-head">A seguir · arraste para reordenar</p>
       <Reorder.Group axis="y" values={ids} onReorder={setIds} className="mu-reorder" as="div">
         {ids.map((id) => { const t = map.get(id); return t ? <DragRow key={id} id={id} t={t} onCommit={() => M.reorderUpcoming(ids)} onRemove={() => M.removeFromQueue(id)} onPlay={() => M.playList(queue, queue.indexOf(t))} /> : null; })}

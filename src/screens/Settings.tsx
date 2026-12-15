@@ -1,5 +1,5 @@
 import {ServiceStatus} from '../components/ServiceStatus';
-import {storageCapabilities,vault} from '../lib/localRecords';
+import {GoogleAccount} from '../components/GoogleAccount';
 import {snapshotLegacy,encodeLegacy,decodeLegacy,restoreLegacy} from '../lib/legacyBackup';
 import {diagnostics} from '../lib/monitor';
 import { getReports } from '../lib/errors';
@@ -24,8 +24,8 @@ import { listBackups, readBackup, type BackupInfo } from '../lib/persist';
 import { askNotifications, notificationsAllowed } from '../lib/reminders';
 import { fullDate } from '../lib/date';
 import type { Reminders as RemindersT } from '../lib/store';
-import { perfStats, perfTier, setTier } from '../lib/perf';
-import { currentVersion,updateChannel,setUpdateChannel,type Channel } from '../lib/updater';
+import { perfTier, setTier } from '../lib/perf';
+import { updateChannel,setUpdateChannel,type Channel } from '../lib/updater';
 import { VersionNews } from '../components/VersionNews';
 import { getState, replaceState, update, useSaveError, useStore } from '../lib/store';
 import { pl } from '../lib/text';
@@ -33,7 +33,7 @@ import { ActivityBotSheet } from '../components/ActivityBot';
 import { LOC, langPref, setLang, type LangPref } from '../lib/i18n';
 import { GlassLab } from '../components/DesignSystem';
 
-declare const __APP_VERSION__: string;
+
 
 export function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useStore((x) => x.settings);
@@ -46,7 +46,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
 
   return (
     <Sheet open={open} onClose={onClose} height="full" title="Ajustes">
-      <label className="lbl">Perfil</label>
+      <label className="lbl">Conta e perfil</label>
+      {open && <GoogleAccount />}
       <input className="field" value={s.name} maxLength={40} placeholder="Para a saudação"
         onChange={(e) => update((x) => { x.settings.name = e.target.value; })} />
 
@@ -100,21 +101,9 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         </div>
       </div>
       <GlassLab />
-      <label className="lbl">Desempenho e versão</label>
+      <label className="lbl">Desempenho e atualizações</label>
       <div className="group">
         <PerfRow />
-        <button className="row" onClick={async()=>{
-         const name='selftest_'+crypto.randomUUID(),value=crypto.randomUUID();
-         try{
-          const cap=await storageCapabilities();
-          if(!isNative){toast('Diagnóstico nativo disponível no Android');return}
-          await vault.set(name,value);
-          if(await vault.get(name)!==value)throw Error();
-          await vault.remove(name);
-          if(await vault.get(name)!==null)throw Error();
-          toast('SQLite '+cap.version+' · '+(cap.fts5?'FTS5':cap.fts4?'FTS4':'sem FTS')+(cap.trigram?' · trigram':'')+' · Cofre verificado');
-         }catch{toast('Não foi possível confirmar o banco e o cofre.')}finally{if(isNative)await vault.remove(name).catch(()=>{})}
-        }}>Diagnóstico do banco e do cofre</button>
         <details className="row" style={{display:'block'}}><summary>Sobre o Cinema</summary><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p><small>Dados de onde assistir: JustWatch</small></details>
         <VersionRow />
         <ChannelRow />
@@ -187,8 +176,8 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       <div className="card" style={{ marginTop: 22, display: 'flex', gap: 12 }}>
         <Info size={20} color="var(--label2)" />
         <div className="footnote">
-          Misanthropy · v{__APP_VERSION__}. Ícones Lucide (ISC). Fontes Inter e Source Serif 4 (OFL).
-          Tudo fica salvo só no seu aparelho; a pesquisa consulta Reddit, Google, Yahoo, Brave, Mojeek, DuckDuckGo, Europe PMC, PubMed, Wikipedia e YouTube diretamente.
+          Misanthropy. Ícones Phosphor (MIT). Fontes Inter e Source Serif 4 (OFL).
+          Treinos e notas ficam no aparelho. O conteúdo público é enviado aos serviços do aplicativo. A pesquisa consulta Reddit, Google, Yahoo, Brave, Mojeek, DuckDuckGo, Europe PMC, PubMed, Wikipedia e YouTube diretamente.
         </div>
       </div>
     </Sheet>
@@ -307,14 +296,13 @@ function BotRow() {
 
 function PerfRow() {
   const [, force] = useState(0);
-  const st = perfStats();
+
   const tier = perfTier();
   return (
     <div className="row">
       <IconTile color="#30D158"><Gauge size={18} color="#fff" /></IconTile>
       <span className="grow">
         <div className="title">Fluidez · {tier === 'full' ? 'completa' : 'leve'}</div>
-        <div className="sub">{st ? `quadro típico ${st.p50} ms · pior 5% ${st.p95} ms${st.reason ? ' · ' + st.reason : ''}` : 'medindo enquanto você rola a tela'}</div>
       </span>
       {tier === 'lite' && <button className="pill" onClick={() => { setTier('full'); force((n) => n + 1); }}>Refazer</button>}
     </div>
@@ -322,12 +310,10 @@ function PerfRow() {
 }
 
 function VersionRow() {
-  const [v, setV] = useState('');
-  useEffect(() => { currentVersion().then((c) => setV(c.version)); }, []);
   return (
     <button className="row" onClick={() => window.dispatchEvent(new Event('update:check'))}>
       <IconTile color="#8E8E93"><ArrowsClockwise size={18} color="#fff" /></IconTile>
-      <span className="grow"><div className="title">Procurar atualização</div><div className="sub">Misanthropy v{v || '…'}</div></span>
+      <span className="grow"><div className="title">Procurar atualização</div></span>
     </button>
   );
 }

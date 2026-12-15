@@ -145,18 +145,80 @@ html[data-tier="lite"] .mu-np-cover img { animation: none; }
 .fx-eq input::-webkit-slider-runnable-track { width: 4px; border-radius: 2px; background: rgba(255,255,255,.18); }
 .fx-eq input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-left: -7px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.5), 0 0 0 3px color-mix(in srgb, var(--acc) 55%, transparent); }
 .fx-eq input::-moz-range-track { width: 4px; background: rgba(255,255,255,.18); }
-.mu.screen {background:radial-gradient(105% 330px at 15% 0,#292732,transparent),#080809}
-.mu .vd-head h1 {letter-spacing:-.055em}
-.mu .mu-mix {background:linear-gradient(122deg,#494452,#212329 66%,#19191e);box-shadow:inset 0 1px #fff3}
-.mu-mini.mu-mini {background:linear-gradient(140deg,#3a3941e6,#141416e6) !important;backdrop-filter:blur(12px);box-shadow:inset 0 1px #fff3,0 5px 15px #0004;border-radius:24px}
-.mu-np .mu-np-meta {padding:10px 12px;background:#ffffff18;box-shadow:inset 0 1px #ffffff2b;border-radius:22px}
-.mu-np .mu-np-meta b{font-size:18px}
-.mu-np .mu-np-meta small{font-size:14px}
-.mu-np .mu-ctl button:nth-child(n+2):nth-child(-n+4){background:#fff2;border-radius:50%;box-shadow:inset 0 1px #fff3}
-.mu-np .mu-np-cover {border-radius:24px}
-.mu-np .mu-np-cover img {animation:none}
-@media(max-height:720px){.mu-np .mu-np-cover{width:min(70vw,33dvh)}.mu-np .mu-ctl .mu-big{width:56px;height:56px}}
-.mu.screen {--acc:#e3e3ed;--green:#d8d9e2}
-.mu .mu-import-ic {background:#e5e5eb}
+
+.mu.screen {
+  --acc:#eceef3;
+  background:radial-gradient(100% 280px at 0% 0%,#212227,transparent),#050506;
+  padding-bottom:calc(184px + var(--sab));
+}
+.mu .vd-head {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mu .vd-head h1 {font-size:clamp(30px,9vw,40px);letter-spacing:-.055em}
+.music-actions,.music-query {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.music-actions button,.music-actions select,.music-query {
+  font:inherit;font-size:13px;font-weight:550;letter-spacing:-.01em;
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:42px;padding:0 14px;border-radius:24px;
+  color:#f6f6f7;background:#ffffff0d;border:1px solid #ffffff19;
+  max-width:100%;color-scheme:dark
+}
+.music-actions select option {background:#181819}
+.music-actions button:active {background:#ffffff24}
+.music-query {flex:none;flex-wrap:nowrap;margin:0;padding-inline:13px 4px;gap:2px}
+.music-query button {height:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.music-query button:last-child {flex:none;width:36px;display:grid;place-items:center}
+.mu .mu-mix {
+  background:linear-gradient(118deg,#303136,#151518 80%)!important;border:1px solid #ffffff14;
+  box-shadow:none;backdrop-filter:none;gap:12px;border-radius:24px;padding:16px;
+}
+.mu .mu-mix-art {width:clamp(62px,20vw,86px);height:auto;aspect-ratio:1;background:repeating-radial-gradient(#202125,#202125 3px,#25262b 4px)}
+.mu .mu-mix-t b {font-size:17px;letter-spacing:-.025em}
+.mu .mu-mix-t span,.mu .mu-mix-t small {color:#bdbec6;font-size:11px}
+.mu .mu-mix-play {width:42px;height:42px}
+.mu .mu-shelf h2 {font-size:21px;letter-spacing:-.035em}
+.mu .mu-tile .mu-art,.mu .mu-row .mu-art {border-radius:14px}
+.mu .mu-row {content-visibility:auto;contain-intrinsic-size:auto 62px}
+.mu.dense .mu-row-main {padding-block:4px}
+.mu.dense .mu-row .mu-art {width:36px!important;height:36px!important;border-radius:9px}
+.mu.dense .mu-row {contain-intrinsic-size:auto 44px}
+.mu .mu-row-more {width:44px}
+.mu .mu-import-ic {background:#eee;color:#111}
+.mu-mini.mu-mini {background:#1b1b1ef7!important;backdrop-filter:none;box-shadow:inset 0 0 0 1px #ffffff1c,0 6px 20px #0006;border-radius:22px}
+.mu-np {--acc:#e4e5e9}
+.mu-np .mu-np-tint {background:radial-gradient(100% 60% at 50% 0%,color-mix(in srgb,var(--acc) 22%,#101011),#060607)}
+.mu-np .mu-np-meta {padding:6px 2px;background:none;box-shadow:none}
+.mu-np .mu-np-meta b {font-size:clamp(19px,5vw,24px);letter-spacing:-.035em}
+.mu-np .mu-np-meta small {font-size:15px;color:#bcbcc1}
+.mu-np .mu-ctl .mu-big {background:#fff;color:#080809;border-radius:50%;width:66px;height:66px}
+.mu-np .mu-np-cover {border-radius:22px;box-shadow:0 14px 36px #0007;transform:scale(.96)}
+.mu-np .mu-np-cover.go {transform:none}
+.mu-np .mu-np-cover img {animation:none;will-change:auto}
 .mu-np .mu-np-tabs {max-width:100%;overflow-x:auto;scrollbar-width:none}
-.mu-np .mu-np-tabs button {white-space:nowrap;padding-inline:clamp(6px,2.4vw,12px)}
+.mu-np .mu-np-tabs button {white-space:nowrap;padding-inline:clamp(6px,2.2vw,12px);min-height:40px}
+.large-lyrics .ly-l,.large-lyrics .ly-plain p {font-size:30px;line-height:1.32}
+@media(max-height:720px){
+  .mu-np {gap:5px}
+  .mu-np .mu-np-cover {width:min(70vw,32dvh)}
+  .mu-np .mu-ctl .mu-big {width:56px;height:56px}
+}
+@media(prefers-reduced-motion:reduce){
+  .mu-np .mu-np-cover,.mu-np .ly-in {transition:none}
+  .mu .mu-eq i {animation:none}
+}
+.mu .mu-import {background:linear-gradient(115deg,#222327,#141416)}
+.mu .mu-off {color:#afb0b6}
+.mu .mu-eq i {background:#fff}
+.mu .mu-row {scroll-margin-block:12px calc(164px + var(--sab))}
+.mu-np .mu-np-cover .vinyl {
+  display:grid;place-items:center;
+  background:radial-gradient(circle,#161618 0 4%,transparent 4% 41%,#101012 42%),
+    conic-gradient(from 36deg,#0e0e10,#54555b 13%,#17171a 25%,#111114 47%,#606167 64%,#17171b 76%,#0e0e10);
+}
+.vinyl::before {content:'';position:absolute;inset:8%;border-radius:50%;background:repeating-radial-gradient(#0000 0 2px,#0004 2px 3px);border:1px solid #fff2}
+.vinyl i {display:grid;place-items:center;width:27%;aspect-ratio:1;border-radius:50%;background:#eae9e6;color:#161617;font:600 34px serif;text-transform:uppercase;isolation:isolate}
+
+.mu .mu-lib-tabs {flex-wrap:wrap;gap:6px}
+.mu .mu-lib-tabs .vd-chip {padding-inline:10px;font-size:13px}
+@media (max-width:380px) {
+  .mu-np .mu-np-tabs {width:100%;display:grid;grid-template-columns: .85fr .9fr 1.15fr 1.24fr 1.05fr;gap:0}
+  .mu-np .mu-np-tabs button {padding:0;font-size:clamp(11px,3.5vw,13px);min-width:0}
+}

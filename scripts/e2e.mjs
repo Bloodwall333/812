@@ -159,7 +159,7 @@ try {
   check('diagnóstico local com eventos sem conteúdo',log.events.events.length>0 &&
     log.events.events.every(e=>Object.keys(e).every(k=>['area','code','ms','at'].includes(k))) &&
     !JSON.stringify(log).includes('Teste e2e'));
-  check('ajustes mostra versão', await p.getByText(/Misanthropy · v\d/).first().isVisible());
+  check('ajustes sem versão', !await p.getByText(/Misanthropy · v\d/).first().isVisible());
   await p.locator('.ds-lab summary').click();
   const labDock=p.locator('.ds-preview-dock .pf-dock');
   await labDock.waitFor({state:'visible'});

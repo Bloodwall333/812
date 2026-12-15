@@ -12,10 +12,10 @@ import { prepareImage, prepareVideo } from './chatMedia';
  * ship inside apps: it grants nothing that RLS does not allow.
  */
 export const SB_URL = 'https://cugkqkzoohwwyrfooysh.supabase.co';
-const SB_KEY = 'sb_publishable_X_paTpaB79udk2sg47d9Sw_Lms7LC4V';
+export const SB_KEY = 'sb_publishable_X_paTpaB79udk2sg47d9Sw_Lms7LC4V';
 const BUCKET = 'misanthropy';
 export const sb = createClient(SB_URL, SB_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'misanthropy.auth' },
+  auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true, storageKey: 'misanthropy.auth' },
   realtime: { params: { eventsPerSecond: 10 } },
 });
 
@@ -445,3 +445,11 @@ export async function deletePost(p: Post) {
 // Muted, readable on #232327; no pinks (they read as an alert on dark grey).
 const HUES = ['#FF9F45', '#FFD34E', '#6EE07A', '#4FD1E8', '#7AA7FF', '#B58CFF', '#64D2FF', '#A2E7C1'];
 export const userColor = (id: string) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return HUES[h % HUES.length]; };
+
+// A different account must never inherit the cached public identity.
+export function resetIdentityCache() {
+  clearTimeout(cacheT);
+  sessionP = null;
+  localStorage.removeItem(CACHE);
+  localStorage.removeItem(SEEN);
+}
