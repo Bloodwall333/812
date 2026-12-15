@@ -2,6 +2,16 @@ import {Capacitor} from '@capacitor/core';
 import {vault} from './localRecords';
 const KEY='github_readonly_token';
 const root='https://api.github.com';
+export type GitHubRate={limit:number;remaining:number;reset:number;at:number};
+let rate:GitHubRate|undefined;
+export const githubRate=()=>rate;
+function readRate(headers:Headers){
+ const values=['X-RateLimit-Limit','X-RateLimit-Remaining','X-RateLimit-Reset'].map(k=>headers.get(k));
+ if(values.some(v=>v===null||!/^\d+$/.test(v)))return;
+ const [limit,remaining,reset]=values.map(Number);
+ if(limit>0&&remaining<=limit&&Number.isSafeInteger(reset))rate={limit,remaining,reset:reset*1000,at:Date.now()};
+}
+
 export const validToken=(token:string)=>/^github_pat_[A-Za-z0-9_]{20,250}$/.test(token);
 export function repoPath(full:string){
  if(!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(full)||full.split('/').some(x=>x==='.'||x==='..'))throw Error('Repositório inválido');
@@ -23,6 +33,7 @@ async function request<T>(path:string,signal?:AbortSignal,override?:string,raw=f
  const timer=setTimeout(stop,10000);
  try{
   const response=await fetch(url.href,{method:'GET',signal:controller.signal,redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',headers:{Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json',...(auth?{Authorization:'Bearer '+auth}:{})}});
+  readRate(response.headers);
   if(!response.ok)throw Error(response.status===401?'Acesso do GitHub expirado ou inválido':response.status===403||response.status===429?'Acesso negado ou limite do GitHub atingido':response.status===404?'Conteúdo não encontrado':'Não foi possível consultar o GitHub');
   const reader=response.body?.getReader();if(!reader)throw Error('Resposta vazia');
   const chunks:Uint8Array[]=[];let total=0;const max=raw?300000:4000000;
@@ -37,7 +48,7 @@ export async function connectGitHub(input:string){
  const value=input.trim();if(!validToken(value))throw Error('Use um token fine-grained do GitHub');
  await request('/user',undefined,value);await vault.set(KEY,value);
 }
-export const disconnectGitHub=()=>vault.remove(KEY);
+export const disconnectGitHub=async()=>{await vault.remove(KEY);rate=undefined;};
 export type DeviceRepo={name:string;full_name:string;default_branch:string;description?:string;language?:string;stars:number;fork:boolean;archived:boolean;private:boolean;pushed_at:string};
 type APIRepo={name:string;full_name:string;default_branch:string;description?:string;language?:string;stargazers_count:number;fork:boolean;archived:boolean;private:boolean;pushed_at:string;forks_count:number;open_issues_count:number;topics?:string[]};
 export async function deviceRepos(signal?:AbortSignal){

@@ -123,3 +123,5 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - PARCIAL · Dock global de sete posições fixas, botão Mais com navegação secundária interna, mesma lente de vidro, FAB e recolhimento preservados. Testes E2E adaptados ao novo contrato de navegação (sem remover os percursos existentes). Validação no Android pendente.
 
 - PARCIAL · Treino: steppers, atalhos de duração, níveis segmentados, área de rolagem com proteção de dock/FAB, ajustes da barra fixa. Home: sequência acima de zero separada e carrossel com cartão inteiro. Cinema: segmentos com indicador animado, detalhe horizontal e pôster sobreposto, botão de retorno e metadados. Dev: seletores em folha e ajustes de português. Capturas e testes finais pendentes.
+
+- PARCIAL · Recursos: status real do Worker, idade do heartbeat, contagem agregada de requisições e latência deste aparelho, quota GitHub retornada pela API direta. Nenhum IP, consulta, token ou caminho privado é registrado. Consumo global de Workers, KV, D1 e Pages ainda indisponível; a tela o identifica em vez de inventar valores. Testes unitários adicionados.

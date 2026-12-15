@@ -1,3 +1,4 @@
+import {recordEdgeRequest} from './usageMetrics';
 import config from '../../config/edge.json' with {type:'json'};
 export const EDGE_URL=config.url;
 const kinds=['offline','timeout','unreachable','disabled','key_missing','provider_unavailable','provider_quota','rate_limited','origin_denied','not_found','bad_request'] as const;
@@ -47,14 +48,18 @@ export async function edge<T>(path:string,signal?:AbortSignal):Promise<T>{
   const start=performance.now(),c=new AbortController(),stop=()=>c.abort(),timer=setTimeout(stop,8000);
   const combined=signal&&AbortSignal.any?AbortSignal.any([signal,c.signal]):c.signal;
   if(combined===c.signal)signal?.addEventListener('abort',stop,{once:true});
+  let attempted=false,counted=false;
   try{
    if(signal?.aborted)throw new DOMException('Cancelado','AbortError');
    if(globalThis.navigator?.onLine===false)throw new EdgeError('offline');
+   attempted=true;
    const r=await fetch(EDGE_URL+path,{signal:combined,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    const data=await r.json();
+   recordEdgeRequest(path,r.status,performance.now()-start);counted=true;
    if(!r.ok)throw new EdgeError(kinds.includes(data?.error)?data.error:r.status===429?'rate_limited':'unreachable',r.status,Number(r.headers.get('Retry-After'))||undefined);
    return data as T;
   }catch(err){
+   if(attempted&&!counted&&!signal?.aborted)recordEdgeRequest(path,0,performance.now()-start);
    if(signal?.aborted)throw new DOMException('Cancelado','AbortError');
    const e=err instanceof EdgeError?err:new EdgeError(c.signal.aborted?'timeout':globalThis.navigator?.onLine===false?'offline':'unreachable');
    edgeStatus.lastError={kind:e.kind,status:e.status,at:Date.now()};
