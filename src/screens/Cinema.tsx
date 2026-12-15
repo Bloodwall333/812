@@ -4,6 +4,11 @@ import {useFlags} from '../lib/flags';
 import {EdgeError,edgeMessage} from '../lib/edge';
 import {useRef} from 'react';
 type Row={name:string;items:Item[];pending?:boolean;error?:EdgeError};
+function ChannelAvatar({video}:{video:Video}){
+ const [failed,setFailed]=useState('');
+ if(video.avatar&&video.avatar!==failed)return <img className="channel" referrerPolicy="no-referrer" src={video.avatar} alt="" onError={()=>setFailed(video.avatar??'')}/>;
+ return <span aria-hidden="true" style={{display:'inline-grid',placeItems:'center',width:24,height:24,borderRadius:'50%',background:'#29292c',color:'white',marginRight:6}}>{Array.from(video.snippet.channelTitle.trim())[0]?.toLocaleUpperCase('pt-BR')||'•'}</span>;
+}
 function Failure({error,retry,provider}:{error:EdgeError;retry:()=>void;provider:string}){
  const [wait,tick]=useState(error.kind==='rate_limited'?error.retryAfter||60:0);
  useEffect(()=>{if(!wait)return;const timer=setTimeout(()=>tick(wait-1),1000);return()=>clearTimeout(timer)},[wait]);
@@ -100,7 +105,7 @@ export default function Cinema({active}:{active:boolean}){
  },[hero,current,tab]);
  const top=featured&&details(featured);
  const heroSaved=hero&&list.some(x=>key(x)===key(hero));
- const yt=(v:Video)=><button key={v.id} onClick={()=>{setRecent(r=>[v,...r.filter(x=>x.id!==v.id)].slice(0,12));void history.put(v.id,v).catch(()=>fail('Histórico indisponível'));void square.officialVideo({id:v.id}).catch(()=>openUrl(videoURL(v.id)))}}><div className="frame"><img src={thumb(v.id,true)} loading="lazy" alt="" onError={e=>{if(e.currentTarget.src!==thumb(v.id))e.currentTarget.src=thumb(v.id)}}/><small>{duration(seconds(v.contentDetails.duration))}</small></div><b>{v.snippet.title}</b><p>{v.avatar&&<img className="channel" src={v.avatar} alt=""/>}{v.snippet.channelTitle}</p></button>;
+ const yt=(v:Video)=><button key={v.id} onClick={()=>{setRecent(r=>[v,...r.filter(x=>x.id!==v.id)].slice(0,12));void history.put(v.id,v).catch(()=>fail('Histórico indisponível'));void square.officialVideo({id:v.id}).catch(()=>openUrl(videoURL(v.id)))}}><div className="frame"><img src={thumb(v.id,true)} loading="lazy" alt="" onError={e=>{if(e.currentTarget.src!==thumb(v.id))e.currentTarget.src=thumb(v.id)}}/><small>{duration(seconds(v.contentDetails.duration))}</small></div><b>{v.snippet.title}</b><p><ChannelAvatar video={v}/>{v.snippet.channelTitle}</p></button>;
  const shorts=videos.filter(v=>Number(v.player?.embedHeight)>Number(v.player?.embedWidth)&&seconds(v.contentDetails.duration)>0&&seconds(v.contentDetails.duration)<=180);
  return <Screen title="Cinema" active={active}><div className="cine">
  {current?<button className="pill" onClick={()=>open()}>Voltar</button>:<><div className="cineSegments">{['Cinema','Minha lista',...(youtube?['YouTube']:[])].map(t=><button key={t} aria-pressed={t===tab} className={'vd-chip '+(tab===t?'on':'')} onClick={()=>{select(t);search('');type('')}}>{t==='Cinema'?'Filmes e séries':t}</button>)}</div>

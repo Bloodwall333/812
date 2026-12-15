@@ -4,16 +4,18 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 
 - 0.1 FEITO · 6be7eec · Atualização sobre a 1.0.51, certificado e abertura no Android, execução 135
 - 0.2 FALTA · b4c0f8e · Migração da assinatura para Secrets
-- 0.3 FALTA · eb13bbb · Disponibilidade do Cinema no Android
+- 0.3 FEITO · 90ba816 · Disponibilidade do Cinema no Android
 - 0.4 FALTA · 44b1368 · Início, meta de água e idioma no Android
 
 - 0.5 FEITO · f210e80 · Português nas 14 abas em Chromium e medidas do Início em 320, 360 e 393 px
 
 - 0.6 FEITO · b4c0f8e · PR 2, execução 147, assinatura oficial em cache, atualização de 1.0.51 e quatro rótulos no Android
 
+[Execução 177](https://github.com/Bloodwall333/812/actions/runs/49463282614) · APK de teste 1.0.55, certificado da 1.0.51, atualização e duas aberturas no Android 14. Capturas de Cinema com classificação 14, Minha lista vazia e YouTube com vídeo. O Worker 259160f retornou 20 títulos e 50 vídeos. A implantação automática ainda depende dos Secrets. O teste não comprova persistência da lista nem reprodução externa.
+
 ## Fase 2
 
-- 2.1 FALTA · 44b1368 · Worker
+- 2.1 FALTA · 259160f · Worker ativo e validado na execução 177, falta deploy pela CI
 - 2.2 FALTA · 44b1368 · SQLite
 - 2.3 FALTA · 44b1368 · Cofre
 - 2.4 FALTA · 44b1368 · Navegação
@@ -21,14 +23,14 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 
 ## Fase 3
 
-- 3.1 FALTA · eb13bbb · Dados
+- 3.1 FEITO · 90ba816 · Dados
 - 3.2 FALTA · eb13bbb · Logos
-- 3.3 FALTA · eb13bbb · Classificação BR
+- 3.3 FEITO · 90ba816 · Classificação BR
 - 3.4 FALTA · eb13bbb · Onde assistir
 - 3.5 FALTA · eb13bbb · Trailer
 - 3.6 FALTA · eb13bbb · Lista local
 - 3.7 FALTA · eb13bbb · Prateleiras
-- 3.8 FALTA · eb13bbb · YouTube
+- 3.8 FALTA · 90ba816 · YouTube abriu no Android, falta validar reprodução e avatar
 
 ## Fase 4
 
