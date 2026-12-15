@@ -26,6 +26,8 @@ function scan(path){
  function visit(n){
   if(ts.isJsxAttribute(n)&&props.has(n.name.getText(file)))visible(n.initializer);
   if(ts.isJsxText(n)||(ts.isJsxExpression(n)&&!ts.isJsxAttribute(n.parent)))visible(n);
+  if(ts.isPropertyAssignment(n)&&['nome','name','status','title','label','description'].includes(n.name.getText(file)))visible(n.initializer);
+  if(ts.isArrayLiteralExpression(n)&&n.elements.length>2&&['reps','s'].includes(n.elements[1].text))visible(n.elements[0]);
   ts.forEachChild(n,visit);
  }
  visit(file);
@@ -34,7 +36,7 @@ function walk(dir){
  for(const entry of readdirSync(dir,{withFileTypes:true})){
   const path=join(dir,entry.name);
   if(entry.isDirectory())walk(path);
-  else if(/\.[jt]sx$/.test(path))scan(path);
+  else if(/\.[jt]sx$/.test(path)||/^src\/(lib\/calistenia|data)\/.*\.ts$/.test(path))scan(path);
  }
 }
 walk('src');

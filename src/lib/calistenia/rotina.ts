@@ -24,18 +24,18 @@ export function generateRoutine(input:PlanInput):Day[]{
   return {title:input.days<4?'Corpo inteiro '+(i%2===0?'A':'B'):group.join(' + '),warmup,cooldown,blocks,estimatedSeconds};
  });
 }
-export interface Skill {id:string;nome:string;unit:'reps'|'s';target:number;sets:number;previous?:string}
+export interface Skill {en?:string;id:string;nome:string;unit:'reps'|'s';target:number;sets:number;previous?:string}
 export interface Track {nome:string;nodes:Skill[]}
-const track=(nome:string,prefix:string,rows:[string,'reps'|'s',number][]):Track=>({nome,nodes:rows.map(([nome,unit,target],i)=>({nome,unit,target,sets:3,id:prefix+'-'+i,previous:i?prefix+'-'+(i-1):undefined}))});
+const track=(nome:string,prefix:string,rows:[string,'reps'|'s',number,string?][]):Track=>({nome,nodes:rows.map(([nome,unit,target,en],i)=>({nome,en,unit,target,sets:3,id:prefix+'-'+i,previous:i?prefix+'-'+(i-1):undefined}))});
 export const tracks:Track[]=[
- track('Barra','bar',[['Remada australiana','reps',8],['Negativa controlada','reps',5],['Pull-up estrito','reps',8],['Chest-to-bar','reps',5],['Archer pull-up','reps',3],['Muscle-up','reps',3]]),
- track('Planche','planche',[['Planche lean','s',20],['Pseudo planche push-up','reps',8],['Tuck planche','s',15],['Advanced tuck','s',15],['Straddle','s',10],['Full planche','s',10]]),
- track('Front lever','front',[['Tuck','s',15],['Advanced tuck','s',15],['One leg','s',10],['Straddle','s',10],['Full','s',10]]),
- track('Back lever','back',[['Tuck','s',15],['Advanced tuck','s',15],['One leg','s',10],['Straddle','s',10],['Full','s',10]]),
- track('Parada de mão','hand',[['Costas para parede','s',30],['Frente para parede','s',30],['Livre','s',20],['HSPU na parede','reps',5],['HSPU livre','reps',3]]),
- track('Core','core',[['L-sit','s',15],['V-sit','s',10],['Dragon flag negativa','reps',5],['Dragon flag','reps',5]]),
- track('Pernas','legs',[['Agachamento','reps',15],['Búlgaro','reps',10],['Shrimp','reps',5],['Pistol com apoio','reps',5],['Pistol','reps',5]]),
- track('Human flag','flag',[['Suporte','s',20],['Tuck','s',10],['Straddle','s',10],['Full','s',10]])
+ track('Barra','bar',[['Remada australiana','reps',8],['Negativa controlada','reps',5],['Barra estrita','reps',8,'Pull-up estrito'],['Barra até o peito','reps',5,'Chest-to-bar'],['Barra arqueira','reps',3,'Archer pull-up'],['Muscle-up','reps',3]]),
+ track('Planche','planche',[['Inclinação de planche','s',20,'Planche lean'],['Flexão pseudo-planche','reps',8,'Pseudo planche push-up'],['Planche grupada','s',15,'Tuck planche'],['Planche grupada avançada','s',15,'Advanced tuck'],['Planche aberta','s',10,'Straddle'],['Planche completa','s',10,'Full planche']]),
+ track('Alavanca frontal','front',[['Posição grupada','s',15,'Tuck'],['Posição grupada avançada','s',15,'Advanced tuck'],['Uma perna','s',10,'One leg'],['Pernas abertas','s',10,'Straddle'],['Posição completa','s',10,'Full']]),
+ track('Alavanca dorsal','back',[['Posição grupada','s',15,'Tuck'],['Posição grupada avançada','s',15,'Advanced tuck'],['Uma perna','s',10,'One leg'],['Pernas abertas','s',10,'Straddle'],['Posição completa','s',10,'Full']]),
+ track('Parada de mão','hand',[['Costas para parede','s',30],['Frente para parede','s',30],['Livre','s',20],['Flexão invertida na parede','reps',5,'HSPU na parede'],['Flexão invertida livre','reps',3,'HSPU livre']]),
+ track('Abdômen','core',[['Sustentação em L','s',15,'L-sit'],['Sustentação em V','s',10,'V-sit'],['Descida da bandeira do dragão','reps',5,'Dragon flag negativa'],['Bandeira do dragão','reps',5,'Dragon flag']]),
+ track('Pernas','legs',[['Agachamento','reps',15],['Búlgaro','reps',10],['Agachamento camarão','reps',5,'Shrimp'],['Agachamento unilateral com apoio','reps',5,'Pistol com apoio'],['Agachamento unilateral','reps',5,'Pistol']]),
+ track('Bandeira humana','flag',[['Suporte','s',20],['Posição grupada','s',10,'Tuck'],['Pernas abertas','s',10,'Straddle'],['Posição completa','s',10,'Full']])
 ];
 export interface SkillLog {skill:string;date:string;values:number[]}
 export function skillStatus(track:Track,logs:SkillLog[]):Record<string,'bloqueado'|'em progresso'|'desbloqueado'>{

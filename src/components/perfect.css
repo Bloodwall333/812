@@ -2,7 +2,7 @@
   .pf-dock {
     --accent: #ffffff;
     --icon: rgba(236,233,255,.6);
-    position: relative; width: min(94vw, calc(var(--n, 5) * 68px + 16px)); height: var(--dock-h); border-radius: 999px;
+    position: relative; width: min(96vw, 448px); height: var(--dock-h); border-radius: 999px;
     pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; transform-origin: 50% 100%;
   }
   .pf-bg {
@@ -54,3 +54,6 @@
   .pf-mag .pf-row { position: absolute; inset: 0; }
 
 svg.pf-defs{position:absolute;width:0;height:0}
+
+@media(prefers-reduced-motion:no-preference){.perfect-host .pf-row{animation:tabEnter .18s ease-out}}
+@keyframes tabEnter{from{opacity:0}to{opacity:1}}

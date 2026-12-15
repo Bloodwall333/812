@@ -25,6 +25,13 @@ export function Screen({ title, subtitle, right, active, children, glow }: {
   title: ReactNode; subtitle?: ReactNode; right?: ReactNode; active: boolean; children: ReactNode; glow?: string;
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const titleRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const el=titleRef.current;if(!active||!el)return;
+    const measure=()=>document.documentElement.style.setProperty('--header-h',el.offsetHeight+'px');
+    const observer=new ResizeObserver(measure);observer.observe(el);measure();
+    return()=>observer.disconnect();
+  },[active]);
   const raf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
   return (
@@ -45,7 +52,7 @@ export function Screen({ title, subtitle, right, active, children, glow }: {
       {subtitle && <div className="subtitle renaissance-subtitle">{subtitle}</div>}
       {children}
       {active && createPortal(
-        <motion.div className="inline-title" initial={false} animate={{ opacity: collapsed ? 1 : 0, y: collapsed ? 0 : 6 }} transition={{ duration: 0.2 }}>
+        <motion.div ref={titleRef} className="inline-title" initial={false} animate={{ opacity: collapsed ? 1 : 0, y: collapsed ? 0 : 6 }} transition={{ duration: 0.2 }}>
           {title}
         </motion.div>,
         document.body,
