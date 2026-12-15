@@ -119,3 +119,5 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - PARCIAL: histórico recente com cartões 16:9 e seletor centralizado. Detalhe de filme e demais ajustes de layout pendentes.
 
 - PARCIAL · Biblioteca inicial com 61 adaptações CC0 em português, atribuição por item, categorias, busca, favoritos, editor em folha inferior, duplicação, variáveis e persistência local. Catálogo remoto e importação/exportação ainda pendentes; testes e capturas Android não concluídos.
+
+- PARCIAL · Dock global de sete posições fixas, botão Mais com navegação secundária interna, mesma lente de vidro, FAB e recolhimento preservados. Testes E2E adaptados ao novo contrato de navegação (sem remover os percursos existentes). Validação no Android pendente.

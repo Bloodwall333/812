@@ -1,7 +1,7 @@
 import {Code} from '@phosphor-icons/react/Code';
 import {FilmSlate} from '@phosphor-icons/react/FilmSlate';
 import {useFlags} from '../lib/flags';
-import {createDock,DOCKS} from './perfect.js';
+import {createDock} from './perfect.js';
 import './perfect.css';
 import { AnimatePresence, motion } from 'motion/react';
 import { MusicNotes } from '@phosphor-icons/react/MusicNotes';
@@ -20,7 +20,7 @@ import { BookOpen } from '@phosphor-icons/react/BookOpen';
 import { Barbell } from '@phosphor-icons/react/Barbell';
 import { User } from '@phosphor-icons/react/User';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { spring } from '../glass/ui';
+import { spring, Sheet } from '../glass/ui';
 import { haptic } from '../lib/native';
 import { resetDock, useDockCollapsed } from '../lib/dock';
 
@@ -42,6 +42,15 @@ export const TABS: { id: TabId; label: string; Icon: typeof House; space: Space;
   {id:'dev',label:'Dev',Icon:Code,space:'void'},
   { id: 'studio', label: 'Estúdio', Icon: PenNib, space: 'void' },
 ];
+export const GLOBAL_DOCK:readonly {id:TabId|'more';label:string;icon:string}[]=[
+  {id:'home',label:'Hoje',icon:'house'},
+  {id:'treino',label:'Treino',icon:'barbell'},
+  {id:'pesquisa',label:'Looksmax',icon:'book-open'},
+  {id:'notas',label:'Notas',icon:'notebook'},
+  {id:'music',label:'Música',icon:'music-note'},
+  {id:'chat',label:'Chat',icon:'chat-circle'},
+  {id:'more',label:'Mais',icon:'stack'},
+];
 export const spaceOf = (t: TabId): Space => TABS.find((x) => x.id === t)?.space ?? 'casa';
 export const SPACES: { id: Space; label: string; Icon: typeof House; root: TabId }[] = [
   { id: 'casa', label: 'Casa', Icon: House, root: 'home' },
@@ -50,19 +59,15 @@ export const SPACES: { id: Space; label: string; Icon: typeof House; root: TabId
 ];
 
 
-/**
- * Dock like X's: one wide liquid-glass pill, every tab of the space as an icon, the lens sliding to
- * the active one. The last button goes to the next space (hold it for the launcher); the create action floats
- * as its own round button above the dock, right side.
- */
-export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: {
+// One fixed global dock; secondary destinations are available in Mais.
+export function TabBar({ tab, launcher, onChange, onFab, onLauncher }: {
   tab: TabId; launcher: boolean; onChange: (t: TabId) => void; onSpace: (s: Space) => void; onFab: () => void; onLauncher: () => void;
 }) {
-  const space = spaceOf(tab);
-  // the last button walks the spaces in order: Casa → Social → Void → Casa
-  const other = SPACES[(SPACES.findIndex((s) => s.id === space) + 1) % SPACES.length];
   const {cinema,dev,busca_universal}=useFlags();
-  const items = TABS.filter((t) => t.space === space&&(t.id!=='dev'||dev)&&(t.id!=='cinema'||cinema));
+  const items = GLOBAL_DOCK.filter(t=>t.id!=='more');
+  const secondary = TABS.filter(t=>!items.some(p=>p.id===t.id)&&(t.id!=='dev'||dev)&&(t.id!=='cinema'||cinema));
+  const [more,setMore]=useState(false);
+  useEffect(()=>{if(launcher)setMore(false)},[launcher]);
   const scrolling = useDockCollapsed();
   const chat = tab === 'chat' && !launcher;
   const [expanded, expand] = useState(false);
@@ -83,7 +88,8 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
       events.forEach(k => document.removeEventListener(k, reset, true));
     };
   }, [chat, expanded]);
-  const idx = Math.max(0, items.findIndex((t) => t.id === tab));
+  const directIndex=items.findIndex(t=>t.id===tab);
+  const idx=directIndex<0?items.length:directIndex;
 
 
   const hold = useRef(0);
@@ -99,15 +105,12 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
   const engine=useRef<ReturnType<typeof createDock>|null>(null);
   const choose=useRef((_i:number)=>{});
   choose.current=i=>{
-    if (i<items.length) onChange(items[i].id);
-    else if (!held.current) { engine.current?.select(idx); onSpace(other.id); }
+    if (i<items.length) {setMore(false);onChange(items[i].id as TabId)}
+    else if (!held.current) { engine.current?.select(idx);setMore(true); }
   };
   useLayoutEffect(()=>{
     if(!host.current || launcher) return;
-    const icons=[...DOCKS[{void:0,social:1,casa:2}[space]]];
-    if(space==='void'&&dev)icons.splice(3,0,['Dev','code']);
-    if(space==='social'&&cinema)icons.splice(2,0,['Cinema','film-slate']);
-    const tabs=icons.map(([,icon],i)=>({icon,label:items[i]?.label ?? 'Ir para '+other.label}));
+    const tabs=GLOBAL_DOCK.map(t=>({icon:t.icon,label:t.label,action:t.id==='more'}));
     const dock=createDock(host.current,tabs,{onChange:(_,i)=>choose.current(i)});
     engine.current=dock;
     const measure=()=>document.documentElement.style.setProperty('--dock-h',Math.ceil(host.current?.getBoundingClientRect().height||64)+12+'px');
@@ -129,8 +132,8 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
     for(const event of ['pointerup','pointercancel','lostpointercapture']) dock.el.addEventListener(event,stop);
     dock.el.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-start,e.clientY-top)>12)stop()});
     return ()=>{observer.disconnect();stop();dock.destroy();engine.current=null};
-  },[space,launcher,cinema,dev,busca_universal]);
-  useLayoutEffect(()=>{engine.current?.select(idx)},[space,idx,launcher]);
+  },[launcher,busca_universal]);
+  useLayoutEffect(()=>{engine.current?.select(idx)},[idx,launcher]);
 
   return (
     <>
@@ -152,6 +155,9 @@ export function TabBar({ tab, launcher, onChange, onSpace, onFab, onLauncher }: 
           animate={{y:collapsed?112:0,opacity:collapsed?0:1}} transition={{type:'spring',stiffness:380,damping:36}}
           onContextMenu={e=>e.preventDefault()} />
       </div>
+      <Sheet open={more&&!launcher} onClose={()=>setMore(false)} title="Mais" solid>
+        <div className="global-more" data-global-more>{secondary.map(({id,label,Icon})=><button key={id} className={'pill global-more-item'+(tab===id?' on':'')} onClick={()=>{setMore(false);onChange(id)}}><Icon size={22} aria-hidden/><span>{label}</span></button>)}<button className="pill global-more-item" onClick={()=>{setMore(false);onLauncher()}}><SquaresFour size={22} aria-hidden/>Início dos espaços</button></div>
+      </Sheet>
     </>
   );
 }

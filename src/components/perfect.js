@@ -202,7 +202,7 @@ import { REGULAR_ICONS } from './dockRegular.js';
       if (focus) items[i].focus({ preventScroll: true });
       if (animate) { S.x.set(L.slots[i].cx, SPR.snap); S.w.set(restW()); S.h.set(restH()); kick(); }
       else { S.x.jump(L.slots[i].cx); S.w.jump(restW()); S.h.jump(restH()); render(); }
-      if (changed && !silent) { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} opts.onChange && opts.onChange(tabs[i], i); }
+      if ((changed || tabs[i].action) && !silent) { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} opts.onChange && opts.onChange(tabs[i], i); }
     }
 
     let pid = null, startX = 0, startIndex = 0, moved = false, samples = [];

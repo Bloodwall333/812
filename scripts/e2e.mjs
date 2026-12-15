@@ -34,16 +34,18 @@ async function enter(p, space = 'Casa') {
   await p.getByRole('button', { name: 'Abrir ' + space }).click(space === 'Casa' ? { position: { x: 24, y: 200 } } : {});
   await p.waitForTimeout(700);
 }
-const SPACE = { Hoje: 'Casa', Treino: 'Casa', Looksmax: 'Casa', Notas: 'Casa', Painel: 'Social', Chat: 'Social', Perfil: 'Social' };
-// the dock shows every tab of the space it is in; the last button swaps space; create floats above
+// Fixed dock plus the internal Mais sheet for secondary destinations.
 async function nav(p, name, fab) {
   if (await p.locator('.chat-reveal').isVisible()) {
     await p.locator('.chat-reveal').click();
     await p.waitForTimeout(420);
   }
-  let btn = p.getByRole('tab', { name, exact: true });
-  for (let i = 0; i < 3 && !(await btn.count()); i++) { await p.locator('.pf-item.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
-  await btn.click();
+  const btn = p.locator('.tabbar').getByRole('tab', { name, exact: true });
+  if(await btn.count()) await btn.click();
+  else {
+    await p.locator('.tabbar').getByRole('tab',{name:'Mais',exact:true}).click();
+    await p.locator('[data-global-more]').getByRole('button',{name,exact:true}).click();
+  }
   await p.waitForTimeout(350);
   if (fab) { await p.locator('.dock-fab').click(); await p.waitForTimeout(350); }
 }
@@ -308,7 +310,7 @@ try {
   await enter(p);
   await nav(p,'Painel');
   const socialTabs=p.locator('.tabbar .pf-row[role=tablist] > button[role=tab]');
-  check('dock social sem espaços vazios',await socialTabs.count()===4 && JSON.stringify(await socialTabs.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Painel','Chat','Perfil','Ir para Void']));
+  check('dock global com posições fixas na seção social',await socialTabs.count()===7 && JSON.stringify(await socialTabs.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Hoje','Treino','Looksmax','Notas','Música','Chat','Mais']));
   check('painel social só tem chat e perfil',await p.locator('.dash-tile').count()===2);
   check('sem rotas retiradas',await p.getByRole('tab',{name:'Clipes',exact:true}).count()===0&&await p.getByRole('tab',{name:'Conexões UX',exact:true}).count()===0);
   await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'ux'})));
@@ -360,7 +362,12 @@ try {
   await enter(p);
   await nav(p,'Painel');
   const enabledSocial=p.locator('.tabbar .pf-row[role=tablist] > button[role=tab]');
-  check('dock social inclui Cinema sem espaços vazios',await enabledSocial.count()===5 && JSON.stringify(await enabledSocial.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Painel','Chat','Cinema','Perfil','Ir para Void']));
+  check('dock global não muda ao habilitar Cinema',await enabledSocial.count()===7 && JSON.stringify(await enabledSocial.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Hoje','Treino','Looksmax','Notas','Música','Chat','Mais']));
+  await p.locator('.tabbar').getByRole('tab',{name:'Mais',exact:true}).click();
+  check('Cinema e Dev disponíveis na navegação secundária',await p.locator('[data-global-more]').getByRole('button',{name:'Cinema',exact:true}).isVisible()&&await p.locator('[data-global-more]').getByRole('button',{name:'Dev',exact:true}).isVisible());
+  await p.locator('[data-global-more]').getByRole('button',{name:'Cinema',exact:true}).click();
+  check('uma única dock no aplicativo',await p.locator('.tabbar .pf-dock').count()===1);
+  check('Cinema abre internamente pelo Mais',await p.locator('#pane-cinema[aria-hidden=false]').isVisible());
   await nav(p,'Hoje');
   const target=p.locator('.tabbar .pf-row > button').first(),box=await target.boundingBox();
   await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();await p.waitForTimeout(650);await p.mouse.up();
