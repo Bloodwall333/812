@@ -2,7 +2,9 @@ import {SmartImage} from '../components/SmartImage';
 import {Screen} from '../components/Screen';
 import {useFlags} from '../lib/flags';
 import {EdgeError,edgeMessage} from '../lib/edge';
-import {useRef} from 'react';
+import {useRef,type CSSProperties} from 'react';
+import {ArrowLeft} from '@phosphor-icons/react/ArrowLeft';
+import {useBackHandler} from '../glass/ui';
 type Row={name:string;items:Item[];pending?:boolean;error?:EdgeError};
 function ChannelAvatar({video}:{video:Video}){
  return <SmartImage className="channel" kind="avatar" path={video.avatar} title={video.snippet.channelTitle} width={28} height={28} circle/>;
@@ -20,7 +22,7 @@ import {edge} from '../lib/edge';
 import {details,duration,label,seconds,videosFor,type Details,type Item,type Kind,type Video} from '../lib/catalogue';
 import {createRepository} from '../lib/localRecords';
 import {openUrl,openYouTubeVideo} from '../lib/native';
-import {DesignState} from '../components/DesignSystem';
+import {DesignState,GlassSelect} from '../components/DesignSystem';
 import './cinema.css';
 type Saved=Item&{media_type:Kind;seen:boolean;score:number};
 const movies=createRepository<Saved>('cinema'),history=createRepository<Video>('videos');
@@ -82,6 +84,7 @@ export default function Cinema({active}:{active:boolean}){
  run().catch(e=>{if(!signal.aborted)setProblem(e instanceof EdgeError?e:new EdgeError('provider_unavailable'))}).finally(()=>{if(!signal.aborted)load(false)});
  return()=>c.abort();
  },[q,current,tab,retry,youtube]);
+ useBackHandler(active&&!!current,()=>open());
  const parsed=detail&&details(detail),entry=list.find(x=>current&&key(x)===key(current));
  async function change(seen:boolean,score:number,remove=false){
   if(!current?.media_type)return;
@@ -106,12 +109,12 @@ export default function Cinema({active}:{active:boolean}){
  const yt=(v:Video)=><button className="videoCard" key={v.id} onClick={()=>{setRecent(r=>[v,...r.filter(x=>x.id!==v.id)].slice(0,12));void history.put(v.id,v).catch(()=>fail('Histórico indisponível'));void openYouTubeVideo(v.id,v.snippet.title)}}><div className="frame"><SmartImage kind="yt" path={v.id} title={v.snippet.title} width={320} height={180}/><small>{duration(seconds(v.contentDetails.duration))}</small></div><b>{v.snippet.title}</b><p><ChannelAvatar video={v}/>{v.snippet.channelTitle}</p></button>;
  const shorts=videos.filter(v=>Number(v.player?.embedHeight)>Number(v.player?.embedWidth)&&seconds(v.contentDetails.duration)>0&&seconds(v.contentDetails.duration)<=180);
  return <Screen title="Cinema" active={active}><div className="cine">
- {current?<button className="pill" onClick={()=>open()}>Voltar</button>:<><div className="cineSegments">{['Cinema','Minha lista',...(youtube?['YouTube']:[])].map(t=><button key={t} aria-pressed={t===tab} className={'vd-chip '+(tab===t?'on':'')} onClick={()=>{select(t);search('');type('')}}>{t==='Cinema'?'Filmes e séries':t}</button>)}</div>
+ {current?(busy||!detail?<button className="cine-back pill" aria-label="Voltar" onClick={()=>open()}><ArrowLeft size={20}/></button>:null):<><div className="cineSegments" style={{'--segment-count':youtube?3:2,'--segment-active':tab==='Cinema'?0:tab==='Minha lista'?1:2} as CSSProperties}>{['Cinema','Minha lista',...(youtube?['YouTube']:[])].map(t=><button key={t} aria-pressed={t===tab} className={'vd-chip '+(tab===t?'on':'')} onClick={()=>{select(t);search('');type('')}}>{t==='Cinema'?'Filmes e séries':t}</button>)}</div>
  {['Cinema','YouTube'].includes(tab)&&<form onSubmit={e=>{e.preventDefault();if(!query||query.trim().length>=2)search(query.trim())}}><input className="field" translate="no" maxLength={100} placeholder={tab==='Cinema'?'Filmes e séries':'Buscar no YouTube'} value={query} onChange={e=>type(e.target.value)}/><button className="pill">Buscar</button></form>}</>}
  {busy?<DesignState kind="loading" compact/>:problem&&!old?<Failure error={problem} provider={tab==='YouTube'?'YouTube':'TMDB'} retry={()=>again(x=>x+1)}/>:error?<><DesignState kind="error" description={error}/><button className="pill" onClick={()=>again(x=>x+1)}>Tentar novamente</button></>:current&&detail&&parsed?<article>
- <div className="feature"><SmartImage className="backdrop" kind="tmdb" path={detail.backdrop_path||detail.poster_path} size="w780" title={label(detail)} width={780} height={439} priority/>{parsed.logo?<SmartImage className="filmlogo" src={parsed.logo} title={label(detail)} width={280} height={110} logo priority/>:<h1>{label(detail)}</h1>}</div>
+ <div className="feature detail-feature"><SmartImage className="backdrop" kind="tmdb" path={detail.backdrop_path||detail.poster_path} size="w780" title={label(detail)} width={780} height={439} priority/><button className="cine-back pill" aria-label="Voltar" onClick={()=>open()}><ArrowLeft size={20}/></button></div><div className="detail-heading"><SmartImage kind="tmdb" path={detail.poster_path} size="w342" title={label(detail)} width={100} height={150} priority/><div><h1>{label(detail)}</h1><p>{[detail.release_date?.slice(0,4)||detail.first_air_date?.slice(0,4),detail.genres?.map(g=>g.name).slice(0,2).join(' · '),typeof detail.vote_average==='number'?'Nota '+detail.vote_average.toFixed(1).replace('.',','):null].filter(Boolean).join(' · ')}</p></div></div>
  <div className="vd-chips"><span className="pill" style={{background:badges[parsed.rating||''],color:['12','14'].includes(parsed.rating||'')?'black':'white'}}>{parsed.rating&&badges[parsed.rating]?parsed.rating:'Sem classificação BR'}</span>{parsed.trailer&&<button className="pill on" onClick={()=>openUrl(parsed.trailer)}>Ver trailer</button>}<button className="pill" onClick={()=>change(false,0,!!entry)}>{entry?'Remover da lista':'Quero ver'}</button><button className="pill" onClick={()=>change(true,entry?.score||0)}>Já vi</button></div>
- {entry?.seen&&<label>Minha nota <select value={entry.score} onChange={e=>change(true,+e.target.value)}>{Array.from({length:11},(_,n)=><option key={n} value={n}>{n||'Sem nota'}</option>)}</select></label>}
+ {entry?.seen&&<div className="lbl">Minha nota <GlassSelect value={String(entry.score)} onChange={v=>change(true,+v)} options={Array.from({length:11},(_,n)=>({value:String(n),label:n?String(n):"Sem nota"}))}/></div>}
  <p>{detail.overview}</p><h2>Onde assistir no Brasil</h2>
  {parsed.provider?Object.entries(offers).map(([k,title])=>{const items=parsed.provider?.[k as keyof typeof offers];return items?.length?<section key={k}><h3>{title}</h3><div className="filmRail">{items.map(v=><button key={v.provider_id} disabled={!parsed.link} onClick={()=>openUrl(parsed.link)}><SmartImage kind="tmdb" path={v.logo_path} size="w92" title={v.provider_name} width={54} height={54}/></button>)}</div></section>:null}):<p>Sem oferta informada.</p>}
  <small>Dados de onde assistir: JustWatch</small>
@@ -119,6 +122,7 @@ export default function Cinema({active}:{active:boolean}){
  {rail('Recomendações',(detail.recommendations?.results||[]).map(x=>({...x,media_type:current.media_type})))}</article>:tab==='YouTube'?<>{recent.length>0&&<><h2>Vistos recentemente</h2><div className="recentVideos"><div className="recentTop">{yt(recent[0])}</div>{recent.length>1&&<div className="filmRail recentRail">{recent.slice(1).map(yt)}</div>}</div></>}{old&&problem&&<p>{edgeMessage(problem,'YouTube')} · de mais cedo</p>}{!videos.length&&<DesignState kind="empty" title="Nenhum vídeo"/>}{shorts.length>0&&<><h2>Shorts</h2><div className="filmRail shorts">{shorts.map(yt)}</div></>}<section className="videoGrid">{videos.filter(v=>!shorts.includes(v)).map(yt)}</section></>:<>
  {hero&&<div className="feature cineHero"><SmartImage className="backdrop" kind="tmdb" path={hero.backdrop_path||hero.poster_path} size="w780" title={label(hero)} width={780} height={439} priority/>
  {top?.logo?<SmartImage className="filmlogo" src={top.logo} title={label(hero)} width={280} height={110} logo priority/>:<strong>{label(hero)}</strong>}
+ <p className="cine-meta">{[hero.release_date?.slice(0,4)||hero.first_air_date?.slice(0,4),featured?.genres?.map(g=>g.name).slice(0,2).join(" · "),typeof hero.vote_average==="number"?"Nota "+hero.vote_average.toFixed(1).replace(".",","):null].filter(Boolean).join(" · ")}</p>
  {top?.rating&&badges[top.rating]&&<span className="pill" style={{background:badges[top.rating],color:['12','14'].includes(top.rating)?'black':'white'}}>{top.rating}</span>}
  <div className="heroActions"><button className="pill on" onClick={()=>open(hero)}>Ver detalhes</button>
  <button className="pill" disabled={!!heroSaved} onClick={async()=>{

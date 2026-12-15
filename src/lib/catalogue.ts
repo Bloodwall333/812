@@ -3,6 +3,7 @@ export type Kind='movie'|'tv';
 export type Item={id:number;media_type?:Kind;title?:string;name?:string;poster_path?:string;backdrop_path?:string;overview?:string;vote_average?:number;release_date?:string;first_air_date?:string};
 type Provider={provider_id:number;provider_name:string;logo_path:string};
 export type Details=Item&{
+ genres?:{id:number;name:string}[];
  images?:{logos:{iso_639_1:string|null;vote_average:number;file_path:string}[]};
  release_dates?:{results:{iso_3166_1:string;release_dates:{certification:string}[]}[]};
  content_ratings?:{results:{iso_3166_1:string;rating:string}[]};
