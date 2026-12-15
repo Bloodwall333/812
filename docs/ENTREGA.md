@@ -105,3 +105,10 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - BLOQUEIO CONFIRMADO · CI do Worker: CLOUDFLARE_API_TOKEN ausente. CI de publicação anterior: assinatura oficial indisponível nesta branch (KEYSTORE_B64 e KEYSTORE_PASSWORD). Não foi gerada chave substituta.
 
 - PARCIAL · Conectar GitHub: token fine-grained no cofre Android existente, consultas GET diretamente ao GitHub, lista autenticada com paginação e filtros privados/públicos, sete abas de detalhe. Sem envio de nomes privados ao Worker. README em texto seguro (Markdown completo pendente), cache de seção e teste no dispositivo pendentes. Permissões efetivas do token são determinadas na emissão pelo usuário.
+
+## Investigação da execução 187
+
+- A atualização sobre 1.0.51 e o certificado oficial passaram. As capturas Android mostram tela preta em abertura.png e launcher em falha.png. A asserção Mostrar Intelligence falhou após erro de ColorBuffer e textura do emulador 37.3.10 com swiftshader_indirect. Causa gráfica é hipótese, não confirmação de ausência de falha do app.
+- Alterado apenas o modo gráfico do emulador para SwiftShader atual sem Vulkan; preservadas as verificações existentes e adicionadas evidências de saída do processo e crash no momento da falha. Nova execução necessária.
+- Pushes 184 e 186: cache de assinatura não encontrado no escopo da branch e secrets de assinatura ausentes. Não substituir chave nem liberar publicação sem validação Android.
+- 812-edge: execução 12 aprovada após nova tentativa com configuração da Cloudflare.

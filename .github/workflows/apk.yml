@@ -263,6 +263,8 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          # Current emulator backend; avoid deprecated indirect SwiftShader and Vulkan on headless CI.
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
 
       - name: Guardar capturas do Android
@@ -272,6 +274,7 @@ jobs:
           name: telas-${{ steps.ver.outputs.version }}-${{ github.run_number }}
           path: |
             android-captures/*.png
+            android-captures/*.txt
             out/*.png
           if-no-files-found: error
 
