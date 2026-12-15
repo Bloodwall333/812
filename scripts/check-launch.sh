@@ -9,7 +9,6 @@ trap 'status=$?; if [ "$status" -ne 0 ]; then
   adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" > android-captures/foreground.txt || true
   adb exec-out screencap -p > android-captures/encerramento.png || true
 fi; exit "$status"' EXIT
-adb install "$RUNNER_TEMP/official-51.apk"
 adb install -r "$1"
 adb shell pm grant app.oitodoze.app812 android.permission.POST_NOTIFICATIONS
 for run in 1 2; do

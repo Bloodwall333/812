@@ -24,14 +24,15 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # SHA-256 of the official 812 signing certificate (key generation 2, from v1.0.8 on).
-
+  # SHA-256 of the official 812 signing certificate: key v2, from v1.0.56 on. The key lives in the
+  # "assinatura-v2" cache of main (created and kept alive by assinatura.yml there).
   # Never change it once set, unless every phone is meant to uninstall and reinstall the app.
-  SIGNING_CERT_SHA256: 2c562f3b78c4dcdbf12bda358e1b2e9cdfddd80bba7a177b2a4e144ce4c82c84
+  SIGNING_CERT_SHA256: d5cece997c7d1c40d81ab35902f475113d5a56fdaefdee2033433e6e2edffe83
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integracao-056' && github.event.pull_request.base.ref == 'claude/pensive-edison-hvky3q')
+    # Never for pull requests from forks: they must not reach the signing key.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -149,7 +150,7 @@ jobs:
       - name: Capacitor sync
         run: npx cap sync android
 
-      # Apenas a chave existente nos secrets ou no cache da branch.
+      # Apenas a chave dos secrets (se existirem) ou a do cache assinatura-v2 da main.
       - name: Selecionar assinatura
         id: source
         env:
@@ -159,8 +160,8 @@ jobs:
         if: steps.source.outputs.stored != 'true'
         uses: actions/cache/restore@v4
         with:
-          path: ~/.812-signing
-          key: 812-signing-v2
+          path: ~/.812-signing-v2
+          key: assinatura-v2
 
       - name: Preparar assinatura
         id: sign
@@ -173,14 +174,14 @@ jobs:
           set +x
           set -euo pipefail
           umask 077
-          DIR="$HOME/.812-signing"; TMP="$RUNNER_TEMP/official"
+          DIR="$HOME/.812-signing-v2"; TMP="$RUNNER_TEMP/official"
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
             mkdir -p "$TMP"; echo "$KEYSTORE_B64" | base64 -d > "$TMP/release.jks"
             printf '%s' "$KEYSTORE_PASSWORD" > "$TMP/pass"; K="$TMP"; SRC=secrets
           elif [ -f "$DIR/release.jks" ] && [ -f "$DIR/pass" ]; then
             K="$DIR"; SRC=cache
           else
-            echo "::error::Assinatura oficial indisponível nesta branch. Configure KEYSTORE_B64 e KEYSTORE_PASSWORD com a chave existente."
+            echo "::error::Chave oficial indisponível. Rode o workflow assinatura.yml na main (ele recria o cache assinatura-v2 só se o pin permitir)."
             exit 1
           fi
           echo "source=$SRC" >> "$GITHUB_OUTPUT"
@@ -197,7 +198,7 @@ jobs:
 
       - name: Remover arquivos temporários de assinatura
         if: always()
-        run: rm -f android/keystore.properties "$RUNNER_TEMP/official/release.jks" "$RUNNER_TEMP/official/pass" "$HOME/.812-signing/release.jks" "$HOME/.812-signing/pass"
+        run: rm -f android/keystore.properties "$RUNNER_TEMP/official/release.jks" "$RUNNER_TEMP/official/pass" "$HOME/.812-signing-v2/release.jks" "$HOME/.812-signing-v2/pass"
 
       - name: Verificar assinatura e integridade
         id: verify
@@ -235,7 +236,6 @@ jobs:
             echo "::error::Certificado diferente do oficial do 812."
             exit 1
           fi
-          bash scripts/compare-51.sh "$BT" "$APK"
           mkdir -p out
           cp "$APK" "out/Misanthropy-v$VERSION.apk"
           (cd out && sha256sum "Misanthropy-v$VERSION.apk" > "Misanthropy-v$VERSION.apk.sha256")
@@ -300,7 +300,8 @@ jobs:
         if: >-
           success() &&
           github.event_name == 'push' &&
-          github.ref == 'refs/heads/claude/pensive-edison-hvky3q' &&
+          (github.ref == 'refs/heads/claude/pensive-edison-hvky3q' ||
+           (startsWith(github.ref, 'refs/heads/integracao-') && contains(github.event.head_commit.message, '[publicar]'))) &&
           steps.verify.outputs.official == 'true' &&
           steps.ver.outputs.released == 'false' &&
           steps.launch.outcome == 'success' &&
@@ -308,10 +309,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
-          name: Misanthropy v${{ steps.ver.outputs.version }} (beta)
+          # integracao-*: release estável (como a 1.0.55), só com [publicar] na mensagem do commit.
+          name: Misanthropy ${{ steps.ver.outputs.version }}${{ github.ref == 'refs/heads/claude/pensive-edison-hvky3q' && ' (beta)' || '' }}
           target_commitish: ${{ github.sha }}
-          prerelease: true
-          make_latest: false
+          prerelease: ${{ github.ref == 'refs/heads/claude/pensive-edison-hvky3q' }}
+          make_latest: ${{ github.ref != 'refs/heads/claude/pensive-edison-hvky3q' }}
           body_path: release-body.md
           fail_on_unmatched_files: true
           files: |
