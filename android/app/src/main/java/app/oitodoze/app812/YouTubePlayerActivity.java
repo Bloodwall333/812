@@ -156,7 +156,11 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
             org.json.JSONObject state=new org.json.JSONObject(value);
             String id=state.optString("id");
             if(!id.matches("[A-Za-z0-9_-]{11}"))return;
-            if(!id.equals(videoId)){videoId=id;lastPosition=-1;}
+            if(!id.equals(videoId)){
+                videoId=id;lastPosition=-1;
+                boolean saved=getSharedPreferences("youtube-favorites",MODE_PRIVATE).contains(id);
+                if(web!=null)web.evaluateJavascript("typeof setFavorite===\'function\'&&setFavorite("+saved+")",null);
+            }
             String title=state.optString("title","Vídeo do YouTube");
             videoTitle=title.length()>300?title.substring(0,300):title;
             videoPlaying=state.optBoolean("playing")&&state.optBoolean("visible")&&!stopped;
@@ -210,14 +214,16 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
             Uri uri=Uri.parse(raw);
             if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)return;
             // Ordinary external links require a deliberate tap. YouTube video links use play().
-            startActivity(new Intent(Intent.ACTION_VIEW,uri));
+            videoPlaying=false;savePosition(true);startActivity(new Intent(Intent.ACTION_VIEW,uri));
         }catch(Exception ignored){Toast.makeText(this,"Não foi possível abrir o endereço.",Toast.LENGTH_SHORT).show();}
     }
     private void share(){
+        videoPlaying=false;savePosition(true);
         Intent intent=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"https://www.youtube.com/watch?v="+videoId);
         startActivity(Intent.createChooser(intent,"Compartilhar vídeo"));
     }
     private void external(){
+        videoPlaying=false;savePosition(true);
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/watch?v="+videoId)));}
         catch(Exception ignored){Toast.makeText(this,"YouTube indisponível.",Toast.LENGTH_SHORT).show();}
     }

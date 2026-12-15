@@ -1,12 +1,6 @@
-# Misanthropy 1.0.56
+# Misanthropy 1.0.57
 
-**Esta versão usa uma nova assinatura. Desinstale a versão anterior antes de instalar.**
-
-- Esta versão usa uma nova assinatura. Desinstale a versão anterior antes de instalar.
-- Player oficial do YouTube em tela Android isolada, com progresso, favoritos, canais e comentários paginados.
-- Links do YouTube abrem no player interno; histórico recente do Cinema padronizado.
-- Dock global fixa, com Cinema, Dev e os outros destinos no Mais.
-- Cinema abre na hora pelo Mais, com carregamento dentro da própria tela.
-- Biblioteca offline de prompts em português.
-- Telemetria local e limite da API do GitHub visíveis no Dev, sem registrar dados privados.
-- Ajustes visuais no Cinema, Treino, Início e Dev.
+- YouTube: janela flutuante do Android quando o player oficial permanece visível e respeita as dimensões mínimas do YouTube. Ao bloquear ou ocultar o vídeo, a reprodução pausa.
+- Reprodução opcional do próximo vídeo do canal, com opção para desativar.
+- Abertura interna de links de vídeo colados no Cinema, preservando o retorno à aba.
+- Testes Android ampliados: clique em vídeo, trailer e link, confirmação da atividade em primeiro plano e reprodução real do player oficial. Capturas incluídas no artefato de testes.

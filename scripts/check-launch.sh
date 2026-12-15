@@ -34,12 +34,12 @@ def capture(name):
     if not data.startswith(bytes.fromhex('89504e470d0a1a0a')):
         raise RuntimeError('Captura Android inválida')
     (captures/(name+'.png')).write_bytes(data)
-def find(label,tap=False):
+def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False):
     deadline=time.monotonic()+60
     while time.monotonic()<deadline:
         time.sleep(2)
         foreground=adb("dumpsys","activity","activities").decode(errors="replace")
-        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\.oitodoze\.app812/\.MainActivity',foreground):
+        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\.oitodoze\.app812/\.'+re.escape(activity)+r'\b',foreground):
             capture("falha")
             raise AssertionError("Aplicativo saiu do primeiro plano ao buscar: "+label)
         if not adb("pidof","app.oitodoze.app812").strip():
@@ -52,7 +52,8 @@ def find(label,tap=False):
         except (ET.ParseError,sp.CalledProcessError):
             continue
         for node in root.iter("node"):
-            if label in (node.get("text",""),node.get("content-desc","")):
+            values=(node.get("text",""),node.get("content-desc",""))
+            if ((any(v.startswith(label) for v in values) if prefix else label in values) and (not enabled or node.get("enabled")=="true")):
                 if label=='Mostrar Intelligence': capture('inicio')
                 if tap:
                     x,y,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
@@ -73,9 +74,36 @@ adb("input","keyevent","4")
 find("Cinema",True)
 find("Ver detalhes")
 capture("cinema")
+# Real user interaction with the film detail and trailer; the player must be
+# the resumed Activity of the same installed APK (not Chrome or YouTube).
+find("Ver detalhes",True)
+find("Ver trailer",True)
+find("YouTube · Cinema",activity="YouTubePlayerActivity")
+capture("player-trailer")
+adb("input","keyevent","4")
+find("Ver trailer")
+adb("input","keyevent","4")
 find("Minha lista",True)
 capture("lista")
 find("YouTube",True)
 time.sleep(5)
 capture("youtube")
+# Open a real catalogue card, then an explicit official YouTube URL through the
+# same production router as the trailer. No mock Activity or bypass of the player.
+find("Assistir vídeo:",True,prefix=True)
+find("YouTube · Cinema",activity="YouTubePlayerActivity")
+capture("player-video")
+adb("input","keyevent","4")
+find("Link do YouTube",True)
+adb("input","text","https://youtu.be/M7lc1UVf-VE")
+find("Abrir link",True)
+find("YouTube · Cinema",activity="YouTubePlayerActivity")
+capture("player-link")
+# Google's public IFrame sample must actually reach playing state.
+find("Reproduzir",True,activity="YouTubePlayerActivity",enabled=True)
+find("Reproduzindo",activity="YouTubePlayerActivity")
+capture("player-reproduzindo")
+adb("input","keyevent","4")
+find("Link do YouTube")
+print("Android OK: vídeo, trailer e link mantiveram o aplicativo em primeiro plano e o player reproduziu.",flush=True)
 PY

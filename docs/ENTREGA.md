@@ -127,3 +127,9 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - PARCIAL · Recursos: status real do Worker, idade do heartbeat, contagem agregada de requisições e latência deste aparelho, quota GitHub retornada pela API direta. Nenhum IP, consulta, token ou caminho privado é registrado. Consumo global de Workers, KV, D1 e Pages ainda indisponível; a tela o identifica em vez de inventar valores. Testes unitários adicionados.
 
 - PARCIAL · Player: barra de progresso e velocidade via API oficial, lista local no Android, progresso do histórico, descrição segura com capítulos, comentários e vídeos do canal paginados, folha de conta sem login, chave secundária opcional em caso de quota. Links de outros sites ainda usam navegador explícito (Custom Tab pendente); PiP, autoplay do próximo, compartilhamentos recebidos e teste real de reprodução/rotação ainda pendentes. Não sobrepor controles do YouTube. Não há reprodução em segundo plano.
+
+## 1.0.57
+
+- Implementação de PiP e reprodução opcional do próximo vídeo no player oficial. A janela flutuante só continua reproduzindo quando o player está visível e respeita o mínimo de 200 × 200 CSS px; caso contrário pausa. Nenhuma reprodução oculta ou com tela bloqueada. Nenhuma extração de mídia.
+- Campo para abrir link oficial no Cinema. Teste no APK real verifica atividade do app após vídeo, trailer e link, além da reprodução do exemplo oficial e retorno à tela anterior. Testes existentes mantidos; resultado e capturas dependem do CI.
+- A validação de PiP em aparelho físico e o conjunto completo de capturas de renders ainda exigem inspeção após o build.

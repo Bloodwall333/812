@@ -5,7 +5,7 @@
 *{box-sizing:border-box}body{margin:0;background:#000;color:#f5f5f5;font:16px system-ui,sans-serif;padding:16px;line-height:1.5}header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}header b{font-size:16px;letter-spacing:-.02em}h1{font-size:22px;letter-spacing:-.6px;line-height:1.2;margin:18px 0 8px}p{color:#a6a6aa}a,button{color:inherit;text-decoration:none;background:#222225;border:1px solid #3c3c40;border-radius:99px;min-height:44px;padding:10px 15px;display:inline-flex;align-items:center;justify-content:center;font:600 14px system-ui}button:disabled{opacity:.45}.player{width:100%;border:0;aspect-ratio:16/9;min-height:200px;background:#101012;display:block}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.status{font-size:14px;color:#ddd}.error{border-radius:18px;padding:14px;background:#1b1b1e;margin:16px 0}.small{font-size:12px}#external[hidden],#error[hidden]{display:none}
 
 .seek{display:grid;gap:6px;margin-top:14px}.seek input{width:100%;accent-color:#eee}.seek-time{display:flex;justify-content:space-between;font-size:12px;color:#aaa}.speeds{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.speeds button{flex:none}.speeds button[aria-pressed=true]{background:#eee;color:#111}.metadata{border-top:1px solid #292929;padding-top:14px;margin-top:18px}.metadata h2{font-size:18px}.metadata p{white-space:pre-wrap;overflow-wrap:anywhere}.metadata [hidden],#account-sheet[hidden]{display:none}.link-list{display:grid;gap:10px}.link-list a{justify-content:flex-start;text-align:left}.comment{border-bottom:1px solid #292929;padding:12px 0}.comment b{font-size:14px}.comment p{font-size:14px;margin:4px 0}.chapter{min-height:36px;padding:5px 9px;margin:4px 4px 4px 0}.description a{display:inline;background:none;border:0;padding:0;text-decoration:underline;font-weight:400;min-height:0}.account-sheet{position:fixed;inset:auto 0 0;padding:22px 16px max(24px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:#202023;border:1px solid #444;box-shadow:0 -100vh 0 100vh #0009;z-index:3}.metadata button{margin:4px 4px 4px 0}
-.mini-player{padding:0;overflow:hidden}.mini-player>*:not(#yt-frame):not(script){display:none!important}.mini-player #yt-frame{width:100vw;height:100vh;min-height:0;aspect-ratio:auto}.player-controls-extra{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0}.player-controls-extra label{display:flex;align-items:center;gap:8px}.player-controls-extra input{accent-color:white}#next-status{font-size:13px;color:#aaa}
+#pip[hidden]{display:none}.mini-player{padding:0;overflow:hidden}.mini-player>*:not(#yt-frame):not(script){display:none!important}.mini-player #yt-frame{width:100vw;height:100vh;min-height:0;aspect-ratio:auto}.player-controls-extra{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0}.player-controls-extra label{display:flex;align-items:center;gap:8px}.player-controls-extra input{accent-color:white}#next-status{font-size:13px;color:#aaa}
 </style></head><body>
 <header><a href="app812-player://back" aria-label="Voltar">Voltar</a><b>YouTube · Cinema</b><a href="app812-player://share">Compartilhar</a></header>
 <iframe id="yt-frame" class="player" title="Player oficial do YouTube" src="https://www.youtube-nocookie.com/embed/__VIDEO_ID__?enablejsapi=1&amp;origin=https%3A%2F%2Fapp.oitodoze.app812&amp;playsinline=1&amp;controls=1&amp;hl=pt-BR&amp;start=__START__" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; fullscreen" allowfullscreen></iframe>
@@ -42,7 +42,7 @@ function playerVisible(){
 }
 window.playerSnapshot=()=>({id:VIDEO_ID,title:document.querySelector('h1').textContent,position:window.currentPosition(),playing,visible:playerVisible()});
 window.pauseAndSnapshot=()=>{const snapshot=window.playerSnapshot();if(ready)player.pauseVideo();return {...snapshot,playing:false}};
-window.setMiniPlayer=value=>{mini=value;document.body.classList.toggle('mini-player',value);if(!playerVisible()&&ready)player.pauseVideo()};
+window.setMiniPlayer=value=>{mini=value;document.body.classList.toggle('mini-player',value);requestAnimationFrame(()=>{if(mini&&!playerVisible()&&ready)player.pauseVideo()})};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&ready)player.pauseVideo()});
 window.addEventListener('resize',()=>{if(mini&&!playerVisible()&&ready)player.pauseVideo()});
 window.onYouTubeIframeAPIReady=()=>{
@@ -118,7 +118,7 @@ byId('desc-toggle').onclick=()=>{const h=byId('description');h.hidden=!h.hidden;
 let uploads='',uploadsPage='',commentsPage='',uploadsBusy=false,commentsBusy=false;
 async function metadata(){
  try{
-  const data=await api('/yt/videos?ids='+VIDEO_ID),v=data.items?.[0],s=v?.snippet;
+  const requested=VIDEO_ID;const data=await api('/yt/videos?ids='+requested);if(requested!==VIDEO_ID)return;const v=data.items?.[0],s=v?.snippet;
   if(!s)throw Error('Vídeo não encontrado.');
   if(s.title)document.querySelector('h1').textContent=s.title;
   description(s.description);
@@ -126,7 +126,7 @@ async function metadata(){
    byId('channel').textContent=s.channelTitle||'Canal';byId('channel').hidden=false;
    uploads='UU'+s.channelId.slice(2);byId('uploads-load').hidden=false;
    byId('channel').onclick=()=>{byId('uploads-load').scrollIntoView({block:'center'});if(!byId('uploads').children.length)void loadUploads()};
-   try{const channel=(await api('/yt/channels?ids='+encodeURIComponent(s.channelId))).items?.[0];const stats=channel?.statistics;if(stats&&!stats.hiddenSubscriberCount&&/^\d+$/.test(stats.subscriberCount||''))byId('channel-info').textContent=Number(stats.subscriberCount).toLocaleString('pt-BR')+' inscritos';const playlist=channel?.contentDetails?.relatedPlaylists?.uploads;if(/^UU[A-Za-z0-9_-]{22}$/.test(playlist||''))uploads=playlist}catch{}
+   try{const channel=(await api('/yt/channels?ids='+encodeURIComponent(s.channelId))).items?.[0];if(requested!==VIDEO_ID)return;const stats=channel?.statistics;if(stats&&!stats.hiddenSubscriberCount&&/^\d+$/.test(stats.subscriberCount||''))byId('channel-info').textContent=Number(stats.subscriberCount).toLocaleString('pt-BR')+' inscritos';const playlist=channel?.contentDetails?.relatedPlaylists?.uploads;if(/^UU[A-Za-z0-9_-]{22}$/.test(playlist||''))uploads=playlist}catch{}
    if(auto.checked&&!nextVideo)void loadUploads();
   }
  }catch(e){byId('metadata-status').textContent=e.message||'Metadados indisponíveis.'}
@@ -135,7 +135,7 @@ async function loadUploads(){
  if(uploadsBusy||!uploads)return;
  uploadsBusy=true;const button=byId('uploads-load');button.disabled=true;byId('uploads-status').textContent='Carregando vídeos…';
  try{
-  const data=await api('/yt/uploads?playlist='+encodeURIComponent(uploads)+(uploadsPage?'&page='+encodeURIComponent(uploadsPage):''));
+  const requested=VIDEO_ID;const data=await api('/yt/uploads?playlist='+encodeURIComponent(uploads)+(uploadsPage?'&page='+encodeURIComponent(uploadsPage):''));if(requested!==VIDEO_ID)return;
   for(const v of data.items||[])videoLink(v.contentDetails?.videoId||v.snippet?.resourceId?.videoId||'',v.snippet?.title,byId('uploads'));
   uploadsPage=data.nextPageToken||'';button.hidden=!uploadsPage;button.textContent='Carregar mais vídeos';byId('uploads-status').textContent=byId('uploads').children.length?'':'Nenhum outro vídeo disponível.';
  }catch(e){byId('uploads-status').textContent=e.message||'Vídeos indisponíveis.'}finally{button.disabled=false;uploadsBusy=false}
@@ -144,7 +144,7 @@ async function loadComments(){
  if(commentsBusy)return;
  commentsBusy=true;const button=byId('comments-load');button.disabled=true;byId('comments-status').textContent='Carregando comentários…';
  try{
-  const data=await api('/yt/comments?id='+VIDEO_ID+(commentsPage?'&page='+encodeURIComponent(commentsPage):''));
+  const requested=VIDEO_ID;const data=await api('/yt/comments?id='+requested+(commentsPage?'&page='+encodeURIComponent(commentsPage):''));if(requested!==VIDEO_ID)return;
   for(const item of data.items||[]){const s=item.snippet?.topLevelComment?.snippet;if(!s)continue;const card=document.createElement('article');card.className='comment';text('b',s.authorDisplayName,card);text('p',s.textOriginal||s.textDisplay,card);byId('comments').append(card)}
   commentsPage=data.nextPageToken||'';button.hidden=!commentsPage;button.textContent='Carregar mais comentários';byId('comments-status').textContent=byId('comments').children.length?'':'Nenhum comentário disponível.';
  }catch(e){byId('comments-status').textContent=e.message||'Comentários indisponíveis.'}finally{button.disabled=false;commentsBusy=false}
