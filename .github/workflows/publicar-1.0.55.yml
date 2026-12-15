@@ -1,0 +1,82 @@
+name: publicar-1.0.55
+on:
+  push:
+    branches: [publicar-1.0.55]
+    paths: [.github/workflows/publicar-1.0.55.yml]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publicar-1.0.55
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Bloodwall333/812' && github.ref == 'refs/heads/publicar-1.0.55'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: '49475899841'
+      HEAD_SHA: 0e3b68ad802103a4088b4a73f331ffeed119be20
+      TESTED_SHA: 1a68b0b0b70031b9db75fad6b7089229a6180467
+      CERT: 2c562f3b78c4dcdbf12bda358e1b2e9cdfddd80bba7a177b2a4e144ce4c82c84
+    steps:
+      - name: Conferir origem, árvore e verificações da compilação
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg sha "$HEAD_SHA" '.head_sha == $sha and .run_number == 189 and .event == "pull_request" and .conclusion == "success" and .head_repository.full_name == "Bloodwall333/812"'
+          a=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$HEAD_SHA" --jq .tree.sha)
+          b=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TESTED_SHA" --jq .tree.sha)
+          test "$a" = "$b"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" | jq -e '.jobs | any(.conclusion == "success" and (.steps | any(.name == "Verificar assinatura e integridade" and .conclusion == "success")) and (.steps | any(.name == "Abrir o APK no Android" and .conclusion == "success")) and (.steps | any(.name == "Validar serviços e flags em produção" and .conclusion == "success")))'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" | jq -e '.artifacts | any(.id == 16849348181 and .name == "Misanthropy-v1.0.55-189" and .expired == false)'
+      - name: Baixar exclusivamente o artefato aprovado
+        run: gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name Misanthropy-v1.0.55-189 --dir approved
+      - name: Verificar APK e certificado oficial
+        shell: bash
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          if [ ! -x "$BT/apksigner" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" >/dev/null
+          fi
+          cd approved
+          sha256sum --check Misanthropy-v1.0.55.apk.sha256
+          "$BT/zipalign" -c 4 Misanthropy-v1.0.55.apk
+          "$BT/apksigner" verify --verbose --print-certs Misanthropy-v1.0.55.apk > "$RUNNER_TEMP/verified-signature.txt"
+          grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' "$RUNNER_TEMP/verified-signature.txt"
+          actual=$(sed -nE 's/^Signer( #[0-9]+)?: certificate SHA-256 digest: ([a-f0-9]{64})$/\2/p' "$RUNNER_TEMP/verified-signature.txt")
+          test "$actual" = "$CERT"
+          "$BT/aapt2" dump badging Misanthropy-v1.0.55.apk > "$RUNNER_TEMP/verified-badging.txt"
+          grep -Eq "^package: name='app\.oitodoze\.app812' versionCode='55' versionName='1\.0\.55'" "$RUNNER_TEMP/verified-badging.txt"
+      - name: Publicar release oficial
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v1.0.55 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release existente. Nenhum arquivo será substituído."
+            exit 1
+          fi
+          cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          ## Misanthropy 1.0.55
+
+          - Cinema e YouTube: SmartImage, fontes alternativas, placeholders e proxy de imagens.
+          - Dev: repositórios paginados, filtros, detalhes internos e conexão GitHub com cofre Android.
+          - Bots: clientes de heartbeat para Python e Node.js.
+          - Android: estabilização do emulador e diagnóstico de falhas, sem reduzir testes.
+
+          APK oficial da execução 189. Assinatura, integridade, atualização e abertura no Android verificadas.
+          EOF
+          gh release create v1.0.55 --repo "$GITHUB_REPOSITORY" --target "$HEAD_SHA" --title "Misanthropy 1.0.55" --notes-file "$RUNNER_TEMP/notes.md" --draft approved/Misanthropy-v1.0.55.apk approved/Misanthropy-v1.0.55.apk.sha256
+          gh release view v1.0.55 --repo "$GITHUB_REPOSITORY" --json assets,isDraft | jq -e '.isDraft and any(.assets[]; .name == "Misanthropy-v1.0.55.apk" and .size > 0) and any(.assets[]; .name == "Misanthropy-v1.0.55.apk.sha256" and .size > 0)'
+          gh release edit v1.0.55 --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
+      - name: Conferir disponibilidade e integridade pública
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v1.0.55" | jq -e --arg sha "$HEAD_SHA" '.object.sha == $sha and .object.type == "commit"'
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" | jq -e '.tag_name == "v1.0.55" and .draft == false and .prerelease == false'
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0.55/Misanthropy-v1.0.55.apk" -o "$RUNNER_TEMP/public.apk"
+          cmp approved/Misanthropy-v1.0.55.apk "$RUNNER_TEMP/public.apk"
