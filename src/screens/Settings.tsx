@@ -1,3 +1,4 @@
+import {ServiceStatus} from '../components/ServiceStatus';
 import {storageCapabilities,vault} from '../lib/localRecords';
 import {snapshotLegacy,encodeLegacy,decodeLegacy,restoreLegacy} from '../lib/legacyBackup';
 import {diagnostics} from '../lib/monitor';
@@ -138,6 +139,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <IconTile color="#30D158"><UploadSimple size={18} color="#fff" /></IconTile>
           <span className="grow title">Importar backup</span>
         </button>
+        <ServiceStatus/>
         <button className="row" onClick={() => window.dispatchEvent(new Event('app:errors'))}>
           <IconTile color="#FF453A"><Bug size={18} color="#fff" /></IconTile>
           <span className="grow title">Diagnóstico de erros</span>

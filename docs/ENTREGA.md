@@ -77,3 +77,17 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - 8.4 FALTA · 44b1368 · Resultados
 - 8.5 FALTA · 44b1368 · Desempenho
 - 8.6 FALTA · 44b1368 · Aceite
+
+## Serviços e música
+
+- 1.1 FEITO · 5fb8157 · Endereço central, verificação da conta antiga e KV
+- 1.2 FALTA · 259160f · Smoke real aprovado, deploy automático depende de CLOUDFLARE_API_TOKEN
+- 1.3 FEITO · 259160f · Saúde, versão, KV e presença dos serviços no Worker
+- 1.6 FALTA · 259160f · Limites por instância, sem coordenação global por IP
+- 9.1 FALTA · 7719c8b · Código local do Square e capturas de referência
+- 9.2 FALTA · 7719c8b · Retoques de acessibilidade e contraste
+- 9.3 FALTA · 259160f · Descoberta e metadados
+- 9.4 FALTA · 7719c8b · SoundCloud
+- 9.5 FALTA · 7719c8b · Fila, transições e letras
+- 9.6 FALTA · 7719c8b · Integração e desempenho
+- 9.7 FALTA · 7719c8b · Recuperação de reprodução

@@ -187,6 +187,7 @@ function merge(list: PubMsg[]) {
 
 let connectP: Promise<void> | null = null;
 let dropTimer: number | undefined;
+let incidentTimer: number | undefined;
 let missedUpdates = false;
 let recovering: Promise<void> | undefined;
 let reconnectDelay = 20000;
@@ -231,7 +232,18 @@ async function doConnect() {
     .on('presence', { event: 'sync' }, () => { const ids = Object.keys(ch.presenceState()); set({ online: ids.length, onlineIds: ids }); })
     .subscribe((s) => {
       if (channel !== ch) return;
-      metric('socket',s==='SUBSCRIBED'?200:s==='CLOSED'?0:503);
+      if(s==='SUBSCRIBED'){
+       clearTimeout(incidentTimer);incidentTimer=undefined;
+       metric('socket',200);
+      }else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(s)&&incidentTimer===undefined){
+       metric('socket_retry',0);
+       incidentTimer=window.setTimeout(()=>{
+        incidentTimer=undefined;
+        if(channel===ch&&st.live!=='live'&&!document.hidden&&navigator.onLine){
+         metric('socket',503);report('realtime','canal do chat: '+s,{status:s});
+        }
+       },10000);
+      }
       set({ live: s === 'SUBSCRIBED' ? 'live' : s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED' ? 'offline' : 'connecting' });
       if (s === 'SUBSCRIBED') {
         ch.track({ at: Date.now() }).catch(() => {});
@@ -248,7 +260,7 @@ async function doConnect() {
           dropTimer = undefined;
           if (channel !== ch || st.live === 'live' || !navigator.onLine || document.hidden) return;
           reconnectDelay = Math.min(120000,reconnectDelay*2);
-          report('realtime', 'canal do chat: ' + s, { status: s });
+
           recoverChannel().catch(() => {});
         }, reconnectDelay);
       }

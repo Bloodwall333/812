@@ -10,7 +10,7 @@ self.onmessage=({data}:{data:Sample|{dump:number}|{restore:Sample[]}})=>{
  stats[key]=(stats[key]||0)+1;
  ring.push(data);
  if(ring.length>300)ring.shift();
- if(++unsaved>=10||data.area==="ui"||data.code>=400){unsaved=0;postMessage({save:ring})}
+ if(++unsaved>=10||data.area==="stall"||data.code>=400){unsaved=0;postMessage({save:ring})}
 };
 
 // Schedule checks independently of rendering. Web Storage is available only to the main thread.
