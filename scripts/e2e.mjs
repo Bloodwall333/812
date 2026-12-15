@@ -410,6 +410,9 @@ try {
     await route('/tmdb/**',{results:[{id:9,title:'Catálogo de teste'}]});
     await route('/yt/trending',{items:[]});
     await p.goto(url);
+    await p.locator('.shortcut052').getByText('Cinema').waitFor();
+    await p.waitForTimeout(1450);
+    await p.screenshot({path:'out/inicio-'+width+'.png'});
     await p.locator('.shortcut052').getByText('Cinema').click();
     await p.getByText('Ver detalhes',{exact:true}).waitFor();
     for(const [i,name] of ['Filmes e séries','Minha lista','YouTube'].entries()){
@@ -419,6 +422,23 @@ try {
       await p.waitForTimeout(220);
       await p.screenshot({path:'out/cinema-'+width+'-'+i+'.png'});
     }
+    await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'treino'})));
+    const controls=p.locator('#pane-treino .calistenia-tabs');
+    await controls.waitFor({timeout:12000});
+    for(const name of ['Treinar','Skills','Biblioteca']){
+      await controls.getByText(name,{exact:true}).click();
+      await p.waitForTimeout(350);
+      if(name!=='Treinar')check('Sem botão flutuante em '+name+' '+width,!await p.locator('.dock-fab').isVisible());
+      check('Abas de treino inteiras '+width,await controls.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await p.screenshot({path:'out/treino-'+width+'-'+name+'.png'});
+    }
+    await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'home'})));
+    await p.locator('#pane-home').getByRole('button',{name:'Ajustes',exact:true}).click();
+    await p.getByText('Status dos serviços',{exact:true}).click();
+    await p.getByRole('button',{name:'Verificar agora',exact:true}).click();
+    await p.getByText('Servidor 812-edge',{exact:true}).waitFor();
+    await p.getByText('Servidor 812-edge',{exact:true}).scrollIntoViewIfNeeded();
+    await p.screenshot({path:'out/diagnostico-'+width+'.png'});
     await p.context().close();
   }
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));
