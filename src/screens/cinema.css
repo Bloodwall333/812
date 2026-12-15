@@ -40,3 +40,5 @@
 .cine .videoGrid{gap:14px}.cine .videoCard{padding:0;min-width:0;background:none;box-shadow:none}.cine .videoCard b{font-size:14px;margin-top:8px}.cine .videoCard p{margin:5px 0;font-size:12px}
 .cine .detail-heading{gap:12px;padding:0 8px}.cine .detail-heading h1{line-height:1.15;overflow-wrap:anywhere}
 .cine .youtube-link-form{grid-template-columns:minmax(0,1fr) auto}
+
+.cine .youtube-link-form .youtube-link-label{grid-column:1/-1;color:var(--label2,#aaa);font-size:12px;line-height:1.3;font-weight:550;letter-spacing:.01em;cursor:text}.cine .youtube-link-form{row-gap:6px}.cine .youtube-link-form .field:focus{outline:1px solid #ffffff65;outline-offset:1px}

@@ -34,7 +34,7 @@ def capture(name):
     if not data.startswith(bytes.fromhex('89504e470d0a1a0a')):
         raise RuntimeError('Captura Android inválida')
     (captures/(name+'.png')).write_bytes(data)
-def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False):
+def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node_class=None):
     print("Android: verificando",label,"em",activity,flush=True)
     deadline=time.monotonic()+60
     root=None
@@ -70,7 +70,7 @@ def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False):
             continue
         for node in root.iter("node"):
             values=(node.get("text",""),node.get("content-desc",""))
-            if ((any(v.startswith(label) for v in values) if prefix else label in values) and (not enabled or node.get("enabled")=="true")):
+            if ((any(v.startswith(label) for v in values) if prefix else label in values) and (not enabled or node.get("enabled")=="true") and (node_class is None or node.get("class")==node_class)):
                 if label=='Mostrar Intelligence': capture('inicio')
                 if tap:
                     x,y,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
@@ -113,6 +113,7 @@ capture("player-video")
 adb("input","keyevent","4")
 find("Link do YouTube",True)
 adb("input","text","https://youtu.be/M7lc1UVf-VE")
+find("https://youtu.be/M7lc1UVf-VE",node_class="android.widget.EditText")
 find("Abrir link",True)
 find("YouTube · Cinema",activity="YouTubePlayerActivity")
 capture("player-link")
@@ -121,6 +122,7 @@ find("Reproduzir",True,activity="YouTubePlayerActivity",enabled=True)
 find("Reproduzindo",activity="YouTubePlayerActivity")
 capture("player-reproduzindo")
 adb("input","keyevent","4")
-find("Link do YouTube")
+find("Abrir link")
+find("https://youtu.be/M7lc1UVf-VE",node_class="android.widget.EditText")
 print("Android OK: vídeo, trailer e link mantiveram o aplicativo em primeiro plano e o player reproduziu.",flush=True)
 PY
