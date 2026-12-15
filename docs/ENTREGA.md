@@ -103,3 +103,5 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 
 - PARCIAL · Heartbeat: clientes Node e Python, teste de compatibilidade e preparação dos cinco segredos no workflow. Bots externos ainda precisam receber os clientes e segredos; implantação e teste em produção não realizados.
 - BLOQUEIO CONFIRMADO · CI do Worker: CLOUDFLARE_API_TOKEN ausente. CI de publicação anterior: assinatura oficial indisponível nesta branch (KEYSTORE_B64 e KEYSTORE_PASSWORD). Não foi gerada chave substituta.
+
+- PARCIAL · Conectar GitHub: token fine-grained no cofre Android existente, consultas GET diretamente ao GitHub, lista autenticada com paginação e filtros privados/públicos, sete abas de detalhe. Sem envio de nomes privados ao Worker. README em texto seguro (Markdown completo pendente), cache de seção e teste no dispositivo pendentes. Permissões efetivas do token são determinadas na emissão pelo usuário.
