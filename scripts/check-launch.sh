@@ -27,10 +27,15 @@ def capture(name):
         raise RuntimeError('Captura Android inválida')
     (captures/(name+'.png')).write_bytes(data)
 def find(label,tap=False):
-    for _ in range(6):
+    deadline=time.monotonic()+60
+    while time.monotonic()<deadline:
         time.sleep(2)
+        adb("rm","-f","/sdcard/intelligence.xml")
         adb("uiautomator","dump","/sdcard/intelligence.xml")
-        root=ET.fromstring(adb("cat","/sdcard/intelligence.xml"))
+        try:
+            root=ET.fromstring(adb("cat","/sdcard/intelligence.xml"))
+        except (ET.ParseError,sp.CalledProcessError):
+            continue
         for node in root.iter("node"):
             if label in (node.get("text",""),node.get("content-desc","")):
                 if label=='Mostrar Intelligence': capture('inicio')
@@ -39,7 +44,11 @@ def find(label,tap=False):
                     adb("input","tap",str((x+r)//2),str((y+b)//2))
                 print("Intelligence OK",label)
                 return
+    capture("falha")
+    if 'root' in locals():
+        print("Rótulos da tela do emulador:",[(n.get("text"),n.get("content-desc")) for n in root.iter("node") if n.get("text") or n.get("content-desc")][:35])
     raise AssertionError(label)
+capture("abertura")
 find("Mostrar Intelligence",True)
 find("Abrir Intelligence",True)
 find("Exportar PDF")

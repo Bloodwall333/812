@@ -252,6 +252,7 @@ jobs:
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
 
       - name: Guardar capturas do Android
+        if: always() && steps.launch.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: android-ui-${{ github.run_id }}
