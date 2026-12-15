@@ -29,7 +29,7 @@
 .research-art{display:grid;place-items:center;aspect-ratio:16/9;border-radius:18px;background:#ffffff0b;box-shadow:inset 0 0 0 1px #fff2}
 .launcher .ln-hint{top:calc(var(--sat,0px) + 8px);line-height:18px;font-size:clamp(11px,3.3vw,13px)}
 .shortcut052{position:absolute;top:calc(var(--sat,0px) + 34px);left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:12}
-.launcher .ln-stack{height:min(56vh,360px)}
+.launcher .ln-stack{height:min(56vh,360px,max(245px,calc(70vh - 130px - var(--sat,0px) - var(--sab,0px))))}
 .launcher .ln-big{font-size:clamp(30px,9vw,42px);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px}
 .launcher .ln-big small{font-size:16px}
 .launcher .ln-card.casa .ln-rows{margin-top:10px}

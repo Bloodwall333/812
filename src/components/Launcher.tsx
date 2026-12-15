@@ -254,7 +254,7 @@ export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:
   const soc = useMemo(socialPreview, []);
   const liters = (value:number)=>(value/1000).toLocaleString(LOC,{maximumFractionDigits:3});
   const L = liters(ml);
-  const goal = Math.max(1,goalMl);
+  const dailyGoalMl = Math.max(1,goalMl);
   const chrome = useTransform(zoom, [0, 0.35], [1, 0]);
   const fade = useTransform(zoom, [0.78, 1], [1, 0]);
 
@@ -265,8 +265,8 @@ export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:
         {s === 'casa' ? (
           <>
             <span className="ln-k">Água hoje</span>
-            <span className="ln-big">{L}<small> {LOC==='pt-BR'?'de':'of'} {liters(goal)} L</small></span>
-            <div className="ln-bar"><i style={{ transform: `scaleX(${Math.min(1, ml / goal)})` }} /></div>
+            <span className="ln-big">{L}<small> {LOC==='pt-BR'?'de':'of'} {liters(dailyGoalMl)} L</small></span>
+            <div className="ln-bar"><i style={{ transform: `scaleX(${Math.min(1, ml / dailyGoalMl)})` }} /></div>
             <div className="ln-rows">
               <div><span>Treino de hoje</span><b>{days.has(today) ? 'feito' : '—'}</b></div>
               <div><span>Sequência</span><b>{streak(days)} {streak(days) === 1 ? 'dia' : 'dias'}</b></div>
