@@ -1,8 +1,12 @@
-# Misanthropy 1.0.54 · Beta
+# Misanthropy 1.0.56
 
-- Português como idioma inicial, com migração da preferência antiga.
-- Calistenia reorganizada em Treinar, Skills e Biblioteca, sem Praça.
-- Programas de treino com calendário e progresso local, filtros e treinos rápidos.
-- Player com descanso circular, demonstrações e resumo de volume.
-- Cinema e YouTube: credenciais no Worker, estados de indisponibilidade e configuração da conta atual.
-- Dev acessível por configuração de recursos; esta beta não encerra o roteiro de fases 2 a 8.
+**Esta versão usa uma nova assinatura. Desinstale a versão anterior antes de instalar.**
+
+- Esta versão usa uma nova assinatura. Desinstale a versão anterior antes de instalar.
+- Player oficial do YouTube em tela Android isolada, com progresso, favoritos, canais e comentários paginados.
+- Links do YouTube abrem no player interno; histórico recente do Cinema padronizado.
+- Dock global fixa, com Cinema, Dev e os outros destinos no Mais.
+- Cinema abre na hora pelo Mais, com carregamento dentro da própria tela.
+- Biblioteca offline de prompts em português.
+- Telemetria local e limite da API do GitHub visíveis no Dev, sem registrar dados privados.
+- Ajustes visuais no Cinema, Treino, Início e Dev.

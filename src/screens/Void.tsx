@@ -333,7 +333,7 @@ function Deploy() {
       <button className="vd-run" disabled={busy || !cfg.token.trim() || !pick} onClick={go}>{busy ? <SpinnerGap className="spin" size={18} /> : <Rocket size={17} />} Publicar</button>
       {log.length > 0 && <pre className="vd-pre">{log.join('\n')}</pre>}
       {done && <a className="vd-link" href={done} target="_blank" rel="noopener">{done}</a>}
-      <p className="vd-hint">Crie o token em github.com → Settings → Developer settings → Fine-grained tokens, com acesso a “Administration”, “Contents” e “Pages”.</p>
+      <p className="vd-hint">Nas configurações de desenvolvedor do GitHub, crie um token de acesso com permissões específicas para administração, conteúdo e GitHub Pages.</p>
     </div>
   );
 }

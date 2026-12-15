@@ -1,3 +1,4 @@
+import {resuming} from './resume';
 /**
  * Self-healing ("o app se regenera sozinho"). errors.ts records what went wrong; this module names it
  * and, wherever it safely can, fixes it and says so in the ErrorCenter ("Corrigido automaticamente"):
@@ -211,7 +212,7 @@ function watchFrozen() {
     const t = performance.now();
     const gap = t - last;
     last = t;
-    if (visible && document.visibilityState === 'visible' && gap > FROZEN_MS + 1000) {
+    if (!resuming() && gap>=3000 && visible && document.visibilityState === 'visible' && gap > FROZEN_MS + 1000) {
       report('freeze', `thread principal congelada por ${(gap / 1000).toFixed(1)} s`, { ms: Math.round(gap), detectedBy: 'watchdog' }, 'minor');
     }
   }, 1000);

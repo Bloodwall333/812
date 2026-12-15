@@ -10,7 +10,7 @@
 export type Lang = 'pt' | 'en';
 export type LangPref = Lang | 'auto';
 const KEY = 'misanthropy.lang';
-const CHOICE = '812.language.explicit.v3';
+import { LANGUAGE_KEY as CHOICE } from './languageKey';
 
 export const langPref = (): LangPref => {
   try {
@@ -93,7 +93,7 @@ const EN: Record<string, string> = {
   'Ex.: drillar raspagem de gancho 50x': 'E.g. drill hook sweep 50x', 'Apagar tarefa': 'Delete task', 'Treino atualizado': 'Training updated', 'Editar treino': 'Edit training',
   'Modalidade': 'Discipline', 'Duração': 'Duration', 'Intensidade': 'Intensity', 'O que rolou': 'What happened', 'Posições treinadas, finalizações, o que corrigir no próximo…': 'Positions drilled, submissions, what to fix next time…',
   'Apagar este treino?': 'Delete this session?', 'Apagar treino': 'Delete training', 'Sua faixa': 'Your belt', 'Graus': 'Stripes', 'Listras brancas na ponteira': 'White stripes on the tip', 'Graduado em': 'Promoted on',
-  'Para desfazer, apague o treino no histórico': 'To undo, delete the session in the history', 'Treinei hoje': 'I trained today', 'Treino hoje': 'Training today', 'toque pra registrar': 'tap to log',
+  'Para desfazer, apague o treino no histórico': 'To undo, delete the session in the history', 'Treinei hoje': 'I trained today', 'Treino de hoje': 'Training today', 'Treino hoje': 'Training today', 'toque pra registrar': 'tap to log',
   'Semana de treino': 'Training week', 'meta da semana batida': 'weekly goal hit', 'Jornada': 'Journey', 'dia de treino': 'training day', 'dias de treino': 'training days', 'Sequência': 'Streak',
   'Dias por semana': 'Days per week', 'Treino do dia': "Today's training", 'Só se você ainda não registrou': "Only if you haven't logged yet", 'Lembrete de treino': 'Training reminder',
   'Avisar às': 'Remind at', 'Horário do lembrete de treino': 'Training reminder time', 'Campeonato': 'Competition',
@@ -168,7 +168,7 @@ const EN: Record<string, string> = {
   'Os dados atuais serão trocados por essa cópia.': 'Your current data will be replaced by this copy.', 'Não consegui ler essa cópia': "Couldn't read this copy", 'Fluidez ·': 'Smoothness ·',
   'medindo enquanto você rola a tela': 'measuring while you scroll', 'Idioma': 'Language', 'Automático': 'Automatic', 'Automático (idioma do celular)': 'Automatic (phone language)', 'Português': 'Português', 'English': 'English',
   // Social and shared controls
-  'Casa': 'Home', 'Social': 'Social', 'Painel': 'Dashboard', 'Chat e perfil': 'Chat and profile', 'Toque em um espaço': 'Tap a space', 'Buscar': 'Search', 'Conectando ao banco de dados': 'Connecting to the database', 'Buscando nas fontes': 'Searching sources', 'Criando layout': 'Building layout', 'Nova pesquisa': 'New search', 'Nenhuma publicação ainda': 'No posts yet', 'Registrar água': 'Log water', 'Nova nota': 'New note', 'Nova publicação': 'New post',
+  'Void': 'Void', 'Intelligence': 'Intelligence', 'Casa': 'Home', 'Social': 'Social', 'Painel': 'Dashboard', 'Chat e perfil': 'Chat and profile', 'Toque em um espaço': 'Tap a space', 'Buscar': 'Search', 'Conectando ao banco de dados': 'Connecting to the database', 'Buscando nas fontes': 'Searching sources', 'Criando layout': 'Building layout', 'Nova pesquisa': 'New search', 'Nenhuma publicação ainda': 'No posts yet', 'Registrar água': 'Log water', 'Nova nota': 'New note', 'Nova publicação': 'New post',
   'Toque para abrir · segure o de trás para trazer à frente': 'Tap to open · hold the back one to bring it forward', 'Não conectado': 'Not connected', 'Conectar': 'Connect', 'Conectado': 'Connected', 'Sessão expirada': 'Session expired', 'Outras plataformas': 'Other platforms', 'Servidor': 'Server',
   'Para você': 'For you', 'Comunidade': 'Community', 'Rosto': 'Face', 'Mewing': 'Mewing', 'Pele': 'Skin', 'Cabelo': 'Hair', 'Corpo': 'Body', 'Blackpill': 'Blackpill', 'Estilo': 'Style',
   'Não foi possível publicar': "Couldn't publish", 'Não foi possível remover': "Couldn't remove", 'Sem conexão agora. Tente de novo.': 'Offline right now. Try again.', 'Nada salvo ainda': 'Nothing saved yet', 'Comentários': 'Comments', 'Comentar': 'Comment', 'Comentário': 'Comment', 'Comentário não enviado': 'Comment not sent', 'Não foi possível apagar': "Couldn't delete", 'Apagar comentário?': 'Delete comment?', 'Apagar comentário': 'Delete comment', 'Adicione um comentário…': 'Add a comment…', 'hoje': 'today',

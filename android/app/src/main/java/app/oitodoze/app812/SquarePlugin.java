@@ -20,6 +20,41 @@ public class SquarePlugin extends Plugin {
         });
     }
 
+    @PluginMethod public void officialVideo(PluginCall call) {
+        String id = call.getString("id");
+        if (id == null || !id.matches("[a-zA-Z0-9_-]{11}")) {
+            call.reject("Vídeo inválido");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                Intent video = new Intent(getActivity(), YouTubePlayerActivity.class);
+                video.putExtra("video", id);
+                video.putExtra("title",call.getString("title"));
+                getActivity().startActivity(video);
+                call.resolve();
+            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                call.reject("Não foi possível abrir o player interno");
+            }
+        });
+    }
+
+    @PluginMethod public void youtubeLibrary(PluginCall call){
+        JSObject result=new JSObject();
+        org.json.JSONArray favorites=new org.json.JSONArray();
+        android.content.SharedPreferences saved=getContext().getSharedPreferences("youtube-favorites",0);
+        for(java.util.Map.Entry<String,?> item:saved.getAll().entrySet()){
+            if(!item.getKey().matches("[A-Za-z0-9_-]{11}")||!(item.getValue() instanceof String)||favorites.length()>=200)continue;
+            JSObject row=new JSObject();row.put("id",item.getKey());row.put("title",item.getValue());favorites.put(row);
+        }
+        JSObject positions=new JSObject();
+        org.json.JSONArray ids=call.getArray("ids");
+        if(ids!=null)for(int i=0;i<Math.min(ids.length(),200);i++){
+            String id=ids.optString(i);if(id.matches("[A-Za-z0-9_-]{11}"))positions.put(id,getContext().getSharedPreferences("youtube-resume",0).getInt(id,0));
+        }
+        result.put("favorites",favorites);result.put("positions",positions);call.resolve(result);
+    }
+
     @PluginMethod public void videos(PluginCall call) {
         String id = call.getString("video");
         if (id != null && !id.matches("[a-zA-Z0-9_-]{11}")) {

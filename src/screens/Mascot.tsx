@@ -14,5 +14,5 @@ export default function Mascot({go,streak}:{go:()=>void;streak:number}){
  void refresh().catch(()=>{});return()=>{disposed=true}
  },[streak]);
  const phrases=['Uma série de cada vez.','Movimento com controle.','Reserve um tempo para você.'];
- return <section className="card"><button style={{width:'100%',textAlign:'left'}} onClick={go}><small>Treino de hoje · {streak} dias</small><h2>{state.title}</h2><Figure id={state.pose} compact/><p>{state.pose==='rest'?'Recuperar também faz parte.':phrases[Number(todayKey().slice(-2))%3]}</p><small>{state.weather}</small></button></section>
+ return <section className="card"><button style={{width:'100%',textAlign:'left'}} onClick={go}><small>Treino de hoje</small><h2>{state.title}</h2>{streak>0&&<small>Sequência: {streak} {streak===1?'dia':'dias'}</small>}<Figure id={state.pose} compact/><p>{state.pose==='rest'?'Recuperar também faz parte.':phrases[Number(todayKey().slice(-2))%3]}</p><small>{state.weather}</small></button></section>
 }

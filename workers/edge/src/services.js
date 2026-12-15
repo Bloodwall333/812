@@ -1,11 +1,11 @@
-import {limitedBody,admit} from './limit.js';
+import {limitedBody} from './limit.js';
 const bots=['behanc','playbot','pix','downloader','inluvianna'];
 const enc=new TextEncoder();
 const gh='https://api.github.com';
 export const servicePath=p=>/^\/(gh\/|hb\/|social\/|bots$|meteo$|overpass$|rates$|speed$|ci$|usage$)/.test(p);
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 async function upstream(url,ttl,headers={}){
- const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'812-edge/1.0 (github.com/Bloodwall333/812)',...headers},redirect:'error',signal:AbortSignal.timeout(16000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':ttl,'400-599':0}}});
+ const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'812-edge/1.0 (github.com/Bloodwall333/812)',...headers},redirect:'manual',signal:AbortSignal.timeout(6000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':ttl,'400-599':0}}});
  if(!r.ok)throw Error('upstream');
  return JSON.parse(await limitedBody(r));
 }
@@ -31,14 +31,14 @@ export async function offline(env,now=Date.now(),send=fetch){
   if(!row||now-row.time<=300000||!env.TG_CRASH_TOKEN||!env.TG_CRASH_CHAT)continue;
   const id='alert:'+bot;
   if(await env.EDGE_KV.get(id)===String(row.time))continue;
-  const r=await send('https://api.telegram.org/bot'+env.TG_CRASH_TOKEN+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:env.TG_CRASH_CHAT,text:'812 · '+bot+' sem sinal há mais de 5 min.'}),redirect:'error'});
+  const r=await send('https://api.telegram.org/bot'+env.TG_CRASH_TOKEN+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:env.TG_CRASH_CHAT,text:'812 · '+bot+' sem sinal há mais de 5 min.'}),redirect:'manual'});
   if(r.ok)await env.EDGE_KV.put(id,String(row.time),{expirationTtl:172800})
  }
 }
 export async function service(req,env){
  const url=new URL(req.url),p=url.pathname,q=url.searchParams;
  if(p.startsWith('/hb/'))return heartbeat(req,env,p.slice(4));
- if(!await admit(req,env))return reply({},429);
+
  if(p==='/bots')return reply(await Promise.all(bots.map(async name=>({name,...await env.EDGE_KV.get('hb:'+name,'json')}))));
  if(p==='/usage')return reply({heartbeat:await env.EDGE_KV.get('heartbeat')});
  if(p==='/speed'){
@@ -77,8 +77,26 @@ export async function service(req,env){
   return reply(rows);
  }
  if(p==='/gh/repos'){
-  const rows=await github('/users/Bloodwall333/repos?type=owner&sort=pushed&per_page=100');
-  return reply(rows.filter(r=>!r.private).map(({name,default_branch,pushed_at})=>({name,default_branch,pushed_at})));
+  // This public Worker has no user authentication. Never expose private repository metadata.
+  const rows=[];
+  for(let page=1;page<=10;page++){
+   const result=await upstream(gh+'/users/Bloodwall333/repos?type=owner&sort=pushed&per_page=100&page='+page,300);
+   if(!Array.isArray(result))break;
+   rows.push(...result.filter(r=>r.private===false).map(({name,full_name,default_branch,pushed_at,description,language,stargazers_count,fork,archived,owner})=>({name,full_name,default_branch,pushed_at,description,language,stars:stargazers_count,fork,archived,avatar:owner?.avatar_url})));
+   if(result.length<100)break;
+  }
+  return reply(rows);
+ }
+ if(p==='/gh/repo'){
+  const full=q.get('full')||'';
+  if(!/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(full)||full.split('/').some(x=>x==='.'||x==='..'))return reply({},400);
+  const path='/repos/'+full;
+  // Intentionally no GH_TOKEN: public browsing must not grant access to private repositories.
+  const meta=await upstream(gh+path,300);
+  if(meta.private!==false)return reply({},404);
+  const languages=await upstream(gh+path+'/languages',300).catch(()=>({}));
+  const {full_name,description,language,stargazers_count,forks_count,open_issues_count,default_branch,pushed_at,topics,fork,archived}=meta;
+  return reply({full_name,description,language,stars:stargazers_count,forks:forks_count,issues:open_issues_count,default_branch,pushed_at,topics,fork,archived,languages});
  }
  if(p==='/gh/releases'){
   const rel=await github('/repos/Bloodwall333/812/releases?per_page=30');

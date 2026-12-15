@@ -1,11 +1,12 @@
-import {refreshFlags,useFlags} from './lib/flags';
+import {YouTubeBrowser} from './components/YouTubeBrowser';
+import {cinemaAvailable,refreshFlags,useFlags} from './lib/flags';
 import {retiredRoute,restoreTab} from './lib/retiredRoutes';
 import { VersionNews } from './components/VersionNews';
 import {metric,square} from './lib/monitor';
 import { DesignState, OfflineNotice } from './components/DesignSystem';
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
 const Universal=lazy(()=>import('./components/Universal'));
@@ -208,6 +209,14 @@ function SaveErrorWatch() {
 
 export default function App() {
   const flags=useFlags();
+  useEffect(()=>{
+    if(!flags.calistenia)return;
+    const warm=()=>{void import('./screens/Calistenia').catch(()=>{})};
+    if(window.requestIdleCallback){
+      const id=window.requestIdleCallback(warm,{timeout:4000});return()=>window.cancelIdleCallback(id);
+    }
+    const timer=setTimeout(warm,2500);return()=>clearTimeout(timer);
+  },[flags.calistenia]);
   useEffect(()=>{void refreshFlags();window.addEventListener('online',refreshFlags);return()=>window.removeEventListener('online',refreshFlags)},[]);
   const [tab, setTab] = useState<TabId>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -236,6 +245,7 @@ export default function App() {
   }, []);
 
   const go = useCallback((t: TabId) => {
+    if(t==='cinema'&&!cinemaAvailable())t='dash';
     if (retiredRoute(t)) t=restoreTab(t,ORDER,'home');
     if (!ORDER.includes(t)) return;
     setIntelligence(false);
@@ -259,10 +269,12 @@ export default function App() {
       });
       setTab(t);
     };
-    // from the launcher the pane must swap in the same commit, or the old pane flashes under the zoom;
-    // from the tab bar the swap renders without blocking the touch
-    startTransition(swap);
+    // Swap in the same commit as the tap. Each pane has its own Suspense boundary, so a lazy screen
+    // on its first visit shows its loading state inside the selected pane instead of holding the
+    // previous pane (a transition would wait for the chunk before selecting the destination).
+    swap();
   }, []);
+  useEffect(()=>{if(tab==='cinema'&&!flags.cinema)go('dash')},[tab,flags.cinema,go]);
   const openSpace = useCallback((s: Space) => go(lastIn.current[s] ?? SPACES.find((x) => x.id === s)!.root), [go]);
   const launchCard = useCallback((s: LauncherSpace) => { if (s === 'intelligence') setIntelligence(true); else openSpace(s); }, [openSpace]);
   const closeIntelligence = useCallback(() => setIntelligence(false), []);
@@ -306,10 +318,11 @@ export default function App() {
                 style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, contain: 'strict' }}
               >
                 <TabBoundary>
+                  <Suspense fallback={<DesignState kind="loading" />}>
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
                     {id==='dev'&&flags.dev&&on&&<Dev/>}
-                    {id==='cinema'&&flags.cinema&&<Cinema/>}
+                    {id==='cinema'&&flags.cinema&&<Cinema active={on}/>}
                     {id === 'music' && <Music active={on} />}
                     {id === 'chat' && <Chat active={on} />}
                     {id === 'perfil' && <Profile active={on} />}
@@ -320,6 +333,7 @@ export default function App() {
                     {id === 'files' && <Files active={on} />}
                     {id === 'studio' && <Studio />}
                     {id === 'osint' && <Osint active={on} />}
+                  </Suspense>
                 </TabBoundary>
               </section>
             );
@@ -342,6 +356,7 @@ export default function App() {
         <SocialBridge go={go} />
         {flags.busca_universal&&<Suspense fallback={null}><Universal go={go} settings={openSettings}/></Suspense>}
         <ErrorCenter />
+        <YouTubeBrowser />
         {intro && <Intro onDone={endIntro} />}
     </OverlayProvider>
   );

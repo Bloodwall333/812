@@ -1,3 +1,6 @@
+import config from '../config/edge.json' with {type:'json'};
+import { forbidden } from './check-i18n.mjs';
+import { LANGUAGE_KEY } from '../src/lib/languageKey.ts';
 // End-to-end smoke test of the built web app (dist/) in Chromium. Fails the CI build on any
 // page error or broken core flow. Usage: npx vite build && node scripts/e2e.mjs
 import { chromium } from 'playwright';
@@ -31,16 +34,18 @@ async function enter(p, space = 'Casa') {
   await p.getByRole('button', { name: 'Abrir ' + space }).click(space === 'Casa' ? { position: { x: 24, y: 200 } } : {});
   await p.waitForTimeout(700);
 }
-const SPACE = { Hoje: 'Casa', Treino: 'Casa', Looksmax: 'Casa', Notas: 'Casa', Painel: 'Social', Chat: 'Social', Perfil: 'Social' };
-// the dock shows every tab of the space it is in; the last button swaps space; create floats above
+// Fixed dock plus the internal Mais sheet for secondary destinations.
 async function nav(p, name, fab) {
   if (await p.locator('.chat-reveal').isVisible()) {
     await p.locator('.chat-reveal').click();
     await p.waitForTimeout(420);
   }
-  let btn = p.getByRole('tab', { name, exact: true });
-  for (let i = 0; i < 3 && !(await btn.count()); i++) { await p.locator('.pf-item.swap').click(); await p.waitForTimeout(400); btn = p.getByRole('tab', { name, exact: true }); }
-  await btn.click();
+  const btn = p.locator('.tabbar').getByRole('tab', { name, exact: true });
+  if(await btn.count()) await btn.click();
+  else {
+    await p.locator('.tabbar').getByRole('tab',{name:'Mais',exact:true}).click();
+    await p.locator('[data-global-more]').getByRole('button',{name,exact:true}).click();
+  }
   await p.waitForTimeout(350);
   if (fab) { await p.locator('.dock-fab').click(); await p.waitForTimeout(350); }
 }
@@ -183,7 +188,7 @@ try {
   await p.getByRole('button',{name:'Abrir Casa'}).or(p.getByRole('button',{name:'Open Home'})).or(p.getByRole('button',{name:'Open Casa'})).first().click({position:{x:24,y:200}});
   await p.getByRole('button',{name:'Settings',exact:true}).or(p.getByRole('button',{name:'Ajustes',exact:true})).first().click();
   await p.getByRole('radio',{name:'Português',exact:true}).click();
-  await p.waitForFunction(()=>document.documentElement.lang==='pt-BR'&&localStorage.getItem('812.language.explicit.v3')==='pt');
+  await p.waitForFunction(key=>document.documentElement.lang==='pt-BR'&&localStorage.getItem(key)==='pt',LANGUAGE_KEY);
   check('retorno ao português',await p.evaluate(()=>document.documentElement.lang==='pt-BR'));
   await p.context().close();
 
@@ -299,13 +304,13 @@ try {
   await p.context().close();
 
   p=await page();
-  await p.route('https://812-edge.inluvianna812.workers.dev/flags',r=>r.fulfill({json:{flags:{cinema:false,dev:false,kit_v2:true,calistenia:true,busca_universal:true}}}));
+  await p.route(config.url+'/flags',r=>r.fulfill({json:{flags:{cinema:false,dev:false,kit_v2:true,calistenia:true,busca_universal:true}}}));
   await p.goto(url);
   await p.waitForTimeout(1300);
   await enter(p);
   await nav(p,'Painel');
   const socialTabs=p.locator('.tabbar .pf-row[role=tablist] > button[role=tab]');
-  check('dock social sem espaços vazios',await socialTabs.count()===4 && JSON.stringify(await socialTabs.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Painel','Chat','Perfil','Ir para Void']));
+  check('dock global com posições fixas na seção social',await socialTabs.count()===7 && JSON.stringify(await socialTabs.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Hoje','Treino','Looksmax','Notas','Música','Chat','Mais']));
   check('painel social só tem chat e perfil',await p.locator('.dash-tile').count()===2);
   check('sem rotas retiradas',await p.getByRole('tab',{name:'Clipes',exact:true}).count()===0&&await p.getByRole('tab',{name:'Conexões UX',exact:true}).count()===0);
   await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'ux'})));
@@ -340,11 +345,29 @@ try {
   await p.context().close();
 
   p=await page({hasTouch:true});
-  await p.route('https://812-edge.inluvianna812.workers.dev/flags',r=>r.fulfill({json:{flags:{cinema:true,kit_v2:true,calistenia:true,dev:true,busca_universal:true}}}));
-  await p.goto(url);await enter(p);
+  await p.route(config.url+'/health',r=>r.fulfill({json:{ok:true,service:'812-edge',tmdb:true,yt:true}}));
+  await p.route(config.url+'/tmdb/trending',r=>r.fulfill({json:{results:[{id:1,title:'Filme de teste'}]}}));
+  await p.route(config.url+'/flags',r=>r.fulfill({json:{flags:{cinema:true,kit_v2:true,calistenia:true,dev:true,busca_universal:true}}}));
+  await p.goto(url);
+  await p.locator('.shortcut052').getByText('Cinema').waitFor();
+  for(const width of [320,360,393]){
+    await p.setViewportSize({width,height:width===320?568:852});
+    await p.waitForTimeout(350);
+    check('Dica sem sobreposição '+width,await p.evaluate(()=>{
+      const hint=document.querySelector('.ln-hint'),nav=document.querySelector('.shortcut052');
+      return hint.getBoundingClientRect().bottom<=nav.getBoundingClientRect().top&&hint.scrollWidth<=hint.clientWidth;
+    }));
+    check('Meta em litros '+width,/de [\d,.]+ L/.test(await p.locator('.ln-big').innerText()));
+  }
+  await enter(p);
   await nav(p,'Painel');
   const enabledSocial=p.locator('.tabbar .pf-row[role=tablist] > button[role=tab]');
-  check('dock social inclui Cinema sem espaços vazios',await enabledSocial.count()===5 && JSON.stringify(await enabledSocial.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Painel','Chat','Cinema','Perfil','Ir para Void']));
+  check('dock global não muda ao habilitar Cinema',await enabledSocial.count()===7 && JSON.stringify(await enabledSocial.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Hoje','Treino','Looksmax','Notas','Música','Chat','Mais']));
+  await p.locator('.tabbar').getByRole('tab',{name:'Mais',exact:true}).click();
+  check('Cinema e Dev disponíveis na navegação secundária',await p.locator('[data-global-more]').getByRole('button',{name:'Cinema',exact:true}).isVisible()&&await p.locator('[data-global-more]').getByRole('button',{name:'Dev',exact:true}).isVisible());
+  await p.locator('[data-global-more]').getByRole('button',{name:'Cinema',exact:true}).click();
+  check('uma única dock no aplicativo',await p.locator('.tabbar .pf-dock').count()===1);
+  check('Cinema abre internamente pelo Mais',await p.locator('#pane-cinema[aria-hidden=false]').isVisible());
   await nav(p,'Hoje');
   const target=p.locator('.tabbar .pf-row > button').first(),box=await target.boundingBox();
   await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();await p.waitForTimeout(650);await p.mouse.up();
@@ -361,6 +384,96 @@ try {
   await field.fill('Diagnostico');
   await p.locator('.universal section button').first().waitFor();
   check('sem lupa no topo da busca',await p.locator('.universal svg').count()===0);
+  await p.context().close();
+  p=await page();
+  const mock=(path,json)=>p.route(config.url+'/'+path,r=>r.fulfill({json}));
+  await mock('flags',{flags:{cinema:true,dev:true}});
+  await mock('health',{ok:true,service:'812-edge',tmdb:true,yt:true});
+  await mock('tmdb/**',{results:[{id:12,title:'Filme de teste',media_type:'movie'}]});
+  await p.goto(url);
+  await p.locator('.shortcut052').getByText('Cinema').waitFor();
+  await p.waitForTimeout(1300);
+  check('Início em português',!forbidden.test(await p.locator('.launcher').innerText()));
+  await enter(p);
+  for(const id of ['home','treino','pesquisa','notas','music','dash','cinema','perfil','kit','osint','files','dev','studio','chat']){
+    await p.evaluate(detail=>window.dispatchEvent(new CustomEvent('app:go',{detail})),id);
+    const pane=p.locator('#pane-'+id+'[aria-hidden=false]');
+    await pane.waitFor({timeout:5000});
+    await p.waitForTimeout(600);
+    const words=await pane.evaluate(root=>{
+      const labels=Array.from(root.querySelectorAll('[placeholder],[aria-label],[title],[alt]')).filter(el=>el.getClientRects().length)
+        .flatMap(el=>['placeholder','aria-label','title','alt'].map(k=>el.getAttribute(k)||''));
+      return [root.innerText,...labels].join('\n');
+    });
+    const hit=words.match(forbidden);
+    check('Português em '+id,!hit,hit?.[0]);
+  }
+  await p.context().close();
+  for(const [width,height] of [[360,800],[393,873],[412,915]]){
+    p=await page({viewport:{width,height}});
+    const route=(path,json)=>p.route(config.url+path,r=>r.fulfill({json}));
+    await route('/health',{ok:true,service:'812-edge',tmdb:true,yt:true,flags:{cinema:true}});
+    await route('/flags',{flags:{cinema:true}});
+    await route('/tmdb/**',{results:[{id:9,title:'Catálogo de teste'}]});
+    await route('/yt/trending',{items:[]});
+    await p.goto(url);
+    await p.locator('.shortcut052').getByText('Cinema').waitFor();
+    await p.waitForTimeout(1450);
+    await p.screenshot({path:'out/inicio-'+width+'.png'});
+    await p.locator('.shortcut052').getByText('Cinema').click();
+    await p.getByText('Ver detalhes',{exact:true}).waitFor();
+    for(const [i,name] of ['Filmes e séries','Minha lista','YouTube'].entries()){
+      const button=p.locator('.cineSegments button').nth(i);
+      await button.click();
+      check(name+' inteiro '+width,await button.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth&&el.getBoundingClientRect().left>=0));
+      await p.waitForTimeout(220);
+      await p.screenshot({path:'out/cinema-'+width+'-'+i+'.png'});
+    }
+    await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'treino'})));
+    const controls=p.locator('#pane-treino .calistenia-tabs');
+    await controls.waitFor({timeout:12000});
+    for(const name of ['Treinar','Skills','Biblioteca']){
+      await controls.getByText(name,{exact:true}).click();
+      await p.waitForTimeout(350);
+      if(name!=='Treinar')check('Sem botão flutuante em '+name+' '+width,!await p.locator('.dock-fab').isVisible());
+      const dimensions=await controls.evaluate(el=>[el.scrollWidth,el.clientWidth,...Array.from(el.children).map(b=>b.scrollWidth-b.clientWidth)]);
+      check('Abas de treino inteiras '+width,dimensions[0]<=dimensions[1]+1&&dimensions.slice(2).every(n=>n<=1),JSON.stringify(dimensions));
+      await p.screenshot({path:'out/treino-'+width+'-'+name+'.png'});
+    }
+    await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'home'})));
+    await p.getByRole('button',{name:'Ajustes',exact:true}).click();
+    await p.waitForTimeout(700);
+    await p.locator('.serviceStatus').getByText('Status dos serviços',{exact:true}).scrollIntoViewIfNeeded();
+    await p.evaluate(()=>window.addEventListener('vite:preloadError',ev=>console.log('falha preload',String(ev.payload))));
+    p.on('console',msg=>{if(msg.text().includes('falha preload'))console.log(msg.text())});
+    await p.screenshot({path:'out/antes-status-'+width+'.png'});
+    await p.locator('.serviceStatus').getByRole('button',{name:'Verificar agora',exact:true}).click();
+    await p.waitForTimeout(1500);
+    console.log('Status do painel',await p.locator('.serviceStatus').allInnerTexts(),errors.slice(-2));
+    await p.screenshot({path:'out/painel-'+width+'.png'});
+    await p.locator('.serviceStatus').getByText('Atualizações (GitHub)',{exact:true}).waitFor();
+    await p.getByText('Servidor 812-edge',{exact:true}).waitFor();
+    await p.getByText('Servidor 812-edge',{exact:true}).scrollIntoViewIfNeeded();
+    await p.screenshot({path:'out/diagnostico-'+width+'.png'});
+    await p.context().close();
+  }
+  p=await page();
+  await p.route(config.url+'/health',r=>r.fulfill({json:{ok:true,service:'812-edge',tmdb:true,yt:true}}));
+  await p.route(config.url+'/flags',r=>r.fulfill({json:{flags:{cinema:true}}}));
+  let failAll=false;
+  await p.route(config.url+'/tmdb/**',r=>failAll||r.request().url().includes('now-playing')?r.fulfill({status:403,json:{error:'key_missing'}}):r.fulfill({json:{results:[{id:42,title:'Teste de catálogo'}]}}));
+  await p.goto(url);
+  await p.locator('.shortcut052').getByText('Cinema').waitFor();
+  await p.waitForTimeout(1500);
+  await p.locator('.shortcut052').getByText('Cinema').click();
+  await p.getByText('Ver detalhes',{exact:true}).waitFor();
+  await p.locator('.cine section [role=alert]').first().waitFor();
+  check('Uma prateleira fora não esconde o catálogo',await p.locator('.cineHero').isVisible());
+  failAll=true;
+  await p.getByPlaceholder('Filmes e séries').fill('teste');
+  await p.locator('.cine form button').click();
+  await p.locator('.cine > [role=alert]').waitFor();
+  check('Todas as prateleiras fora mostram a causa em português',(await p.locator('.cine > [role=alert]').innerText()).includes('chave do catálogo'));
   await p.context().close();
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));
 } catch (e) {

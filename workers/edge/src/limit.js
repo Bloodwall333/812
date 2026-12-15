@@ -11,22 +11,22 @@ export async function limitedBody(response){
   }
  }finally{reader.releaseLock()}
 }
-// Only the hashed network identifier lives in KV. Batch counters by isolate to limit KV writes.
+// Fixed windows per isolate. No raw IPs or counters in KV.
 const counts=new Map();
-export async function admit(req,env,search=false){
- const now=Date.now(), slot=Math.floor(now/60000),ip=req.headers.get('CF-Connecting-IP')||'local';
- const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(slot+':'+ip));
- const id='limit:'+slot+':'+Array.from(new Uint8Array(hash).slice(0,12)).join('-');
- if(counts.size>3000)counts.clear();
- const n=(counts.get(id)||0)+1;counts.set(id,n);
- if(n>90)return false;
- if(n===1&&await env.EDGE_KV.get(id))return false;
- if(n===90)await env.EDGE_KV.put(id,'1',{expirationTtl:120});
- if(search){
-  const key='search:'+Math.floor(now/86400000);
-  const used=Math.max(counts.get(key)||0,Number(await env.EDGE_KV.get(key)||0));
-  if(used>=80)return false;
-  counts.set(key,used+1);await env.EDGE_KV.put(key,String(used+1),{expirationTtl:90000});
+export async function retryAfter(req,search=false,scope='api',maximum=60){
+ const now=Date.now(),ip=req.headers.get('CF-Connecting-IP')||'local';
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(Math.floor(now/3600000)+':'+ip));
+ const id=Array.from(new Uint8Array(hash).slice(0,12)).join('-');
+ for(const [span,max] of search?[[60000,60],[3600000,20]]:[[60000,maximum]]){
+  const key=scope+':'+span+':'+id,until=(Math.floor(now/span)+1)*span;
+  let counter=counts.get(key);
+  if(!counter||counter.until<=now){
+   if(counts.size>=10000)for(const [k,v] of counts)if(v.until<=now)counts.delete(k);
+   if(counts.size>=10000)return 60;
+   counts.set(key,counter={until,count:0});
+  }
+  if(++counter.count>max)return Math.max(1,Math.ceil((until-now)/1000));
  }
- return true;
+ return 0;
 }
+export async function admit(req,_env,search=false){return !await retryAfter(req,search)}

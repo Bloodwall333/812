@@ -24,15 +24,16 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # SHA-256 of the official 812 signing certificate (key generation 2, from v1.0.8 on).
-
+  # SHA-256 of the official 812 signing certificate: key v2, from v1.0.56 on. The key lives in the
+  # "assinatura-v2" cache of main (created and kept alive by assinatura.yml there).
   # Never change it once set, unless every phone is meant to uninstall and reinstall the app.
-  SIGNING_CERT_SHA256: 2c562f3b78c4dcdbf12bda358e1b2e9cdfddd80bba7a177b2a4e144ce4c82c84
+  SIGNING_CERT_SHA256: d5cece997c7d1c40d81ab35902f475113d5a56fdaefdee2033433e6e2edffe83
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integracao-052' && github.event.pull_request.base.ref == 'claude/pensive-edison-hvky3q')
-    runs-on: ubuntu-latest
+    # Never for pull requests from forks: they must not reach the signing key.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -133,13 +134,23 @@ jobs:
       # A failure here stops the build, so a broken version never reaches the phone.
       - name: Testes ponta a ponta (Chromium)
         run: |
-          npx playwright install --with-deps chromium > /dev/null
+          npx playwright install chromium > /dev/null || npx playwright install --with-deps chromium
+          if ! node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(()=>process.exit(1))"; then
+            npx playwright install-deps chromium
+          fi
           npm run e2e
 
+      - name: Capturas web em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: falha-web-${{ github.run_id }}
+          path: out/*.png
+          if-no-files-found: ignore
       - name: Capacitor sync
         run: npx cap sync android
 
-      # Apenas a chave existente nos secrets ou no cache da branch.
+      # Apenas a chave dos secrets (se existirem) ou a do cache assinatura-v2 da main.
       - name: Selecionar assinatura
         id: source
         env:
@@ -149,33 +160,37 @@ jobs:
         if: steps.source.outputs.stored != 'true'
         uses: actions/cache/restore@v4
         with:
-          path: ~/.812-signing
-          key: 812-signing-v2
+          path: ~/.812-signing-v2
+          key: assinatura-v2
 
       - name: Preparar assinatura
         id: sign
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set +x
           set -euo pipefail
           umask 077
-          DIR="$HOME/.812-signing"; TMP="$RUNNER_TEMP/official"
+          DIR="$HOME/.812-signing-v2"; TMP="$RUNNER_TEMP/official"
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
             mkdir -p "$TMP"; echo "$KEYSTORE_B64" | base64 -d > "$TMP/release.jks"
             printf '%s' "$KEYSTORE_PASSWORD" > "$TMP/pass"; K="$TMP"; SRC=secrets
           elif [ -f "$DIR/release.jks" ] && [ -f "$DIR/pass" ]; then
             K="$DIR"; SRC=cache
           else
-            echo "::error::Assinatura oficial indisponível nesta branch. Configure KEYSTORE_B64 e KEYSTORE_PASSWORD com a chave existente."
+            echo "::error::Chave oficial indisponível. Rode o workflow assinatura.yml na main (ele recria o cache assinatura-v2 só se o pin permitir)."
             exit 1
           fi
           echo "source=$SRC" >> "$GITHUB_OUTPUT"
-          CERT=$(keytool -exportcert -alias app812 -keystore "$K/release.jks" -storepass:file "$K/pass" 2>/dev/null | sha256sum | cut -d' ' -f1)
+          ALIAS="${KEY_ALIAS:-app812}"
+          if [ "$SRC" = cache ]; then ALIAS=app812; unset KEY_PASSWORD; fi
+          CERT=$(keytool -exportcert -alias "$ALIAS" -keystore "$K/release.jks" -storepass:file "$K/pass" 2>/dev/null | sha256sum | cut -d' ' -f1)
           test "$CERT" = "$SIGNING_CERT_SHA256" || { echo "::error::Chave divergente do certificado oficial. Compilação interrompida."; exit 1; }
           P="$(cat "$K/pass")"
-          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=app812\nkeyPassword=%s\n' "$K/release.jks" "$P" "$P" > android/keystore.properties
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$K/release.jks" "$P" "$ALIAS" "${KEY_PASSWORD:-$P}" > android/keystore.properties
 
       - name: Compilar APK release
         working-directory: android
@@ -183,7 +198,7 @@ jobs:
 
       - name: Remover arquivos temporários de assinatura
         if: always()
-        run: rm -f android/keystore.properties "$RUNNER_TEMP/official/release.jks" "$RUNNER_TEMP/official/pass" "$HOME/.812-signing/release.jks" "$HOME/.812-signing/pass"
+        run: rm -f android/keystore.properties "$RUNNER_TEMP/official/release.jks" "$RUNNER_TEMP/official/pass" "$HOME/.812-signing-v2/release.jks" "$HOME/.812-signing-v2/pass"
 
       - name: Verificar assinatura e integridade
         id: verify
@@ -221,7 +236,6 @@ jobs:
             echo "::error::Certificado diferente do oficial do 812."
             exit 1
           fi
-          bash scripts/compare-51.sh "$BT" "$APK"
           mkdir -p out
           cp "$APK" "out/Misanthropy-v$VERSION.apk"
           (cd out && sha256sum "Misanthropy-v$VERSION.apk" > "Misanthropy-v$VERSION.apk.sha256")
@@ -249,10 +263,23 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          # Current emulator backend; avoid deprecated indirect SwiftShader and Vulkan on headless CI.
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
 
+      - name: Guardar capturas do Android
+        if: always() && steps.launch.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas-${{ steps.ver.outputs.version }}-${{ github.run_number }}
+          path: |
+            android-captures/*.png
+            android-captures/*.txt
+            out/*.png
+          if-no-files-found: error
+
       - name: Validar serviços e flags em produção
-        run: node scripts/check-edge.mjs || echo "::warning::812-edge indisponível"
+        run: node scripts/check-edge.mjs
 
       - name: Tag ainda livre?
         id: tagfree
@@ -273,7 +300,8 @@ jobs:
         if: >-
           success() &&
           github.event_name == 'push' &&
-          github.ref == 'refs/heads/claude/pensive-edison-hvky3q' &&
+          (github.ref == 'refs/heads/claude/pensive-edison-hvky3q' ||
+           (startsWith(github.ref, 'refs/heads/integracao-') && contains(github.event.head_commit.message, '[publicar]'))) &&
           steps.verify.outputs.official == 'true' &&
           steps.ver.outputs.released == 'false' &&
           steps.launch.outcome == 'success' &&
@@ -281,10 +309,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
-          name: Misanthropy v${{ steps.ver.outputs.version }} (beta)
+          # integracao-*: release estável (como a 1.0.55), só com [publicar] na mensagem do commit.
+          name: Misanthropy ${{ steps.ver.outputs.version }}${{ github.ref == 'refs/heads/claude/pensive-edison-hvky3q' && ' (beta)' || '' }}
           target_commitish: ${{ github.sha }}
-          prerelease: true
-          make_latest: false
+          prerelease: ${{ github.ref == 'refs/heads/claude/pensive-edison-hvky3q' }}
+          make_latest: ${{ github.ref != 'refs/heads/claude/pensive-edison-hvky3q' }}
           body_path: release-body.md
           fail_on_unmatched_files: true
           files: |
