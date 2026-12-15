@@ -1,3 +1,4 @@
+import { forbidden } from './check-i18n.mjs';
 import { LANGUAGE_KEY } from '../src/lib/languageKey.ts';
 // End-to-end smoke test of the built web app (dist/) in Chromium. Fails the CI build on any
 // page error or broken core flow. Usage: npx vite build && node scripts/e2e.mjs
@@ -375,6 +376,30 @@ try {
   await field.fill('Diagnostico');
   await p.locator('.universal section button').first().waitFor();
   check('sem lupa no topo da busca',await p.locator('.universal svg').count()===0);
+  await p.context().close();
+  p=await page();
+  const mock=(path,json)=>p.route('https://812-edge.inluvianna812.workers.dev/'+path,r=>r.fulfill({json}));
+  await mock('flags',{flags:{cinema:true,dev:true}});
+  await mock('health',{ok:true});
+  await mock('tmdb/**',{results:[{id:12,title:'Filme de teste',media_type:'movie'}]});
+  await p.goto(url);
+  await p.locator('.shortcut052').getByText('Cinema').waitFor();
+  await p.waitForTimeout(1300);
+  check('Início em português',!forbidden.test(await p.locator('.launcher').innerText()));
+  await enter(p);
+  for(const id of ['home','treino','pesquisa','notas','music','dash','cinema','perfil','kit','osint','files','dev','studio','chat']){
+    await p.evaluate(detail=>window.dispatchEvent(new CustomEvent('app:go',{detail})),id);
+    const pane=p.locator('#pane-'+id+'[aria-hidden=false]');
+    await pane.waitFor({timeout:5000});
+    await p.waitForTimeout(600);
+    const words=await pane.evaluate(root=>{
+      const labels=Array.from(root.querySelectorAll('[placeholder],[aria-label],[title],[alt]')).filter(el=>el.getClientRects().length)
+        .flatMap(el=>['placeholder','aria-label','title','alt'].map(k=>el.getAttribute(k)||''));
+      return [root.innerText,...labels].join('\n');
+    });
+    const hit=words.match(forbidden);
+    check('Português em '+id,!hit,hit?.[0]);
+  }
   await p.context().close();
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));
 } catch (e) {
