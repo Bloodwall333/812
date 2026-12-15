@@ -51,14 +51,16 @@ export async function catalogue(request,env,cache=globalThis.caches?.default,fet
  const upstream=new URL((r.kind==='tmdb'?TMDB:r.kind==='yt'?YT:'https://ws.audioscrobbler.com/2.0/')+r.path);
  for(const [k,v] of Object.entries(r.params))upstream.searchParams.set(k,v);
  // Canonical cache key contains only public parameters, never a token.
- const cacheKey=new Request(url.origin+'/catalogue-cache/'+r.kind+r.path+'?'+upstream.searchParams.toString());
+ const cacheKey=new Request(new URL('/catalogue-cache/'+r.kind+r.path+'?'+upstream.searchParams.toString(),request.url));
+ let stage='cache';
  try{
   try{const hit=await cache?.match(cacheKey);if(hit)return hit}catch{}
   if(r.kind==='lastfm')upstream.searchParams.set('api_key',key);
   // Only official Google API credential header; no key in URL or diagnostic output.
   const headers=r.kind==='tmdb'?{Authorization:'Bearer '+key,Accept:'application/json'}:r.kind==='yt'?{'X-Goog-Api-Key':key,Accept:'application/json'}:{Accept:'application/json'};
   headers['User-Agent']='812-edge/'+(env.SHA||'local');
-  const res=await fetcher(upstream,{headers,redirect:'error',signal:AbortSignal.timeout(6000)});
+  stage='network';
+  const res=await fetcher(upstream.href,{headers,redirect:'error',signal:AbortSignal.timeout(6000)});
   if(!res.ok){
    if(r.kind==='yt'&&res.status===403){
     const data=await res.json().catch(()=>null);
@@ -66,10 +68,12 @@ export async function catalogue(request,env,cache=globalThis.caches?.default,fet
    }
    return reply(502,{error:'provider_unavailable'});
   }
+  stage='body';
   const body=await limitedBody(res);if(body.includes(key))return reply(502,{error:'provider_unavailable'});
+  stage='json';
   const data=JSON.parse(body);
   const out=new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=60, s-maxage='+r.ttl,'X-Content-Type-Options':'nosniff'}});
   try{await cache?.put(cacheKey,out.clone());}catch{/* cache failure is not upstream failure */}
   return out;
- }catch{return reply(503,{error:'provider_unavailable'});}
+ }catch(e){const r=reply(503,{error:'provider_unavailable'});r.headers.set('X-Edge-Stage',stage+'-'+(e?.name==='TimeoutError'?'timeout':e?.name==='TypeError'?'type':'unavailable'));return r;}
 }

@@ -97,7 +97,7 @@ async function handle(request,env){
   const sent=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text:message}),signal:AbortSignal.timeout(8000)});
   if(!sent.ok)return response(origin,502,{error:'delivery_failed'});
   return response(origin,202,{ok:true});
- }catch{return response(origin,503,{error:'temporarily_unavailable'});}
+ }catch{return response(origin,503,{error:'provider_unavailable'},{'X-Edge-Stage':'routing'});}
 }
 export default {async fetch(request,env){
  try{return await handle(request,env)}catch{return Response.json({error:'provider_unavailable'},{status:503})}

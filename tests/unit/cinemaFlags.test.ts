@@ -9,7 +9,7 @@ it('exige saúde e títulos mesmo com flag ativa ou cache positivo',async()=>{
   [{ok:true},{results:[]},false],
   [{ok:true},{results:[{}]},false]
  ] as const){
-  vi.stubGlobal('fetch',async(url:string)=>Response.json(url.endsWith('/flags')?{flags:{cinema:true}}:url.endsWith('/health')?health:catalog));
+  vi.stubGlobal('fetch',async(url:string)=>Response.json(url.endsWith('/flags')?{flags:{cinema:true}}:url.endsWith('/health')?{service:'812-edge',tmdb:true,...health}:catalog));
   await refreshFlags();
   expect(cinemaAvailable()).toBe(expected);
  }

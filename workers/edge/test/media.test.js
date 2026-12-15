@@ -22,7 +22,7 @@ it('normaliza busca e só acessa provedores de catálogo conhecidos',async()=>{
  const env={YT_KEY:'youtube-test',TMDB_TOKEN:'tmdb-test',LASTFM_KEY:'fm-test'};
  const fetcher=vi.fn(async()=>Response.json({items:[]}));
  for(const p of ['/yt/search?q=São%20Paulo','/yt/search?q=sao%20%20paulo','/tmdb/trending','/lastfm/br'])expect((await catalogue(req(p),env,cache,fetcher)).status).toBe(200);
- expect(fetcher.mock.calls.map(([url])=>url.hostname)).toEqual(['www.googleapis.com','api.themoviedb.org','ws.audioscrobbler.com']);
+ expect(fetcher.mock.calls.map(([url])=>new URL(url).hostname)).toEqual(['www.googleapis.com','api.themoviedb.org','ws.audioscrobbler.com']);
  expect([...memory.keys()].join('')).not.toContain('fm-test');
 });
 it('classifica a cota',async()=>{

@@ -343,7 +343,7 @@ try {
   await p.context().close();
 
   p=await page({hasTouch:true});
-  await p.route(config.url+'/health',r=>r.fulfill({json:{ok:true}}));
+  await p.route(config.url+'/health',r=>r.fulfill({json:{ok:true,service:'812-edge',tmdb:true,yt:true}}));
   await p.route(config.url+'/tmdb/trending',r=>r.fulfill({json:{results:[{id:1,title:'Filme de teste'}]}}));
   await p.route(config.url+'/flags',r=>r.fulfill({json:{flags:{cinema:true,kit_v2:true,calistenia:true,dev:true,busca_universal:true}}}));
   await p.goto(url);
@@ -381,7 +381,7 @@ try {
   p=await page();
   const mock=(path,json)=>p.route(config.url+'/'+path,r=>r.fulfill({json}));
   await mock('flags',{flags:{cinema:true,dev:true}});
-  await mock('health',{ok:true});
+  await mock('health',{ok:true,service:'812-edge',tmdb:true,yt:true});
   await mock('tmdb/**',{results:[{id:12,title:'Filme de teste',media_type:'movie'}]});
   await p.goto(url);
   await p.locator('.shortcut052').getByText('Cinema').waitFor();

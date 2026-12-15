@@ -12,7 +12,7 @@ async function check(path,accept){
    const safe=health?Object.fromEntries(['ok','service','schema','sha','kv','tmdb','yt','lastfm','flags'].map(k=>[k,data[k]])):
     {status:r.status,count:(data.items||data.results||[]).length,error:data.error,flags:data.flags};
    await writeFile('edge-smoke/'+path.slice(1).replaceAll('/','-')+'.json',Buffer.from(JSON.stringify(safe)).subarray(0,2048));
-   reason=r.status+' '+(data.error||'conteúdo inválido');
+   reason=r.status+' '+(r.headers.get('X-Edge-Stage')||'')+' '+(data.error||'conteúdo inválido');
    if(r.ok&&(health||r.headers.get('access-control-allow-origin')===origin)&&accept(data)){
     console.log(path,JSON.stringify(safe));return data;
    }
