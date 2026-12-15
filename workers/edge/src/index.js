@@ -1,5 +1,6 @@
 import {service,servicePath} from './services.js';
 import {retryAfter} from './limit.js';
+import {imageResponse} from './images.js';
 import {catalogue,catalogueRoute} from './catalogue.js';
 const SERVICE='812-edge';
 const ORIGINS=new Set(['https://localhost','capacitor://localhost']);
@@ -42,6 +43,12 @@ async function handle(request,env){
  const origin=request.headers.get('Origin')||'';
  if(origin&&!ORIGINS.has(origin))return response('',403,{error:'origin_denied'});
  const url=new URL(request.url);
+ if(url.pathname.startsWith('/imgs/')){
+  if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
+  const wait=await retryAfter(request,false,'images',180);
+  if(wait)return new Response(null,{status:429,headers:{'Retry-After':String(wait)}});
+  return imageResponse(url);
+ }
  const methods={'/health':'GET','/flags':'GET','/crash':'POST'};
  const media=catalogueRoute(url);
  const extra=servicePath(url.pathname);

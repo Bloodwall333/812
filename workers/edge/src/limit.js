@@ -13,12 +13,12 @@ export async function limitedBody(response){
 }
 // Fixed windows per isolate. No raw IPs or counters in KV.
 const counts=new Map();
-export async function retryAfter(req,search=false){
+export async function retryAfter(req,search=false,scope='api',maximum=60){
  const now=Date.now(),ip=req.headers.get('CF-Connecting-IP')||'local';
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(Math.floor(now/3600000)+':'+ip));
  const id=Array.from(new Uint8Array(hash).slice(0,12)).join('-');
- for(const [span,max] of search?[[60000,60],[3600000,20]]:[[60000,60]]){
-  const key=span+':'+id,until=(Math.floor(now/span)+1)*span;
+ for(const [span,max] of search?[[60000,60],[3600000,20]]:[[60000,maximum]]){
+  const key=scope+':'+span+':'+id,until=(Math.floor(now/span)+1)*span;
   let counter=counts.get(key);
   if(!counter||counter.until<=now){
    if(counts.size>=10000)for(const [k,v] of counts)if(v.until<=now)counts.delete(k);

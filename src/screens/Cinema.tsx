@@ -1,3 +1,4 @@
+import {SmartImage} from '../components/SmartImage';
 import {square} from '../lib/monitor';
 import {Screen} from '../components/Screen';
 import {useFlags} from '../lib/flags';
@@ -5,9 +6,7 @@ import {EdgeError,edgeMessage} from '../lib/edge';
 import {useRef} from 'react';
 type Row={name:string;items:Item[];pending?:boolean;error?:EdgeError};
 function ChannelAvatar({video}:{video:Video}){
- const [failed,setFailed]=useState('');
- if(video.avatar&&video.avatar!==failed)return <img className="channel" referrerPolicy="no-referrer" src={video.avatar} alt="" onError={()=>setFailed(video.avatar??'')}/>;
- return <span aria-hidden="true" style={{display:'inline-grid',placeItems:'center',width:24,height:24,borderRadius:'50%',background:'#29292c',color:'white',marginRight:6}}>{Array.from(video.snippet.channelTitle.trim())[0]?.toLocaleUpperCase('pt-BR')||'•'}</span>;
+ return <SmartImage className="channel" kind="avatar" path={video.avatar} title={video.snippet.channelTitle} width={28} height={28} circle/>;
 }
 function Failure({error,retry,provider}:{error:EdgeError;retry:()=>void;provider:string}){
  const [wait,tick]=useState(error.kind==='rate_limited'?error.retryAfter||60:0);
@@ -19,7 +18,7 @@ function Failure({error,retry,provider}:{error:EdgeError;retry:()=>void;provider
 import {useJump} from '../lib/useJump';
 import {useEffect,useState} from 'react';
 import {edge} from '../lib/edge';
-import {details,duration,label,picture,seconds,thumb,videoURL,videosFor,type Details,type Item,type Kind,type Video} from '../lib/catalogue';
+import {details,duration,label,seconds,videoURL,videosFor,type Details,type Item,type Kind,type Video} from '../lib/catalogue';
 import {createRepository} from '../lib/localRecords';
 import {openUrl} from '../lib/native';
 import {DesignState} from '../components/DesignSystem';
@@ -92,7 +91,7 @@ export default function Cinema({active}:{active:boolean}){
   try{if(remove)await movies.remove(key(row));else await movies.put(key(row),row);save(prev=>[...remove?[]:[row],...prev.filter(x=>key(x)!==key(row))])}catch{fail('Falha ao salvar a lista.')}
  }
  function open(i?:Item){show(i);document.querySelector('#pane-cinema .screen')?.scrollTo(0,0)}
- function rail(name:string,items:Item[]){return <section key={name}><h2>{name}</h2><div className="filmRail">{items.map(i=><button key={key(i)} onClick={()=>open(i)}><img width="133" height="200" src={picture(i.poster_path)} srcSet={picture(i.poster_path)?picture(i.poster_path,'w185')+' 1x, '+picture(i.poster_path)+' 2x':undefined} loading="lazy" decoding="async" alt=""/><b>{label(i)}</b></button>)}</div></section>}
+ function rail(name:string,items:Item[]){return <section key={name}><h2>{name}</h2><div className="filmRail">{items.map(i=><button key={key(i)} onClick={()=>open(i)}><SmartImage kind="tmdb" path={i.poster_path} size="w342" title={label(i)} width={133} height={200}/><b>{label(i)}</b></button>)}</div></section>}
  const rows:Row[]=tab==='Minha lista'?[{name:'Quero ver',items:list.filter(x=>!x.seen)},{name:'Já vi',items:list.filter(x=>x.seen)}]:shelf;
  const hero=rows.find(r=>r.items.length)?.items[0];
  const [featured,setFeatured]=useState<Details>();
@@ -105,22 +104,22 @@ export default function Cinema({active}:{active:boolean}){
  },[hero,current,tab]);
  const top=featured&&details(featured);
  const heroSaved=hero&&list.some(x=>key(x)===key(hero));
- const yt=(v:Video)=><button key={v.id} onClick={()=>{setRecent(r=>[v,...r.filter(x=>x.id!==v.id)].slice(0,12));void history.put(v.id,v).catch(()=>fail('Histórico indisponível'));void square.officialVideo({id:v.id}).catch(()=>openUrl(videoURL(v.id)))}}><div className="frame"><img src={thumb(v.id,true)} loading="lazy" alt="" onError={e=>{if(e.currentTarget.src!==thumb(v.id))e.currentTarget.src=thumb(v.id)}}/><small>{duration(seconds(v.contentDetails.duration))}</small></div><b>{v.snippet.title}</b><p><ChannelAvatar video={v}/>{v.snippet.channelTitle}</p></button>;
+ const yt=(v:Video)=><button key={v.id} onClick={()=>{setRecent(r=>[v,...r.filter(x=>x.id!==v.id)].slice(0,12));void history.put(v.id,v).catch(()=>fail('Histórico indisponível'));void square.officialVideo({id:v.id}).catch(()=>openUrl(videoURL(v.id)))}}><div className="frame"><SmartImage kind="yt" path={v.id} title={v.snippet.title} width={320} height={180}/><small>{duration(seconds(v.contentDetails.duration))}</small></div><b>{v.snippet.title}</b><p><ChannelAvatar video={v}/>{v.snippet.channelTitle}</p></button>;
  const shorts=videos.filter(v=>Number(v.player?.embedHeight)>Number(v.player?.embedWidth)&&seconds(v.contentDetails.duration)>0&&seconds(v.contentDetails.duration)<=180);
  return <Screen title="Cinema" active={active}><div className="cine">
  {current?<button className="pill" onClick={()=>open()}>Voltar</button>:<><div className="cineSegments">{['Cinema','Minha lista',...(youtube?['YouTube']:[])].map(t=><button key={t} aria-pressed={t===tab} className={'vd-chip '+(tab===t?'on':'')} onClick={()=>{select(t);search('');type('')}}>{t==='Cinema'?'Filmes e séries':t}</button>)}</div>
  {['Cinema','YouTube'].includes(tab)&&<form onSubmit={e=>{e.preventDefault();if(!query||query.trim().length>=2)search(query.trim())}}><input className="field" translate="no" maxLength={100} placeholder={tab==='Cinema'?'Filmes e séries':'Buscar no YouTube'} value={query} onChange={e=>type(e.target.value)}/><button className="pill">Buscar</button></form>}</>}
  {busy?<DesignState kind="loading" compact/>:problem&&!old?<Failure error={problem} provider={tab==='YouTube'?'YouTube':'TMDB'} retry={()=>again(x=>x+1)}/>:error?<><DesignState kind="error" description={error}/><button className="pill" onClick={()=>again(x=>x+1)}>Tentar novamente</button></>:current&&detail&&parsed?<article>
- <div className="feature"><img className="backdrop" src={picture(detail.backdrop_path||detail.poster_path,'w780')} alt=""/>{parsed.logo?<img className="filmlogo" src={parsed.logo} alt={label(detail)}/>:<h1>{label(detail)}</h1>}</div>
+ <div className="feature"><SmartImage className="backdrop" kind="tmdb" path={detail.backdrop_path||detail.poster_path} size="w780" title={label(detail)} width={780} height={439} priority/>{parsed.logo?<SmartImage className="filmlogo" src={parsed.logo} title={label(detail)} width={280} height={110} logo priority/>:<h1>{label(detail)}</h1>}</div>
  <div className="vd-chips"><span className="pill" style={{background:badges[parsed.rating||''],color:['12','14'].includes(parsed.rating||'')?'black':'white'}}>{parsed.rating&&badges[parsed.rating]?parsed.rating:'Sem classificação BR'}</span>{parsed.trailer&&<button className="pill on" onClick={()=>openUrl(parsed.trailer)}>Ver trailer</button>}<button className="pill" onClick={()=>change(false,0,!!entry)}>{entry?'Remover da lista':'Quero ver'}</button><button className="pill" onClick={()=>change(true,entry?.score||0)}>Já vi</button></div>
  {entry?.seen&&<label>Minha nota <select value={entry.score} onChange={e=>change(true,+e.target.value)}>{Array.from({length:11},(_,n)=><option key={n} value={n}>{n||'Sem nota'}</option>)}</select></label>}
  <p>{detail.overview}</p><h2>Onde assistir no Brasil</h2>
- {parsed.provider?Object.entries(offers).map(([k,title])=>{const items=parsed.provider?.[k as keyof typeof offers];return items?.length?<section key={k}><h3>{title}</h3><div className="filmRail">{items.map(v=><button key={v.provider_id} disabled={!parsed.link} onClick={()=>openUrl(parsed.link)}><img src={picture(v.logo_path,'w92')} width="54" height="54" alt={v.provider_name}/></button>)}</div></section>:null}):<p>Sem oferta informada.</p>}
+ {parsed.provider?Object.entries(offers).map(([k,title])=>{const items=parsed.provider?.[k as keyof typeof offers];return items?.length?<section key={k}><h3>{title}</h3><div className="filmRail">{items.map(v=><button key={v.provider_id} disabled={!parsed.link} onClick={()=>openUrl(parsed.link)}><SmartImage kind="tmdb" path={v.logo_path} size="w92" title={v.provider_name} width={54} height={54}/></button>)}</div></section>:null}):<p>Sem oferta informada.</p>}
  <small>Dados de onde assistir: JustWatch</small>
- <h2>Elenco</h2><div className="filmRail">{detail.credits?.cast.slice(0,16).map(c=><div key={c.id}><img width="96" height="132" loading="lazy" src={picture(c.profile_path,'w185')} alt=""/><b>{c.name}</b><small>{c.character}</small></div>)}</div>
+ <h2>Elenco</h2><div className="filmRail">{detail.credits?.cast.slice(0,16).map(c=><div key={c.id}><SmartImage kind="tmdb" path={c.profile_path} size="w185" title={c.name} width={96} height={128}/><b>{c.name}</b><small>{c.character}</small></div>)}</div>
  {rail('Recomendações',(detail.recommendations?.results||[]).map(x=>({...x,media_type:current.media_type})))}</article>:tab==='YouTube'?<>{recent.length>0&&<><h2>Vistos recentemente</h2><div className="filmRail">{recent.map(yt)}</div></>}{old&&problem&&<p>{edgeMessage(problem,'YouTube')} · de mais cedo</p>}{!videos.length&&<DesignState kind="empty" title="Nenhum vídeo"/>}{shorts.length>0&&<><h2>Shorts</h2><div className="filmRail shorts">{shorts.map(yt)}</div></>}<section className="videoGrid">{videos.filter(v=>!shorts.includes(v)).map(yt)}</section></>:<>
- {hero&&<div className="feature cineHero"><img className="backdrop" src={picture(hero.backdrop_path||hero.poster_path,'w780')} alt=""/>
- {top?.logo?<img className="filmlogo" src={top.logo} alt={label(hero)}/>:<strong>{label(hero)}</strong>}
+ {hero&&<div className="feature cineHero"><SmartImage className="backdrop" kind="tmdb" path={hero.backdrop_path||hero.poster_path} size="w780" title={label(hero)} width={780} height={439} priority/>
+ {top?.logo?<SmartImage className="filmlogo" src={top.logo} title={label(hero)} width={280} height={110} logo priority/>:<strong>{label(hero)}</strong>}
  {top?.rating&&badges[top.rating]&&<span className="pill" style={{background:badges[top.rating],color:['12','14'].includes(top.rating)?'black':'white'}}>{top.rating}</span>}
  <div className="heroActions"><button className="pill on" onClick={()=>open(hero)}>Ver detalhes</button>
  <button className="pill" disabled={!!heroSaved} onClick={async()=>{

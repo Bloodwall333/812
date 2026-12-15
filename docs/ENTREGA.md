@@ -93,3 +93,8 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - 9.5 FALTA · 7719c8b · Fila, transições e letras
 - 9.6 FALTA · 7719c8b · Integração e desempenho
 - 9.7 FALTA · 7719c8b · Recuperação de reprodução
+
+## Cinema e Dev — continuidade da 1.0.55
+
+- PARCIAL · Proxy de imagens ligado ao roteador, cache TMDB de sete dias, validação de formato e tamanho, componente de fallback no Cinema/YouTube e testes unitários adicionados. Diagnóstico real no aparelho e no emulador, demais telas, srcset, cache do catálogo e validação visual ainda pendentes.
+- NÃO FEITO · Publicação assinada, validação do CI e seções Dev: pendentes.

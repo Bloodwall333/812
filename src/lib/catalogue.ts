@@ -12,7 +12,8 @@ export type Details=Item&{
  recommendations?:{results:Item[]};
 };
 export const label=(i:Item)=>i.title||i.name||'Sem título';
-export const picture=(p?:string,width='w342')=>p&&/^\/[\w-]+\.(png|jpg|webp)$/.test(p)?'https://image.tmdb.org/t/p/'+width+p:undefined;
+import {picture} from './images';
+export {picture} from './images';
 export const videoURL=(id:string)=>/^[\w-]{11}$/.test(id)?'https://www.youtube.com/watch?v='+id:'';
 export const thumb=(id:string,max=false)=>videoURL(id)?'https://i.ytimg.com/vi/'+id+'/'+(max?'maxresdefault':'hqdefault')+'.jpg':'';
 export function details(d:Details){
