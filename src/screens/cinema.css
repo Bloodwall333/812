@@ -19,3 +19,24 @@
 .frame .video-progress{position:absolute;bottom:0;left:0;width:100%;height:4px;border:0;accent-color:white;border-radius:0 0 16px 16px;overflow:hidden}
 
 .cine .youtube-link-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}.youtube-link-form .field{min-width:0}.youtube-link-form .pill{min-height:44px;white-space:nowrap}.youtube-link-form p{grid-column:1/-1;margin:0}
+
+/* Local visual surfaces: avoid rectangular backgrounds inside the scrolling pane. */
+.cine{background:transparent;gap:14px;min-width:0;padding-bottom:24px}
+#pane-cinema{background:radial-gradient(ellipse at 50% 0%,#191b20 0%,#080809 35%,#000 75%)}
+#pane-cinema .screen,#pane-dev .screen,#pane-home .screen{padding-bottom:calc(var(--sab,0px) + var(--dock-h,76px) + var(--fab-size,48px) + 36px);scroll-padding-bottom:calc(var(--sab,0px) + var(--dock-h,76px) + var(--fab-size,48px) + 24px)}
+.cine .cineSegments{background:#171719;border:1px solid #ffffff12;border-radius:22px;padding:4px;gap:0;overflow:hidden;isolation:isolate}
+.cine .cineSegments:before{top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--segment-count,3));background:#eeeeef;border-radius:17px;box-shadow:0 2px 10px #0003}
+.cine .cineSegments .vd-chip{min-height:44px;height:auto;background:transparent;color:#bfc0c5;box-shadow:none;border:0;border-radius:17px;font-size:clamp(11px,3.2vw,13px);padding:5px 4px}
+.cine .cineSegments .vd-chip.on{color:#111;background:transparent}
+.cine form{align-items:center;gap:8px}.cine form .field{flex:1;min-width:0;border-radius:17px;min-height:44px;font-size:14px}.cine form .pill{min-height:44px}
+.cine .feature{margin:2px 0 6px;border:1px solid #ffffff12;border-radius:24px;overflow:hidden;clip-path:inset(0 round 24px)}
+.cine .feature.cineHero{gap:10px;height:clamp(270px,43vh,400px);padding:16px}
+.cine .feature:after{background:linear-gradient(transparent 5%,#0002 28%,#0009 64%,#000f 100%)}
+.cine .filmlogo{width:100%!important;max-width:82%;height:auto!important;max-height:30%;align-self:flex-start;aspect-ratio:2.6}
+.cine .feature .cine-meta{font-size:12px;line-height:1.4}.cine .heroActions .pill{min-height:44px;font-size:13px}
+.cine h2{font-size:18px;margin:8px 0 10px;letter-spacing:-.025em}.cine .filmRail{align-items:flex-start;padding:2px 0 8px;gap:10px}
+.cine .filmRail>.videoCard,.cine .filmRail>button,.cine .filmRail>div{border-radius:16px;min-width:0;overflow:hidden}
+.cine .frame{border-radius:16px;overflow:hidden;background:#18181a;isolation:isolate}.cine .frame>.smart-image{border-radius:inherit}
+.cine .videoGrid{gap:14px}.cine .videoCard{padding:0;min-width:0;background:none;box-shadow:none}.cine .videoCard b{font-size:14px;margin-top:8px}.cine .videoCard p{margin:5px 0;font-size:12px}
+.cine .detail-heading{gap:12px;padding:0 8px}.cine .detail-heading h1{line-height:1.15;overflow-wrap:anywhere}
+.cine .youtube-link-form{grid-template-columns:minmax(0,1fr) auto}

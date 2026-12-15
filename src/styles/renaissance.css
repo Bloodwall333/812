@@ -59,3 +59,7 @@ html[data-kb] .edge-bottom{opacity:0!important}
 .void-categories{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}.void-categories button{flex:none;min-height:36px}.void-count{font-size:12px;color:#a4a4aa;margin:9px 2px 12px}.void-more{display:block;margin:16px auto;min-height:42px}.void-origin{display:grid;gap:5px;padding:12px;border-radius:16px;background:#121213;overflow-wrap:anywhere}.void-origin small{color:#aaa;font-size:11px}
 
 #pane-home .rail{margin-inline:0;padding:4px 0 6px;scroll-padding-inline:0;gap:16px}#pane-home .rail>.glow-card{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}#pane-home .screen{padding-bottom:calc(var(--sab) + var(--dock-h,76px) + 40px)}
+
+#pane-home .screen{padding-bottom:calc(var(--sab,0px) + var(--dock-h,76px) + var(--fab-size,48px) + 36px)}
+#pane-home .card.home-training-card{margin-top:14px;border-radius:24px;padding:15px;overflow:hidden}
+#pane-home .home-training-card h2{margin:6px 0;font-size:22px;line-height:1.2}
