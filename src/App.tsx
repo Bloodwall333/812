@@ -6,7 +6,7 @@ import {metric,square} from './lib/monitor';
 import { DesignState, OfflineNotice } from './components/DesignSystem';
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { Component, lazy, memo, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
 const Universal=lazy(()=>import('./components/Universal'));
@@ -269,9 +269,10 @@ export default function App() {
       });
       setTab(t);
     };
-    // from the launcher the pane must swap in the same commit, or the old pane flashes under the zoom;
-    // from the tab bar the swap renders without blocking the touch
-    startTransition(swap);
+    // Swap in the same commit as the tap. Each pane has its own Suspense boundary, so a lazy screen
+    // on its first visit shows its loading state inside the selected pane instead of holding the
+    // previous pane (a transition would wait for the chunk before selecting the destination).
+    swap();
   }, []);
   useEffect(()=>{if(tab==='cinema'&&!flags.cinema)go('dash')},[tab,flags.cinema,go]);
   const openSpace = useCallback((s: Space) => go(lastIn.current[s] ?? SPACES.find((x) => x.id === s)!.root), [go]);
@@ -317,6 +318,7 @@ export default function App() {
                 style={{ position: 'absolute', inset: 0, pointerEvents: on ? 'auto' : 'none', zIndex: on ? 2 : 1, contain: 'strict' }}
               >
                 <TabBoundary>
+                  <Suspense fallback={<DesignState kind="loading" />}>
                     {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
                     {id === 'treino' && <Training active={on} />}
                     {id==='dev'&&flags.dev&&on&&<Dev/>}
@@ -331,6 +333,7 @@ export default function App() {
                     {id === 'files' && <Files active={on} />}
                     {id === 'studio' && <Studio />}
                     {id === 'osint' && <Osint active={on} />}
+                  </Suspense>
                 </TabBoundary>
               </section>
             );
