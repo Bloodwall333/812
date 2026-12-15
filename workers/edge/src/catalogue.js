@@ -42,7 +42,7 @@ function route(url){
  return null;
 }
 export function catalogueRoute(url){return route(new URL(url));}
-export async function catalogue(request,env,cache=globalThis.caches?.default,fetcher=fetch){
+export async function catalogue(request,env,cache=globalThis.caches?.default,fetcher=(url,options)=>fetch(url,options)){
  const url=new URL(request.url),r=route(url);
  const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  if(request.method!=='GET'||!r)return reply(404,{error:'not_found'});
@@ -59,14 +59,16 @@ export async function catalogue(request,env,cache=globalThis.caches?.default,fet
   // Only official Google API credential header; no key in URL or diagnostic output.
   const headers=r.kind==='tmdb'?{Authorization:'Bearer '+key,Accept:'application/json'}:r.kind==='yt'?{'X-Goog-Api-Key':key,Accept:'application/json'}:{Accept:'application/json'};
   headers['User-Agent']='812-edge/'+(env.SHA||'local');
+  stage='request';
+  const signal=AbortSignal.timeout(6000);
   stage='network';
-  const res=await fetcher(upstream.href,{headers,redirect:'error',signal:AbortSignal.timeout(6000)});
+  const res=await fetcher(upstream.href,{headers,redirect:'manual',signal});
   if(!res.ok){
    if(r.kind==='yt'&&res.status===403){
     const data=await res.json().catch(()=>null);
     if(data?.error?.errors?.some(e=>['quotaExceeded','dailyLimitExceeded'].includes(e.reason)))return reply(429,{error:'provider_quota'});
    }
-   return reply(502,{error:'provider_unavailable'});
+   const failure=reply(502,{error:'provider_unavailable'});failure.headers.set('X-Edge-Stage','upstream-'+res.status);return failure;
   }
   stage='body';
   const body=await limitedBody(res);if(body.includes(key))return reply(502,{error:'provider_unavailable'});

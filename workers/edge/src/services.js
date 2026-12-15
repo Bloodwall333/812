@@ -5,7 +5,7 @@ const gh='https://api.github.com';
 export const servicePath=p=>/^\/(gh\/|hb\/|social\/|bots$|meteo$|overpass$|rates$|speed$|ci$|usage$)/.test(p);
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 async function upstream(url,ttl,headers={}){
- const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'812-edge/1.0 (github.com/Bloodwall333/812)',...headers},redirect:'error',signal:AbortSignal.timeout(6000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':ttl,'400-599':0}}});
+ const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'812-edge/1.0 (github.com/Bloodwall333/812)',...headers},redirect:'manual',signal:AbortSignal.timeout(6000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':ttl,'400-599':0}}});
  if(!r.ok)throw Error('upstream');
  return JSON.parse(await limitedBody(r));
 }
@@ -31,7 +31,7 @@ export async function offline(env,now=Date.now(),send=fetch){
   if(!row||now-row.time<=300000||!env.TG_CRASH_TOKEN||!env.TG_CRASH_CHAT)continue;
   const id='alert:'+bot;
   if(await env.EDGE_KV.get(id)===String(row.time))continue;
-  const r=await send('https://api.telegram.org/bot'+env.TG_CRASH_TOKEN+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:env.TG_CRASH_CHAT,text:'812 · '+bot+' sem sinal há mais de 5 min.'}),redirect:'error'});
+  const r=await send('https://api.telegram.org/bot'+env.TG_CRASH_TOKEN+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:env.TG_CRASH_CHAT,text:'812 · '+bot+' sem sinal há mais de 5 min.'}),redirect:'manual'});
   if(r.ok)await env.EDGE_KV.put(id,String(row.time),{expirationTtl:172800})
  }
 }
