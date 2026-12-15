@@ -32,7 +32,7 @@ env:
 jobs:
   build:
     if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integracao-055' && github.event.pull_request.base.ref == 'claude/pensive-edison-hvky3q')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -133,7 +133,10 @@ jobs:
       # A failure here stops the build, so a broken version never reaches the phone.
       - name: Testes ponta a ponta (Chromium)
         run: |
-          npx playwright install --with-deps chromium > /dev/null
+          npx playwright install chromium > /dev/null || npx playwright install --with-deps chromium
+          if ! node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(()=>process.exit(1))"; then
+            npx playwright install-deps chromium
+          fi
           npm run e2e
 
       - name: Capturas web em caso de falha
