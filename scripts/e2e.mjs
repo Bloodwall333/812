@@ -340,8 +340,12 @@ try {
   await p.context().close();
 
   p=await page({hasTouch:true});
+  await p.route('https://812-edge.inluvianna812.workers.dev/health',r=>r.fulfill({json:{ok:true}}));
+  await p.route('https://812-edge.inluvianna812.workers.dev/tmdb/trending',r=>r.fulfill({json:{results:[{id:1,title:'Filme de teste'}]}}));
   await p.route('https://812-edge.inluvianna812.workers.dev/flags',r=>r.fulfill({json:{flags:{cinema:true,kit_v2:true,calistenia:true,dev:true,busca_universal:true}}}));
-  await p.goto(url);await enter(p);
+  await p.goto(url);
+  await p.locator('.shortcut052').getByText('Cinema').waitFor();
+  await enter(p);
   await nav(p,'Painel');
   const enabledSocial=p.locator('.tabbar .pf-row[role=tablist] > button[role=tab]');
   check('dock social inclui Cinema sem espaços vazios',await enabledSocial.count()===5 && JSON.stringify(await enabledSocial.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))))===JSON.stringify(['Painel','Chat','Cinema','Perfil','Ir para Void']));

@@ -16,19 +16,20 @@ export default function Cinema(){
  const [tab,select]=useState('Cinema'),[shelf,setShelf]=useState<{name:string;items:Item[]}[]>([]),[query,type]=useState(''),[q,search]=useState(''),[busy,load]=useState(true),[error,fail]=useState(''),[current,show]=useState<Item>(),[detail,set]=useState<Details>(),[videos,watch]=useState<Video[]>([]),[list,save]=useState<Saved[]>([]),[retry,again]=useState(0);
  useJump(true,'cinema',key=>{const [media_type,id]=key.split(':');if((media_type==='tv'||media_type==='movie')&&/^\d+$/.test(id)){select('Cinema');show({media_type,id:Number(id)})}});
  useEffect(()=>{const c=new AbortController(),signal=c.signal;fail('');load(true);set(undefined);
+ let disabled=false;
  async function run(){
   const saved=await movies.list({limit:100});if(signal.aborted)return;save(saved.map(r=>r.payload));
-  if(current){const d=await edge<Details&{enabled?:boolean}>('/tmdb/'+current.media_type+'/'+current.id,signal);if(d.enabled===false)throw Error('Cinema indisponível agora');if(!signal.aborted)set(d);return}
+  if(current){const d=await edge<Details&{enabled?:boolean}>('/tmdb/'+current.media_type+'/'+current.id,signal);if(d.enabled===false){disabled=true;throw Error('Cinema indisponível agora')}if(!signal.aborted)set(d);return}
   if(tab==='YouTube'||tab==='Histórico'){const v=tab==='YouTube'?await videosFor(q,signal):(await history.list()).map(r=>r.payload);if(!signal.aborted)watch(v);return}
   if(tab==='Minha lista')return;
   const routes=q?[['Busca','search?q='+encodeURIComponent(q),'movie']]:shelves;
   const rows=await Promise.all(routes.map(async ([name,path,t])=>{
-   try{const data=await edge<{results:Item[];enabled?:boolean}>('/tmdb/'+path,signal);if(data.enabled===false||!Array.isArray(data.results))return null;return {name,items:data.results.filter(x=>!x.media_type||['movie','tv'].includes(x.media_type)).map(x=>({...x,media_type:x.media_type||t as Kind}))}}catch{return null}
+   try{const data=await edge<{results:Item[];enabled?:boolean}>('/tmdb/'+path,signal);if(data.enabled===false)disabled=true;if(data.enabled===false||!Array.isArray(data.results))return null;return {name,items:data.results.filter(x=>!x.media_type||['movie','tv'].includes(x.media_type)).map(x=>({...x,media_type:x.media_type||t as Kind}))}}catch{return null}
   }));
   if(!rows.some(Boolean))throw Error('Catálogo indisponível');
   if(!signal.aborted)setShelf(rows.flatMap(r=>r?.items.length?[r]:[]));
  }
- run().catch(()=>{if(!signal.aborted)fail('Serviço indisponível agora. Confira a conexão e tente novamente.')}).finally(()=>{if(!signal.aborted)load(false)});
+ run().catch(()=>{if(!signal.aborted)fail(!navigator.onLine?'Sem conexão com a internet.':disabled?'O serviço de catálogo está desativado.':'O serviço não respondeu. Tente novamente.')}).finally(()=>{if(!signal.aborted)load(false)});
  return()=>c.abort();
  },[q,current,tab,retry]);
  const parsed=detail&&details(detail),entry=list.find(x=>current&&key(x)===key(current));

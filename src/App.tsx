@@ -1,4 +1,4 @@
-import {refreshFlags,useFlags} from './lib/flags';
+import {cinemaAvailable,refreshFlags,useFlags} from './lib/flags';
 import {retiredRoute,restoreTab} from './lib/retiredRoutes';
 import { VersionNews } from './components/VersionNews';
 import {metric,square} from './lib/monitor';
@@ -236,6 +236,7 @@ export default function App() {
   }, []);
 
   const go = useCallback((t: TabId) => {
+    if(t==='cinema'&&!cinemaAvailable())t='dash';
     if (retiredRoute(t)) t=restoreTab(t,ORDER,'home');
     if (!ORDER.includes(t)) return;
     setIntelligence(false);
@@ -263,6 +264,7 @@ export default function App() {
     // from the tab bar the swap renders without blocking the touch
     startTransition(swap);
   }, []);
+  useEffect(()=>{if(tab==='cinema'&&!flags.cinema)go('dash')},[tab,flags.cinema,go]);
   const openSpace = useCallback((s: Space) => go(lastIn.current[s] ?? SPACES.find((x) => x.id === s)!.root), [go]);
   const launchCard = useCallback((s: LauncherSpace) => { if (s === 'intelligence') setIntelligence(true); else openSpace(s); }, [openSpace]);
   const closeIntelligence = useCallback(() => setIntelligence(false), []);
