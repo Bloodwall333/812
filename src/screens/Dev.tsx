@@ -8,7 +8,9 @@ import {useState,useEffect,useRef} from 'react';
 import {motion,useReducedMotion} from 'motion/react';
 import {edge} from '../lib/edge';
 import {createRepository} from '../lib/localRecords';
-import {openUrl,shareText} from '../lib/native';
+import {openUrl} from '../lib/native';
+import {PromptLibrary} from '../components/PromptLibrary';
+export type {Prompt} from '../components/PromptLibrary';
 import {DesignState} from '../components/DesignSystem';
 import {resources,review} from '../data/dev-recursos';
 import './dev052.css';
@@ -25,18 +27,11 @@ const botOrder=['Offline','Atrasado','Online','Sem sinal ainda'];
 const botErrors:Record<string,string>={network:'Rede',timeout:'Tempo esgotado',storage:'Armazenamento',runtime:'Execução'};
 
 type Bot={name:string;time?:number;uptime?:number;memory?:number;version?:string;error?:string;history?:number[][]};
-export type Prompt={title:string;body:string;tags:string;favorite:boolean};
-const repos=createRepository<Repo>('repos'),prompts=createRepository<Prompt>('prompts');
-const blank={title:'',body:'',tags:'',favorite:false};
-const templates=[
- ['Revisar alteração','Revise as mudanças, identifique regressões e proponha um teste reproduzível para cada falha. Indique o arquivo e o impacto.'],
- ['Corrigir CI','Leia o primeiro erro real do job. Reproduza o comando, aplique a menor correção e rode o mesmo teste sem desativar verificações.'],
- ['Planejar fase','Defina o problema, as telas afetadas, as migrações e o critério de aceite. Separe o que exige conectividade e mostre como testar offline.']
-];
+const repos=createRepository<Repo>('repos');
 const colors:Record<string,string>={TypeScript:'#3178c6',Python:'#3572a5',JavaScript:'#f1e05a',Kotlin:'#a97bff',Rust:'#dea584',Go:'#00add8',HTML:'#e34c26',CSS:'#563d7c',Shell:'#89e051',Java:'#b07219',C:'#555555','C++':'#f34b7d','C#':'#178600',PHP:'#4f5d95',Ruby:'#701516',Swift:'#f05138',Dart:'#00b4ab',Lua:'#000080'};
 export default function Dev(){
  const [tab,choose]=useState(initialTab),[topic,filter]=useState(''),[language,lang]=useState(''),[days,period]=useState(7),[index,at]=useState(0),[seq,refresh]=useState(0),[busy,setBusy]=useState(true),[error,fail]=useState('');
- const [deck,fill]=useState<Repo[]>([]),[saved,fav]=useState<Repo[]>([]),[mine,own]=useState<Mine[]>([]),[releases,versions]=useState<Release[]>([]),[bots,monitor]=useState<Bot[]>([]),[usage,report]=useState(''),[notes,change]=useState<{id:string;payload:Prompt}[]>([]),[edit,write]=useState(blank),[q,search]=useState('');
+ const [deck,fill]=useState<Repo[]>([]),[saved,fav]=useState<Repo[]>([]),[mine,own]=useState<Mine[]>([]),[releases,versions]=useState<Release[]>([]),[bots,monitor]=useState<Bot[]>([]),[usage,report]=useState('');
  const reduce=useReducedMotion(),touch=useRef(0);
  const [repoQuery,setRepoQuery]=useState(''),[repoFilter,setRepoFilter]=useState('Todos'),[repoSort,setRepoSort]=useState('Recentes');
  const [selected,selectRepo]=useState(''),[detail,setDetail]=useState<PublicDetail>(),[detailError,setDetailError]=useState(false),[detailSeq,retryDetail]=useState(0);
@@ -67,10 +62,6 @@ export default function Dev(){
    }
    if(tab==='Bots')monitor(await edge<Bot[]>('/bots',s));
    if(tab==='Recursos')report((await edge<{heartbeat:string}>('/usage',s)).heartbeat);
-   if(tab==='Prompts'){
-    if(!(await prompts.list()).length)for(const [i,[title,body]] of templates.entries())await prompts.put('modelo-'+i,{...blank,title,body,tags:'812'});
-    change(await prompts.list({limit:100}))
-   }
   }
   run().catch(()=>{if(!s.aborted)fail('Não foi possível atualizar. Verifique a conexão.')}).finally(()=>{if(!s.aborted)setBusy(false)});
   return()=>c.abort()
@@ -95,12 +86,11 @@ export default function Dev(){
  {tab==='Meus repos'&&<><h2>Bloodwall333 / 812</h2>{[false,true].map(beta=>{const v=releases.find(x=>x.beta===beta);return v&&<button key={v.tag} className="pill" onClick={()=>{if(v.apk?.startsWith('https://github.com/Bloodwall333/812/releases/download/'))void openUrl(v.apk)}}>{beta?'Beta':'Estável'} {v.tag}{Number(v.tag.split('.').pop())>__APP_BUILD__?' · Nova versão':''}</button>})}
  <p>{connected?'GitHub conectado · acesso direto do aparelho':'Mostrando apenas repositórios públicos.'}</p>
  {Capacitor.getPlatform()==='android'&&<button className="pill" onClick={()=>{setConnectOpen(!connectOpen);setInputToken('');setConnectError('')}}>{connected?'Gerenciar conexão':'Conectar GitHub'}</button>}
- {connectOpen&&<section className="card"><h3>Conectar GitHub</h3><p>Use um token fine-grained com acesso somente de leitura. Ele fica no cofre do Android e não passa pelo Worker.</p>{connected?<button className="pill" onClick={()=>void disconnect()}>Desconectar</button>:<><input className="field" type="password" autoComplete="off" spellCheck={false} value={inputToken} onChange={e=>setInputToken(e.target.value)} placeholder="Token fine-grained"/><button className="pill" disabled={connecting||!inputToken.trim()} onClick={()=>void connect()}>{connecting?'Conectando…':'Conectar'}</button></>}{connectError&&<p role="alert">{connectError}</p>}<button className="pill" onClick={()=>{setConnectOpen(false);setInputToken('')}}>Fechar</button></section>}<input className="field" placeholder="Buscar repositório" value={repoQuery} onChange={e=>setRepoQuery(e.target.value)}/><div className="vd-chips dev-tabs">{['Todos',...(connected?['Privados']:[]),'Públicos','Forks','Arquivados'].map(t=><button className={'vd-chip '+(t===repoFilter?'on':'')} key={t} onClick={()=>setRepoFilter(t)}>{t}</button>)}</div><select value={repoSort} onChange={e=>setRepoSort(e.target.value)}>{['Recentes','Nome','Estrelas'].map(t=><option key={t}>{t}</option>)}</select>
+ {connectOpen&&<section className="card"><h3>Conectar GitHub</h3><p>Use um token fine-grained com acesso somente de leitura. Ele fica no cofre do Android e não passa pelo Worker.</p>{connected?<button className="pill" onClick={()=>void disconnect()}>Desconectar</button>:<><input className="field" type="password" autoComplete="off" spellCheck={false} value={inputToken} onChange={e=>setInputToken(e.target.value)} placeholder="Token fine-grained"/><button className="pill" disabled={connecting||!inputToken.trim()} onClick={()=>void connect()}>{connecting?'Conectando…':!inputToken.trim()?'Cole o token para conectar':'Conectar'}</button></>}{connectError&&<p role="alert">{connectError}</p>}<button className="pill" onClick={()=>{setConnectOpen(false);setInputToken('')}}>Fechar</button></section>}<input className="field" placeholder="Buscar repositório" value={repoQuery} onChange={e=>setRepoQuery(e.target.value)}/><div className="vd-chips dev-tabs">{['Todos',...(connected?['Privados']:[]),'Públicos','Forks','Arquivados'].map(t=><button className={'vd-chip '+(t===repoFilter?'on':'')} key={t} onClick={()=>setRepoFilter(t)}>{t}</button>)}</div><select value={repoSort} onChange={e=>setRepoSort(e.target.value)}>{['Recentes','Nome','Estrelas'].map(t=><option key={t}>{t}</option>)}</select>
  {visibleRepos.map(x=><section key={x.full_name||x.name} className="card"><button onClick={()=>showRepo(x.full_name||'Bloodwall333/'+x.name)}><b>{x.full_name||x.name}</b>{x.private&&<span className="pill">Privado</span>}<small> · {x.default_branch}</small></button><p>{x.description||'Sem descrição'}</p>{x.language&&<small><span style={{color:colors[x.language]}}>●</span> {x.language} · ★ {x.stars||0}</small>}<p translate="no">{x.run?.commit}</p>{x.run?.state?<span className={'pill gh-state '+ghStatus(x.run.state).tone}>{ghStatus(x.run.state).label}</span>:<small>{connected?'Consulte a aba Actions':'Sem Actions neste repositório'}</small>}</section>)}</>}
  {tab==='Bots'&&[...bots].sort((a,b)=>botOrder.indexOf(botState(a))-botOrder.indexOf(botState(b))).map(b=>{const h=b.history||[];return <section className="card" key={b.name}><h2>{b.name}</h2><p>{botState(b)}</p>{!b.time&&<small>Este bot ainda não está enviando sinal para o servidor novo.</small>}{b.time&&<><small>{Math.floor((b.uptime||0)/60)} min · {b.memory??0} MB · v{b.version||'não informada'} · {b.error?botErrors[b.error]||'Erro não identificado':'Sem erro informado'}</small><svg viewBox="0 0 300 54" aria-label="Memória nas últimas 24 horas"><polyline stroke="#bbc6dc" fill="none" points={h.map(([t,n])=>(300-300*(Date.now()-t)/86400000)+','+(51-47*n/Math.max(1,...h.map(x=>x[1])))).join(' ')}/></svg></>}</section>})}
  {tab==='Recursos'&&<><small>Revisão de {review} · planos gratuitos</small>{usage&&<p>812-edge · último sinal {new Date(usage).toLocaleString('pt-BR')}</p>}{resources.map(([name,scope,limit,url])=><button className="card" key={name} onClick={()=>openUrl(url)}><b>{name}</b><p>{scope}</p><small>{limit}</small></button>)}</>}
- {tab==='Prompts'&&<><input className="field" value={q} translate="no" placeholder="Filtrar prompts" onChange={e=>search(e.target.value)}/><details><summary>Novo prompt</summary>{(['title','body','tags'] as const).map((k,i)=><textarea key={k} className="field" translate="no" value={edit[k]} placeholder={['Título','Texto','Tags'][i]} onChange={e=>write({...edit,[k]:e.target.value})}/>)}<button className="pill" disabled={!edit.title.trim()||!edit.body.trim()} onClick={()=>prompts.put(crypto.randomUUID(),edit).then(()=>{write(blank);reload()})}>Salvar</button></details>
- {notes.filter(x=>[x.payload.title,x.payload.body,x.payload.tags].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a,b)=>Number(b.payload.favorite)-Number(a.payload.favorite)).map(({id,payload:x})=><section className="card" translate="no" key={id}><h3>{x.title}</h3><p>{x.body}</p><small>{x.tags}</small><div className="vd-chips"><button className="pill" onClick={()=>prompts.put(id,{...x,favorite:!x.favorite}).then(reload)}>{x.favorite?'Desfavoritar':'Favoritar'}</button><button className="pill" onClick={()=>navigator.clipboard.writeText(x.body)}>Copiar</button><button className="pill" onClick={()=>shareText(x.title,x.body)}>Compartilhar</button></div></section>)}</>}
+ {tab==='Prompts'&&<PromptLibrary refresh={seq}/>}
  </>}
  </div>
 }

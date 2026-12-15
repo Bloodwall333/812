@@ -117,3 +117,5 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 
 - PARCIAL: Activity isolada com IFrame Player API, navegação de links de vídeo, pausa ao sair, retomada de posição, tela cheia nativa, compartilhamento e erro de incorporação. Mantidos os controles oficiais e nenhuma reprodução oculta. Login, lista local de salvos, canal, descrição, comentários, fila, cache de cota e teste instrumentado de reprodução ainda pendentes. Não concluído sem capturas Android.
 - PARCIAL: histórico recente com cartões 16:9 e seletor centralizado. Detalhe de filme e demais ajustes de layout pendentes.
+
+- PARCIAL · Biblioteca inicial com 61 adaptações CC0 em português, atribuição por item, categorias, busca, favoritos, editor em folha inferior, duplicação, variáveis e persistência local. Catálogo remoto e importação/exportação ainda pendentes; testes e capturas Android não concluídos.
