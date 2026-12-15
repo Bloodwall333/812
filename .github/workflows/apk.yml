@@ -64,7 +64,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
+      # Cache only public dependency downloads. No project outputs or signing files.
+      - uses: actions/cache/restore@v4
+        id: gradle-deps
+        with:
+          path: |
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-2.*
+            ~/.gradle/wrapper/dists
+          key: gradle-deps-v1-${{ runner.os }}-${{ hashFiles('android/**/build.gradle*','android/gradle/wrapper/gradle-wrapper.properties','android/gradle.properties','android/variables.gradle','package-lock.json','scripts/square.py','scripts/square.sh') }}
+
 
       - name: Android SDK 37
         run: |
@@ -80,7 +89,7 @@ jobs:
 
       - name: Square 2.13.0 • módulos nativos
         if: steps.square-cache.outputs.cache-hit != 'true'
-        run: bash scripts/square.sh
+        run: bash scripts/retry-gradle.sh bash scripts/square.sh
 
       - uses: actions/cache/save@v4
         if: steps.square-cache.outputs.cache-hit != 'true'
@@ -194,11 +203,22 @@ jobs:
 
       - name: Compilar APK release
         working-directory: android
-        run: ./gradlew --no-daemon --stacktrace assembleRelease -PversionCode=${{ steps.ver.outputs.code }} -PversionName=${{ steps.ver.outputs.version }}
+        run: bash ../scripts/retry-gradle.sh ./gradlew --no-daemon --max-workers=2 --stacktrace assembleRelease -PversionCode=${{ steps.ver.outputs.code }} -PversionName=${{ steps.ver.outputs.version }}
 
       - name: Remover arquivos temporários de assinatura
         if: always()
         run: rm -f android/keystore.properties "$RUNNER_TEMP/official/release.jks" "$RUNNER_TEMP/official/pass" "$HOME/.812-signing-v2/release.jks" "$HOME/.812-signing-v2/pass"
+
+      # Save after a successful build, even when a subsequent Android assertion fails.
+      - uses: actions/cache/save@v4
+        if: steps.gradle-deps.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: |
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-2.*
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-deps.outputs.cache-primary-key }}
 
       - name: Verificar assinatura e integridade
         id: verify

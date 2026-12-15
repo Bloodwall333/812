@@ -133,3 +133,8 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - Implementação de PiP e reprodução opcional do próximo vídeo no player oficial. A janela flutuante só continua reproduzindo quando o player está visível e respeita o mínimo de 200 × 200 CSS px; caso contrário pausa. Nenhuma reprodução oculta ou com tela bloqueada. Nenhuma extração de mídia.
 - Campo para abrir link oficial no Cinema. Teste no APK real verifica atividade do app após vídeo, trailer e link, além da reprodução do exemplo oficial e retorno à tela anterior. Testes existentes mantidos; resultado e capturas dependem do CI.
 - A validação de PiP em aparelho físico e o conjunto completo de capturas de renders ainda exigem inspeção após o build.
+
+### Estabilização da 1.0.57
+
+- #201: indisponibilidade de dependência Kotlin do Square; #202: referências Java no WebViewClient corrigidas; #203/#204: coleta XML e encerramento do emulador; #205: trailer e vídeo internos confirmados, falha ao identificar campo; #206: Maven Central HTTP 429 antes da compilação Android.
+- Retentativa limitada a falhas de transporte Maven; armazenamento somente das dependências Gradle baixadas, antes do teste Android. Testes e pin permanecem intactos. O teste Android usa o campo EditText associado ao botão da própria linha e confirma a URL exata. O E2E web também verifica URL inválida, player correto e retorno em três tamanhos. Validação completa pendente do CI.

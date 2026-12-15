@@ -34,7 +34,7 @@ def capture(name):
     if not data.startswith(bytes.fromhex('89504e470d0a1a0a')):
         raise RuntimeError('Captura Android inválida')
     (captures/(name+'.png')).write_bytes(data)
-def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node_class=None):
+def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node_class=None,adjacent_edit=False):
     print("Android: verificando",label,"em",activity,flush=True)
     deadline=time.monotonic()+60
     root=None
@@ -62,7 +62,8 @@ def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node
         budget=min(12,max(1,int(remaining)-2))
         try:
             adb("rm","-f","/sdcard/intelligence.xml",timeout=min(3,remaining))
-            adb("timeout",str(budget),"uiautomator","dump","--compressed","/sdcard/intelligence.xml",timeout=budget+2)
+            options=[] if adjacent_edit or node_class else ["--compressed"]
+            adb("timeout",str(budget),"uiautomator","dump",*options,"/sdcard/intelligence.xml",timeout=budget+2)
             root=ET.fromstring(adb("cat","/sdcard/intelligence.xml",timeout=3))
         except (ET.ParseError,sp.CalledProcessError,sp.TimeoutExpired) as error:
             dump_errors+=1
@@ -73,7 +74,26 @@ def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node
             if ((any(v.startswith(label) for v in values) if prefix else label in values) and (not enabled or node.get("enabled")=="true") and (node_class is None or node.get("class")==node_class)):
                 if label=='Mostrar Intelligence': capture('inicio')
                 if tap:
-                    x,y,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
+                    def bounds(n):
+                        coords=list(map(int,re.findall(r'-?\d+',n.get("bounds",""))))
+                        if len(coords)!=4 or coords[2]<=coords[0] or coords[3]<=coords[1]:
+                            return None
+                        return coords
+                    target=bounds(node)
+                    if not target: continue
+                    if adjacent_edit:
+                        # Identify the actual editable input immediately left of this submit button,
+                        # not a label or the separate search field above it.
+                        bx,by,br,bb=target
+                        matches=[]
+                        for field in root.iter("node"):
+                            if field.get("class")!="android.widget.EditText" or field.get("enabled")!="true":continue
+                            box=bounds(field)
+                            if box and box[2]<=bx+8 and min(box[3],bb)-max(box[1],by)>min(box[3]-box[1],bb-by)/2:
+                                matches.append(box)
+                        if len(matches)!=1:continue
+                        target=matches[0]
+                    x,y,r,b=target
                     adb("input","tap",str((x+r)//2),str((y+b)//2))
                 print("Android OK",label,flush=True)
                 return
@@ -111,7 +131,8 @@ find("Assistir vídeo:",True,prefix=True)
 find("YouTube · Cinema",activity="YouTubePlayerActivity")
 capture("player-video")
 adb("input","keyevent","4")
-find("Link do YouTube",True)
+find("Link do YouTube")
+find("Abrir link",True,adjacent_edit=True)
 adb("input","text","https://youtu.be/M7lc1UVf-VE")
 find("https://youtu.be/M7lc1UVf-VE",node_class="android.widget.EditText")
 find("Abrir link",True)

@@ -429,6 +429,18 @@ try {
       await p.waitForTimeout(220);
       await p.screenshot({path:'out/cinema-'+width+'-'+i+'.png'});
     }
+    const field=p.locator('.youtube-link-form').getByRole('textbox',{name:'Link do YouTube',exact:true});
+    await field.fill('https://example.org/video');
+    await p.locator('.youtube-link-form').getByRole('button',{name:'Abrir link',exact:true}).click();
+    check('Link inválido é recusado '+width,await p.locator('.youtube-link-form [role=alert]').isVisible());
+    await field.fill('https://youtu.be/M7lc1UVf-VE');
+    await p.locator('.youtube-link-form').getByRole('button',{name:'Abrir link',exact:true}).click();
+    const player=p.getByRole('dialog',{name:'Player do YouTube'});
+    await player.waitFor({timeout:5000});
+    check('Link abre o player interno correto '+width,(await player.locator('iframe').getAttribute('src'))?.includes('/embed/M7lc1UVf-VE'));
+    await player.getByRole('button',{name:'Voltar',exact:true}).click();
+    check('Retorno preserva o link '+width,await field.inputValue()==='https://youtu.be/M7lc1UVf-VE');
+    await p.screenshot({path:'out/cinema-link-'+width+'.png'});
     await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'treino'})));
     const controls=p.locator('#pane-treino .calistenia-tabs');
     await controls.waitFor({timeout:12000});
