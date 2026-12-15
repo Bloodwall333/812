@@ -100,3 +100,6 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - NÃO FEITO · Publicação assinada, validação do CI e seções Dev: pendentes.
 
 - PARCIAL · Dev: paginação de repositórios públicos, busca e filtros, estados traduzidos, detalhe interno com metadados e linguagens, chips roláveis e sinal dos bots traduzido. Repositórios privados não são expostos por este Worker sem autenticação de usuário; adicionar autenticação é pré-requisito. Sete abas, virtualização, biblioteca, telemetria e validação ainda pendentes.
+
+- PARCIAL · Heartbeat: clientes Node e Python, teste de compatibilidade e preparação dos cinco segredos no workflow. Bots externos ainda precisam receber os clientes e segredos; implantação e teste em produção não realizados.
+- BLOQUEIO CONFIRMADO · CI do Worker: CLOUDFLARE_API_TOKEN ausente. CI de publicação anterior: assinatura oficial indisponível nesta branch (KEYSTORE_B64 e KEYSTORE_PASSWORD). Não foi gerada chave substituta.

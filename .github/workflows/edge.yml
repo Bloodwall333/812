@@ -28,6 +28,11 @@ jobs:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
           YT_KEY: ${{ secrets.YT_KEY }}
           LASTFM_KEY: ${{ secrets.LASTFM_KEY }}
+          HB_SECRET_BEHANC: ${{ secrets.HB_SECRET_BEHANC }}
+          HB_SECRET_PLAYBOT: ${{ secrets.HB_SECRET_PLAYBOT }}
+          HB_SECRET_PIX: ${{ secrets.HB_SECRET_PIX }}
+          HB_SECRET_DOWNLOADER: ${{ secrets.HB_SECRET_DOWNLOADER }}
+          HB_SECRET_INLUVIANNA: ${{ secrets.HB_SECRET_INLUVIANNA }}
         run: |
           set +x
           node preflight.mjs
@@ -37,7 +42,7 @@ jobs:
           set +x
           set -euo pipefail
           npx wrangler deploy --var SHA:$GITHUB_SHA
-          for name in TMDB_TOKEN YT_KEY LASTFM_KEY; do
+          for name in TMDB_TOKEN YT_KEY LASTFM_KEY HB_SECRET_BEHANC HB_SECRET_PLAYBOT HB_SECRET_PIX HB_SECRET_DOWNLOADER HB_SECRET_INLUVIANNA; do
             if [ -n "${!name:-}" ]; then printf '%s' "${!name}" | npx wrangler secret put "$name"; fi
           done
           node init-flags.mjs
