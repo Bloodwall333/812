@@ -253,6 +253,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Liberar recursos antes do emulador
+        run: |
+          # Build and web tests are already complete. Stop unused Gradle daemons.
+          (cd android && ./gradlew --stop) || true
+          mkdir -p android-captures
+          free -m | tee android-captures/host-before.txt
+          ps -eo pid,comm,rss --sort=-rss | head -15 | tee -a android-captures/host-before.txt
       - name: KVM
         run: sudo chmod 666 /dev/kvm
       - name: Abrir o APK no Android
@@ -263,9 +270,21 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          # Current emulator backend; avoid deprecated indirect SwiftShader and Vulkan on headless CI.
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
+          # Alternate software graphics backend (ANGLE + SwiftShader) after host emulator termination in #204.
+          cores: 2
+          ram-size: 3072M
+          heap-size: 512M
+          emulator-options: -no-window -gpu swangle -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Diagnóstico de recursos do emulador
+        if: always() && steps.launch.outcome != 'skipped'
+        run: |
+          mkdir -p android-captures
+          free -m > android-captures/host-after.txt
+          ps -eo pid,comm,rss --sort=-rss | head -15 >> android-captures/host-after.txt
+          sudo dmesg | grep -Ei 'out of memory|oom-kill|killed process|qemu.*segfault|emulator.*segfault' | tail -40 >> android-captures/host-after.txt || true
+          timeout 10s adb devices -l >> android-captures/host-after.txt || true
 
       - name: Guardar capturas do Android
         if: always() && steps.launch.outcome != 'skipped'

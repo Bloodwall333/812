@@ -35,12 +35,18 @@ def capture(name):
         raise RuntimeError('Captura Android inválida')
     (captures/(name+'.png')).write_bytes(data)
 def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False):
+    print("Android: verificando",label,"em",activity,flush=True)
     deadline=time.monotonic()+60
     root=None
     dump_errors=0
     while time.monotonic()<deadline:
         time.sleep(2)
-        foreground=adb("dumpsys","activity","activities").decode(errors="replace")
+        try:
+            foreground=adb("dumpsys","activity","activities").decode(errors="replace")
+        except (sp.TimeoutExpired,sp.CalledProcessError) as error:
+            # An absent emulator is an infrastructure failure, never a successful app assertion.
+            devices=sp.run(["adb","devices"],capture_output=True,text=True,timeout=5).stdout
+            raise AssertionError("Emulador indisponível durante "+label+": "+devices.strip()) from error
         if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\.oitodoze\.app812/\.'+re.escape(activity)+r'\b',foreground):
             capture("falha")
             raise AssertionError("Aplicativo saiu do primeiro plano ao buscar: "+label)
