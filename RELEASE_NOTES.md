@@ -1,7 +1,8 @@
-# Misanthropy 1.0.57
+# Misanthropy 1.0.58
 
-- Cinema: acabamento visual das capas, detalhes, seletores e lista de filmes e séries.
-- Dev: biblioteca de prompts compacta, cartões e ações refinados.
-- Início: ajustes de espaçamento e cartão de treino.
-- Integração do YouTube no Cinema temporariamente desativada, incluindo trailers, links e player interno, até uma implementação devidamente validada. Histórico e favoritos preservados para futura reativação. Links externos comuns e demais módulos mantidos.
-- Testes Android e Chromium verificam as funcionalidades disponíveis e a ausência da integração suspensa.
+- Música abre no novo player. O botão Square dá acesso à biblioteca anterior.
+- Filtre sua coleção, salve a fila como playlist e marque um ponto para retomar a faixa.
+- Use o temporizador, amplie as letras ou escolha a lista compacta nas preferências.
+- Ajustes mais simples, sem dados de compilação. O acesso pelo Google depende da ativação do serviço.
+- Melhorias no carregamento de listas, na troca de faixas e na atualização dos cronômetros de treino e gravação.
+- O YouTube continua suspenso no Cinema.
