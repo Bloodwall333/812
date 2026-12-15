@@ -89,9 +89,9 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
                 if(request.hasGesture()&&"app812-player".equals(url.getScheme())) {
                     String action=url.getHost();
                     if("back".equals(action)) finish();
-                    else if("share".equals(action)) withCurrent(this::share);
-                    else if("external".equals(action)) withCurrent(this::external);
-                    else if("favorite".equals(action)) withCurrent(this::favorite);
+                    else if("share".equals(action)) withCurrent(YouTubePlayerActivity.this::share);
+                    else if("external".equals(action)) withCurrent(YouTubePlayerActivity.this::external);
+                    else if("favorite".equals(action)) withCurrent(YouTubePlayerActivity.this::favorite);
                     else if("play".equals(action)) play(url.getQueryParameter("id"));
                     else if("pip".equals(action)) enterPip();
                     else if("link".equals(action)) link(url.getQueryParameter("url"));

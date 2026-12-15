@@ -6,19 +6,51 @@
 
 .seek{display:grid;gap:6px;margin-top:14px}.seek input{width:100%;accent-color:#eee}.seek-time{display:flex;justify-content:space-between;font-size:12px;color:#aaa}.speeds{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.speeds button{flex:none}.speeds button[aria-pressed=true]{background:#eee;color:#111}.metadata{border-top:1px solid #292929;padding-top:14px;margin-top:18px}.metadata h2{font-size:18px}.metadata p{white-space:pre-wrap;overflow-wrap:anywhere}.metadata [hidden],#account-sheet[hidden]{display:none}.link-list{display:grid;gap:10px}.link-list a{justify-content:flex-start;text-align:left}.comment{border-bottom:1px solid #292929;padding:12px 0}.comment b{font-size:14px}.comment p{font-size:14px;margin:4px 0}.chapter{min-height:36px;padding:5px 9px;margin:4px 4px 4px 0}.description a{display:inline;background:none;border:0;padding:0;text-decoration:underline;font-weight:400;min-height:0}.account-sheet{position:fixed;inset:auto 0 0;padding:22px 16px max(24px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:#202023;border:1px solid #444;box-shadow:0 -100vh 0 100vh #0009;z-index:3}.metadata button{margin:4px 4px 4px 0}
 #pip[hidden]{display:none}.mini-player{padding:0;overflow:hidden}.mini-player>*:not(#yt-frame):not(script){display:none!important}.mini-player #yt-frame{width:100vw;height:100vh;min-height:0;aspect-ratio:auto}.player-controls-extra{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0}.player-controls-extra label{display:flex;align-items:center;gap:8px}.player-controls-extra input{accent-color:white}#next-status{font-size:13px;color:#aaa}
+
+/* Keep official iframe unobstructed; compact app transport directly below it. */
+body{padding:12px 16px 28px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+.player-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:12px;align-items:center;margin:2px 0 16px}
+.player-header b{text-align:center;font-size:17px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:#1d1d20;border:1px solid #ffffff18;display:inline-grid;place-items:center;flex:none}
+.icon-button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.icon-button svg .filled{fill:currentColor;stroke:none}.icon-button svg text{font:700 8px system-ui;fill:currentColor;stroke:none;text-anchor:middle}
+.player-shell{background:#111113;border:1px solid #ffffff16;border-radius:23px;overflow:hidden;isolation:isolate}
+.video-surface{background:#000;overflow:hidden;border-radius:22px 22px 0 0}
+.video-surface .player{width:100%;height:auto;aspect-ratio:16/9;min-height:200px;margin:0;display:block;border:0}
+.transport{padding:7px 12px 12px;background:linear-gradient(180deg,#171719,#101012)}
+.seek{gap:2px;margin:0}.seek input{margin:0;height:24px;appearance:none;background:transparent;cursor:pointer}
+.seek input::-webkit-slider-runnable-track{height:3px;background:#555;border-radius:3px}
+.seek input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;background:#fff;border:0;border-radius:50%;margin-top:-5px}
+.seek-time{font-size:11px;line-height:1.3;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.transport-row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;margin-top:6px}
+.transport-row .icon-button{background:transparent;border-color:transparent}.transport-main{display:flex;justify-content:center;align-items:center;gap:8px;grid-column:2}
+.transport-main .primary-transport{width:46px;height:46px;background:#eee;border:0;color:#111}.speed-trigger{padding:0;min-height:44px;background:transparent;border:0;font-size:13px;grid-column:3}
+#pip{grid-column:1;grid-row:1}.transport-main{grid-row:1}.speed-trigger{grid-row:1}
+.speeds{padding:8px 0 0;margin:0;scrollbar-width:none}.speeds button{font-size:12px;min-height:36px;padding:6px 12px}
+h1{font-size:20px;line-height:1.3;margin:15px 0 4px;font-weight:660;letter-spacing:-.03em;overflow-wrap:anywhere}
+.status{margin:0 0 12px;font-size:12px;color:#999;font-weight:450}
+.actions{gap:6px;margin:12px 0}.actions a,.actions button{font-size:12px;padding:9px 12px;min-height:40px;font-weight:550;background:#1b1b1e}
+.player-controls-extra{display:grid;gap:5px;margin:12px 0;padding:10px 12px;background:#121214;border-radius:16px;border:1px solid #ffffff12}
+.auto-option{justify-content:space-between;flex-direction:row-reverse;font-size:13px}
+.auto-option input{appearance:none;width:38px;height:22px;flex:none;border:1px solid #555;background:#29292b;border-radius:20px;position:relative;margin:0}
+.auto-option input:before{content:'';position:absolute;width:16px;height:16px;top:2px;left:2px;background:#bbb;border-radius:50%;transition:transform .18s}
+.auto-option input:checked{background:#eee}.auto-option input:checked:before{background:#222;transform:translateX(16px)}
+.metadata{padding-top:12px;margin-top:14px}.metadata h2{font-size:17px;letter-spacing:-.02em}.metadata p{font-size:13px}.small{font-size:11px;line-height:1.45}
+.mini-player>*:not(.player-shell):not(script){display:none!important}.mini-player .player-shell{display:block!important;border:0;border-radius:0}.mini-player .transport{display:none}.mini-player .video-surface{border-radius:0}.mini-player .video-surface .player{width:100vw;height:100vh;min-height:0;aspect-ratio:auto}
+@media(max-width:330px){body{padding-inline:10px}.transport{padding-inline:7px}.transport-main{gap:2px}.icon-button svg{width:21px;height:21px}}
 </style></head><body>
-<header><a href="app812-player://back" aria-label="Voltar">Voltar</a><b>YouTube · Cinema</b><a href="app812-player://share">Compartilhar</a></header>
-<iframe id="yt-frame" class="player" title="Player oficial do YouTube" src="https://www.youtube-nocookie.com/embed/__VIDEO_ID__?enablejsapi=1&amp;origin=https%3A%2F%2Fapp.oitodoze.app812&amp;playsinline=1&amp;controls=1&amp;hl=pt-BR&amp;start=__START__" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; fullscreen" allowfullscreen></iframe>
-<h1>__TITLE__</h1><p id="state" role="status" class="status">Carregando player oficial…</p>
-<div class="seek"><input id="progress" type="range" aria-label="Posição do vídeo" min="0" max="1" value="0" step="1" disabled><div class="seek-time"><span id="elapsed">0:00</span><span id="duration">0:00</span></div></div>
-<div class="actions">
-<button id="rewind" disabled>−10 s</button><button id="toggle" disabled>Reproduzir</button><button id="forward" disabled>+10 s</button>
-</div>
-<div id="speeds" class="speeds" aria-label="Velocidade"></div>
-<div class="player-controls-extra"><a id="pip" href="app812-player://pip" hidden>Janela flutuante</a><label><input type="checkbox" id="autoplay-next">Reproduzir próximo vídeo</label><span id="next-status" role="status"></span></div>
+<header class="player-header"><a class="icon-button" href="app812-player://back" aria-label="Voltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12"/></svg></a><b aria-label="YouTube · Cinema">Cinema</b><a class="icon-button" href="app812-player://share" aria-label="Compartilhar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 12v8h14v-8"/></svg></a></header>
+<section class="player-shell" aria-label="Reprodutor de vídeo">
+<div class="video-surface"><iframe id="yt-frame" class="player" title="Player oficial do YouTube" src="https://www.youtube-nocookie.com/embed/__VIDEO_ID__?enablejsapi=1&amp;origin=https%3A%2F%2Fapp.oitodoze.app812&amp;playsinline=1&amp;controls=1&amp;hl=pt-BR&amp;start=__START__" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; fullscreen" allowfullscreen></iframe></div>
+<div class="transport"><div class="seek"><input id="progress" type="range" aria-label="Posição do vídeo" min="0" max="1" value="0" step="1" disabled><div class="seek-time"><span id="elapsed">0:00</span><span id="duration">0:00</span></div></div>
+<div class="transport-row"><a id="pip" class="icon-button" href="app812-player://pip" aria-label="Janela flutuante" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><rect class="filled" x="12" y="12" width="7" height="5" rx="1"/></svg></a><div class="transport-main"><button id="rewind" class="icon-button" aria-label="Voltar 10 segundos" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/><text x="12" y="16">10</text></svg></button><button id="toggle" class="icon-button primary-transport" aria-label="Reproduzir" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path class="filled" d="m9 5 11 7-11 7z"/></svg></button><button id="forward" class="icon-button" aria-label="Avançar 10 segundos" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 8m2-14v6h-6"/><text x="12" y="16">10</text></svg></button></div><button class="speed-trigger" id="speed-trigger" aria-label="Velocidade" aria-expanded="false" disabled>1×</button></div>
+<div id="speeds" class="speeds" aria-label="Velocidade" hidden></div></div></section>
+<h1>__TITLE__</h1><p id="state" role="status" class="status">Carregando vídeo…</p>
+<div class="player-controls-extra"><label class="auto-option"><input type="checkbox" id="autoplay-next" role="switch"><span>Reproduzir próximo vídeo</span></label><span id="next-status" role="status"></span></div>
 <div class="actions"><a id="favorite" href="app812-player://favorite">Salvar em Minha lista</a><button class="account-action">Curtir</button><button class="account-action">Inscrever-se</button><button class="account-action">Salvar no YouTube</button></div>
 <div id="error" class="error" hidden role="alert"><p id="message"></p><a id="external" href="app812-player://external" hidden>Abrir no YouTube</a></div>
-<p class="small">Reprodução fornecida pelo YouTube. Qualidade, legendas e tela cheia ficam disponíveis nos controles oficiais quando suportados pelo vídeo.</p>
+<p class="small">Qualidade, legendas e tela cheia: controles do próprio vídeo.</p>
 <section class="metadata"><button id="channel" hidden></button><p id="channel-info"></p><button id="desc-toggle" hidden aria-expanded="false">Mostrar descrição</button><div class="description" id="description" hidden></div><div id="chapters"></div><p id="metadata-status" role="status"></p></section>
 <section class="metadata"><h2>Comentários</h2><button id="comments-load">Carregar comentários</button><div id="comments"></div><p id="comments-status" role="status"></p></section>
 <section class="metadata"><h2>Mais vídeos do canal</h2><button id="uploads-load" hidden>Carregar vídeos</button><div class="link-list" id="uploads"></div><p id="uploads-status" role="status"></p></section>
@@ -33,7 +65,9 @@ function clock(n){n=Math.max(0,Math.floor(Number(n)||0));return (n>=3600?Math.fl
 function refreshProgress(){if(!ready)return;const d=player.getDuration()||0,t=player.getCurrentTime()||0;progress.max=String(Math.max(1,Math.floor(d)));if(!dragging){progress.value=String(Math.floor(t));document.getElementById('elapsed').textContent=clock(t)}document.getElementById('duration').textContent=clock(d)}
 progress.oninput=()=>{dragging=true;document.getElementById('elapsed').textContent=clock(progress.value)};
 progress.onchange=()=>{if(ready)player.seekTo(Number(progress.value),true);dragging=false};
-function speedOptions(){const host=document.getElementById('speeds');host.replaceChildren();for(const speed of player.getAvailablePlaybackRates()){const b=document.createElement('button');b.textContent=speed.toLocaleString('pt-BR')+'×';b.setAttribute('aria-pressed',String(player.getPlaybackRate()===speed));b.onclick=()=>{if(ready)player.setPlaybackRate(speed)};host.append(b)}}
+const speedTrigger=document.getElementById('speed-trigger'),speedPanel=document.getElementById('speeds');
+speedTrigger.onclick=()=>{speedPanel.hidden=!speedPanel.hidden;speedTrigger.setAttribute('aria-expanded',String(!speedPanel.hidden))};
+function speedOptions(){speedTrigger.disabled=false;speedTrigger.textContent=player.getPlaybackRate().toLocaleString('pt-BR')+'×';const host=document.getElementById('speeds');host.replaceChildren();for(const speed of player.getAvailablePlaybackRates()){const b=document.createElement('button');b.textContent=speed.toLocaleString('pt-BR')+'×';b.setAttribute('aria-pressed',String(player.getPlaybackRate()===speed));b.onclick=()=>{if(ready){player.setPlaybackRate(speed);speedPanel.hidden=true;speedTrigger.setAttribute('aria-expanded','false')}};host.append(b)}}
 setInterval(refreshProgress,500);
 window.currentPosition=()=>ready?Number(player.getCurrentTime())||0:null;
 function playerVisible(){
@@ -49,8 +83,8 @@ window.onYouTubeIframeAPIReady=()=>{
  player=new YT.Player('yt-frame',{events:{onReady:()=>{ready=true;state.textContent='Pronto para reproduzir';for(const id of ['rewind','toggle','forward','progress'])document.getElementById(id).disabled=false;speedOptions();refreshProgress()},
  onPlaybackRateChange:()=>{if(ready)speedOptions()},
  onAutoplayBlocked:()=>{state.textContent='Toque em Reproduzir para continuar.'},
- onStateChange:e=>{playing=e.data===YT.PlayerState.PLAYING;toggle.textContent=playing?'Pausar':'Reproduzir';state.textContent=playing?'Reproduzindo':e.data===YT.PlayerState.BUFFERING?'Carregando…':e.data===YT.PlayerState.ENDED?'Reprodução concluída':'Pausado';if(e.data===YT.PlayerState.ENDED)void advanceNext()},
- onError:e=>{ready=false;for(const id of ['rewind','toggle','forward','progress'])document.getElementById(id).disabled=true;document.getElementById('speeds').replaceChildren();state.textContent='Vídeo indisponível';document.getElementById('error').hidden=false;const restricted=[101,150].includes(e.data);document.getElementById('message').textContent=restricted?'O dono deste vídeo não permite assistir fora do YouTube.':e.data===153?'O YouTube não reconheceu a identificação do player.':'Não foi possível reproduzir este vídeo agora.';document.getElementById('external').hidden=!restricted;}}});
+ onStateChange:e=>{playing=e.data===YT.PlayerState.PLAYING;toggle.setAttribute('aria-label',playing?'Pausar':'Reproduzir');toggle.innerHTML=playing?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path class=\"filled\" d=\"M8 5h3v14H8zm5 0h3v14h-3z\"/></svg>":"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path class=\"filled\" d=\"m9 5 11 7-11 7z\"/></svg>";state.textContent=playing?'Reproduzindo':e.data===YT.PlayerState.BUFFERING?'Carregando…':e.data===YT.PlayerState.ENDED?'Reprodução concluída':'Pausado';if(e.data===YT.PlayerState.ENDED)void advanceNext()},
+ onError:e=>{ready=false;for(const id of ['rewind','toggle','forward','progress'])document.getElementById(id).disabled=true;document.getElementById('speeds').replaceChildren();speedPanel.hidden=true;speedTrigger.disabled=true;state.textContent='Vídeo indisponível';document.getElementById('error').hidden=false;const restricted=[101,150].includes(e.data);document.getElementById('message').textContent=restricted?'O dono deste vídeo não permite assistir fora do YouTube.':e.data===153?'O YouTube não reconheceu a identificação do player.':'Não foi possível reproduzir este vídeo agora.';document.getElementById('external').hidden=!restricted;}}});
 };
 toggle.onclick=()=>{if(ready){if(playing)player.pauseVideo();else player.playVideo()}};
 function seek(delta){if(ready)player.seekTo(Math.max(0,Math.min(player.getDuration()||Infinity,player.getCurrentTime()+delta)),true)}
