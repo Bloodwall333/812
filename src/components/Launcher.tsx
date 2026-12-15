@@ -1,3 +1,4 @@
+import { LOC } from '../lib/i18n';
 import {useFlags} from '../lib/flags';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
 import { Compass } from '@phosphor-icons/react/Compass';
@@ -103,8 +104,8 @@ function Pill({ s, slot, p, onPick, on }: { s: Space; slot: number; p: MotionVal
   const a = useTransform(p, (v) => { const t = wrap(slot - v); return clamp01(1 - Math.min(t, ALL.length - t)); });
   return (
     <button type="button" className="ln-pill" aria-label={'Mostrar ' + LABEL[s]} aria-pressed={on} onClick={onPick}>
-      <span className="ln-pill-t">{LABEL[s]}</span>
-      <motion.span className="ln-pill-on" aria-hidden style={{ opacity: a }}>{LABEL[s]}</motion.span>
+      <span className="ln-pill-t">{s==='casa'?'Início':LABEL[s]}</span>
+      <motion.span className="ln-pill-on" aria-hidden style={{ opacity: a }}>{s==='casa'?'Início':LABEL[s]}</motion.span>
     </button>
   );
 }
@@ -251,21 +252,23 @@ export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:
   const ml = useMemo(() => water.filter((w) => todayKey(new Date(w.t)) === today).reduce((a, w) => a + w.ml, 0), [water, today]);
   const days = useMemo(() => new Set(sessions.map((s) => s.date)), [sessions]);
   const soc = useMemo(socialPreview, []);
-  const L = (ml / 1000).toFixed(2).replace('.', ',');
+  const liters = (value:number)=>(value/1000).toLocaleString(LOC,{maximumFractionDigits:3});
+  const L = liters(ml);
+  const goal = Math.max(1,goalMl);
   const chrome = useTransform(zoom, [0, 0.35], [1, 0]);
   const fade = useTransform(zoom, [0.78, 1], [1, 0]);
 
   const body = (s: Space) => (
     <>
-      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <ChatsCircle size={16} /> : s === 'intelligence' ? <Compass size={16}/> : <Planet size={16} />}<span>{LABEL[s]}</span></div>
+      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <ChatsCircle size={16} /> : s === 'intelligence' ? <Compass size={16}/> : <Planet size={16} />}<span>{s==='casa'?'Início':LABEL[s]}</span></div>
       <div className="ln-body">
         {s === 'casa' ? (
           <>
             <span className="ln-k">Água hoje</span>
-            <span className="ln-big">{L}<small> L</small></span>
-            <div className="ln-bar"><i style={{ transform: `scaleX(${Math.min(1, ml / goalMl)})` }} /></div>
+            <span className="ln-big">{L}<small> {LOC==='pt-BR'?'de':'of'} {liters(goal)} L</small></span>
+            <div className="ln-bar"><i style={{ transform: `scaleX(${Math.min(1, ml / goal)})` }} /></div>
             <div className="ln-rows">
-              <div><span>Treino hoje</span><b>{days.has(today) ? 'feito' : '—'}</b></div>
+              <div><span>Treino de hoje</span><b>{days.has(today) ? 'feito' : '—'}</b></div>
               <div><span>Sequência</span><b>{streak(days)} {streak(days) === 1 ? 'dia' : 'dias'}</b></div>
               <div><span>Protocolos</span><b>{protocols.filter((x) => x.active).length}</b></div>
             </div>

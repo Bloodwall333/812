@@ -1,3 +1,4 @@
+import { LANGUAGE_KEY } from '../src/lib/languageKey.ts';
 // End-to-end smoke test of the built web app (dist/) in Chromium. Fails the CI build on any
 // page error or broken core flow. Usage: npx vite build && node scripts/e2e.mjs
 import { chromium } from 'playwright';
@@ -183,7 +184,7 @@ try {
   await p.getByRole('button',{name:'Abrir Casa'}).or(p.getByRole('button',{name:'Open Home'})).or(p.getByRole('button',{name:'Open Casa'})).first().click({position:{x:24,y:200}});
   await p.getByRole('button',{name:'Settings',exact:true}).or(p.getByRole('button',{name:'Ajustes',exact:true})).first().click();
   await p.getByRole('radio',{name:'Português',exact:true}).click();
-  await p.waitForFunction(()=>document.documentElement.lang==='pt-BR'&&localStorage.getItem('812.language.explicit.v3')==='pt');
+  await p.waitForFunction(key=>document.documentElement.lang==='pt-BR'&&localStorage.getItem(key)==='pt',LANGUAGE_KEY);
   check('retorno ao português',await p.evaluate(()=>document.documentElement.lang==='pt-BR'));
   await p.context().close();
 
@@ -345,6 +346,15 @@ try {
   await p.route('https://812-edge.inluvianna812.workers.dev/flags',r=>r.fulfill({json:{flags:{cinema:true,kit_v2:true,calistenia:true,dev:true,busca_universal:true}}}));
   await p.goto(url);
   await p.locator('.shortcut052').getByText('Cinema').waitFor();
+  for(const width of [320,360,393]){
+    await p.setViewportSize({width,height:width===320?568:852});
+    await p.waitForTimeout(350);
+    check('Dica sem sobreposição '+width,await p.evaluate(()=>{
+      const hint=document.querySelector('.ln-hint'),nav=document.querySelector('.shortcut052');
+      return hint.getBoundingClientRect().bottom<=nav.getBoundingClientRect().top&&hint.scrollWidth<=hint.clientWidth;
+    }));
+    check('Meta em litros '+width,/de [\d,.]+ L/.test(await p.locator('.ln-big').innerText()));
+  }
   await enter(p);
   await nav(p,'Painel');
   const enabledSocial=p.locator('.tabbar .pf-row[role=tablist] > button[role=tab]');
