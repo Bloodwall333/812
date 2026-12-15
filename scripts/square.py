@@ -345,3 +345,237 @@ source = settings.read_text()
 begin = source.index('        if (shown == SettingsPage.About) item("version")')
 end = source.index('        if (shown == SettingsPage.About) groupHeading(Group.ABOUT', begin)
 settings.write_text((source[:begin] + source[end:]).replace('"Misanthropy ${BuildConfig.VERSION_NAME}"', '"Misanthropy"'))
+
+# Music styling for the pinned Compose revision. Only touch presentation files.
+def restyle(component, *changes):
+    path = java / 'ui' / (component + '.kt')
+    source = path.read_text()
+    for old, new in changes:
+        if old not in source:
+            raise ValueError(f'{component}: missing UI anchor {old[:80]}')
+        source = source.replace(old, new, 1)
+    path.write_text(source)
+
+restyle('theme/Theme',
+    ('val accent = if (darkTheme) base.liftFor(DarkBase) else base.deepenFor(LightBase)',
+     '''val accent = if (darkTheme)
+        androidx.compose.ui.graphics.lerp(base.liftFor(DarkBase), Color.White, 0.90f)
+    else androidx.compose.ui.graphics.lerp(base.deepenFor(LightBase), Color.Black, 0.87f)'''),
+    ('DarkFilm = Color.White.copy(alpha = 0.10f)', 'DarkFilm = Color.White.copy(alpha = 0.065f)'),
+    ('DarkFilmStrong = Color.White.copy(alpha = 0.16f)', 'DarkFilmStrong = Color.White.copy(alpha = 0.12f)'),
+    ('Ink.copy(alpha = 0.66f)', 'Ink.copy(alpha = 0.72f)'),
+    ('fontSize = 27.sp,\n        lineHeight = 31.sp,', 'fontSize = 24.sp,\n        lineHeight = 29.sp,'),
+    ('fontSize = 15.5.sp, fontWeight = FontWeight.Medium', 'fontSize = 15.sp, fontWeight = FontWeight.SemiBold'),
+    ('fontSize = 12.sp, fontWeight = FontWeight.Normal', 'fontSize = 12.5.sp, fontWeight = FontWeight.Normal'))
+restyle('theme/ArtworkColor',
+    ('PageFloor = Color(0xFF0A0A0C)', 'PageFloor = Color(0xFF030304)'),
+    ('lerp(accent, ground, 0.7f)', 'lerp(accent, ground, 0.91f)'),
+    ('lerp(picked, ground, 0.42f)', 'lerp(picked, ground, 0.79f)'))
+
+# Use album colour near the sleeve, fading into black behind transport controls.
+restyle('SquareApp',
+    ('scrimFloor = 0.22f,','scrimFloor = 0.38f,'),
+    ('''columns = clipColumns,
+                            )
+                            // Darkened on pause''', '''columns = clipColumns,
+                            )
+                            Box(Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0.30f),
+                                    0.40f to Color.Black.copy(alpha = 0.12f),
+                                    0.76f to Color.Black.copy(alpha = 0.65f),
+                                    1f to Color.Black.copy(alpha = 0.90f),
+                                )
+                            ))
+                            // Darkened on pause'''))
+
+restyle('components/GlassSearchBar',
+    ('RoundedCornerShape(percent = 50)', 'RoundedCornerShape(18.dp)'),
+    ('Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.5f)',
+     'Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.67f)'),
+    ('.padding(horizontal = 12.dp)', '.padding(horizontal = 16.dp)'))
+restyle('components/FilterChip',
+    ('val contentColor = if (ink != Color.Unspecified) ink else base.copy(alpha = 0.9f)',
+     '''val contentColor = when {
+        selected -> if (light) Color.White else Color.Black
+        ink != Color.Unspecified -> ink
+        else -> base.copy(alpha = 0.86f)
+    }'''),
+    ('val selectedColor = base.copy(alpha = if (light) 0.1f else 0.3f)', 'val selectedColor = base.copy(alpha = 0.94f)'),
+    ('glowColor = if (selected) selectedColor else glowUnselected', 'glowColor = if (selected) base.copy(alpha = 0.12f) else glowUnselected'),
+    ('fontWeight = FontWeight.Medium', 'fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium'))
+
+# Compact landscape cards keep more music above the fold on phones.
+restyle('home/HomeScreen',
+    ('import androidx.compose.foundation.background','import androidx.compose.foundation.background\nimport androidx.compose.foundation.border'),
+    ('val shape = RoundedCornerShape(28.dp)\n    Box(', 'val shape = RoundedCornerShape(24.dp)\n    Box('),
+    ('.softShadow(shape, elevation = 26.dp, spot = 0.55f)', '''.softShadow(shape, elevation = 12.dp, spot = 0.30f)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)'''),
+    ('''Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.42f)))
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        )''', '''Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+            listOf(Color.Black.copy(alpha = 0.24f), Color.Black.copy(alpha = 0.84f))
+        )))
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        )'''),
+    ('''.size(COVER_SIZE)
+                    .softShadow(RoundedCornerShape(18.dp), elevation = 24.dp, spot = 0.5f),
+                corner = 18.dp,
+                decodeSize = COVER_SIZE,''','''.size(104.dp)
+                    .softShadow(RoundedCornerShape(16.dp), elevation = 10.dp, spot = 0.32f),
+                corner = 16.dp,
+                decodeSize = 128.dp,'''),
+    ('''            Text(
+                item.title,
+                style = MaterialTheme.typography.headlineLarge,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 18.dp),
+            )
+            if (item.subtitle.isNotBlank()) {
+                Text(
+                    item.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.76f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
+            }''','''            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(
+                    item.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.subtitle.isNotBlank()) {
+                    Text(
+                        item.subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.76f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 5.dp),
+                    )
+                }
+            }'''),
+    ('Text(text, style = MaterialTheme.typography.headlineLarge)', '''Text(
+            text, style = MaterialTheme.typography.headlineLarge.copy(
+                fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.65).sp,
+            ),
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )'''),
+    ('.clip(RoundedCornerShape(14.dp))\n            .pressable(onClick)', '''.padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(InkDim.copy(alpha = 0.065f))
+            .pressable(onClick)'''),
+    ('.padding(vertical = 6.dp, horizontal = 4.dp)', '.padding(vertical = 7.dp, horizontal = 8.dp)'),
+    ('corner = 10.dp,\n            decodeSize = 52.dp', 'corner = 12.dp,\n            decodeSize = 52.dp'))
+restyle('home/HomeScreen', ('private val COVER_SIZE = 210.dp','private val COVER_SIZE = 104.dp'),
+    ('.size(104.dp)\n                    .softShadow(RoundedCornerShape(16.dp)', '.size(COVER_SIZE)\n                    .softShadow(RoundedCornerShape(16.dp)'))
+
+# A static record sleeve with the track initial for missing artwork.
+art_file = java / 'ui/components/Artwork.kt'
+art_source = art_file.read_text()
+start = art_source.index('        Canvas(', art_source.index('private fun GeneratedCover('))
+end = art_source.index('\n        Text(', start)
+art_file.write_text(art_source[:start] + '''        Canvas(Modifier.fillMaxSize()) {
+            val radius = size.minDimension * 0.45f
+            val shine = 0.16f + (seed % 5) * 0.025f
+            val dark = Color(0xFF101013)
+            val silver = Color.White.copy(alpha = shine)
+            drawRect(Color(0xFF19191C))
+            drawCircle(dark, radius)
+            drawCircle(Brush.sweepGradient(listOf(
+                Color.Transparent, silver, Color.Transparent, Color.Transparent,
+                silver, Color.Transparent, Color.Transparent,
+            )), radius)
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f)
+            if (size.minDimension > 120f) {
+                for (groove in 7..17) {
+                    drawCircle(Color.Black.copy(alpha = 0.22f), radius * groove / 18f, style = stroke)
+                }
+            }
+            drawCircle(Color.White.copy(alpha = 0.16f), radius, style = stroke)
+            drawCircle(Color(0xFFEDECE9), radius * 0.34f)
+        }
+''' + art_source[end:])
+restyle('components/Artwork',
+    ('(sizeHint(corner)).toSp()', '(sizeHint(corner) * 0.44f).toSp()'),
+    ('color = Color.White.copy(alpha = 0.20f),\n            textAlign = TextAlign.Center,',
+     'color = Color(0xFF16161A),\n            textAlign = TextAlign.Center,'))
+
+restyle('player/PlayerScreen',
+    ('surfaceColor = LocalPlayerFilm.current,\n                                shape = RoundedCornerShape(50)',
+     'surfaceColor = Color.White.copy(alpha = 0.075f),\n                                shape = RoundedCornerShape(22.dp)'),
+    ('Modifier.padding(start = 22.dp, end = 10.dp, top = 12.dp, bottom = 12.dp)',
+     'Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)'),
+    ('text = title,\n                style = MaterialTheme.typography.titleLarge,',
+     '''text = title,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.55).sp,
+                ),'''),
+    ('targetValue = if (state.isPlaying) 1f else 0.88f', 'targetValue = if (state.isPlaying) 1f else 0.955f'),
+    ('RoundedCornerShape(26.dp),\n                        elevation = (10 + 30 * playingLift).dp',
+     'RoundedCornerShape(22.dp),\n                        elevation = (8 + 16 * playingLift).dp'),
+    ('                    ),\n                corner = 26.dp,',
+     '''                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp)),
+                corner = 22.dp,'''),
+    ('size = 62.dp,', 'size = 54.dp,'),
+    ('size = 62.dp,', 'size = 54.dp,'),
+    ('RoundGlassButton(backdrop = backdrop, size = 76.dp, onClick = onTogglePlay)',
+     'RoundGlassButton(backdrop = backdrop, size = 76.dp, face = Color(0xFFF5F5F6), onClick = onTogglePlay)'),
+    ('color = LocalContentColor.current.copy(alpha = 0.5f)', 'color = Color.Black.copy(alpha = 0.56f)'),
+    ('modifier = Modifier.size(34.dp),\n                        )\n                    }\n                }\n            }\n            }\n\n            RoundGlassButton(',
+     '''tint = Color(0xFF101012),
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
+            }
+            }
+
+            RoundGlassButton('''),
+    ('''    onLongClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    LiquidButton(
+        onClick = { if (enabled) onClick() },''','''    onLongClick: (() -> Unit)? = null,
+    face: Color = Color.Unspecified,
+    content: @Composable () -> Unit,
+) {
+    LiquidButton(
+        surfaceColor = face,
+        onClick = { if (enabled) onClick() },'''))
+restyle('player/MiniPlayer',
+    ('val shape = RoundedCornerShape(22.dp)', 'val shape = RoundedCornerShape(19.dp)'),
+    ('elevation = 20.dp, spot = 0.26f', 'elevation = 12.dp, spot = 0.22f'),
+    ('corner = 9.dp,', 'corner = 11.dp,'),
+    ('style = MaterialTheme.typography.titleSmall,','style = MaterialTheme.typography.titleMedium,'),
+    ('color = MaterialTheme.colorScheme.primary,','color = MiniPlayerInk,'))
+restyle('player/FloatingMiniPlayer',
+    ('if (isPressed) 1.04f else 1f', 'if (isPressed) 1.018f else 1f'),
+    ('corner = 9.dp,', 'corner = 11.dp,'),
+    ('''MaterialTheme.typography.bodyMedium,
+                        MaterialTheme.typography.bodySmall,''',
+     '''MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                        MaterialTheme.typography.bodySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),'''),
+    ('color = MaterialTheme.colorScheme.primary,', 'color = contentColor,'))
+restyle('player/QueueList',
+    ('.background(if (selected) GlassInk.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)',
+     '.background(if (selected) GlassInk.copy(alpha = 0.13f) else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))'),
+    ('.padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)',
+     '.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)'))

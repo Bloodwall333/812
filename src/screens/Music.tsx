@@ -27,8 +27,7 @@ import { X } from '@phosphor-icons/react/X';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { GlassSlider, GlassSwitch, Segmented, Sheet, spring, useToast } from '../glass/ui';
 import {MusicOptions, LibraryList, QueueTools, PlaybackTools} from './MusicTools';
-import {square, metric} from '../lib/monitor';
-import { haptic, isNative } from '../lib/native';
+import { haptic } from '../lib/native';
 import * as M from '../lib/music';
 import type { Playlist, Track } from '../lib/music';
 import { lineAt, lyricsFor, type Lyrics } from '../lib/lyrics';
@@ -109,7 +108,6 @@ export function Music({ active }: { active: boolean }) {
   const prefs = M.preferences();
   const [options, showOptions] = useState(false);
   const [retry, refresh] = useState(0);
-  const toast = useToast();
   const [mode, setMode] = useState<'explore' | 'lib'>(()=>prefs.libraryFirst?'lib':'explore');
   const [q, setQ] = useState('');
   const [res, setRes] = useState<Awaited<ReturnType<typeof M.search>> | null>(null);
@@ -180,16 +178,9 @@ export function Music({ active }: { active: boolean }) {
     const tracks = await M.artistTracks(id).catch(()=>[]);
     setArtist(old=>old===request?{name,tracks}:old);
   };
-  async function openSquare() {
-    M.pause();
-    metric('square',100);
-    try { await square.open(); metric('square',200); }
-    catch { metric('square',500); toast('Não foi possível abrir o Square. Sua biblioteca continua disponível.'); }
-  }
   return (
     <div className={'vd screen mu'+(prefs.compact?' dense':'')}>
       <header className="vd-head"><h1>Música</h1><div className="music-actions">
-        {isNative && <button onClick={openSquare}>Square</button>}
         <button aria-label="Preferências de música" onClick={()=>showOptions(true)}><DotsThree size={22}/></button>
       </div></header>
       <Sheet open={options} onClose={()=>showOptions(false)} title="Preferências de música">

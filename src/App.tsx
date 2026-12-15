@@ -128,6 +128,7 @@ import { trackNav } from './lib/activity';
 import { UpdateCard } from './components/UpdateCard';
 import { handleBack, OverlayProvider, useToast } from './glass/ui';
 import { isNative } from './lib/native';
+import { metric, square } from './lib/monitor';
 import { flush } from './lib/store';
 import { Home as HomeScreen } from './screens/Home';
 import { Training as TrainingScreen } from './screens/Training';
@@ -178,10 +179,12 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
       else if (what === 'chat') go('chat');
     };
     CapApp.getLaunchUrl().then((r) => { if (r?.url) open(r.url); }).catch(() => {});
+    const musicFailed = () => toast('Não foi possível abrir Música. Tente novamente.');
+    window.addEventListener('music:failed', musicFailed);
     const sub = CapApp.addListener('appUrlOpen', (e) => open(e.url));
     installReminders((t, msg) => { go(t); if (msg) toast(msg); });
     installDurableStore().then(() => dailyBackup()).catch(() => {});
-    return () => { sub.then((h) => h.remove()).catch(() => {}); };
+    return () => { window.removeEventListener('music:failed', musicFailed); sub.then((h) => h.remove()).catch(() => {}); };
   }, [go, toast]);
   return null;
 }
@@ -253,11 +256,24 @@ export default function App() {
     idle(warm);
   }, []);
 
+  const openingMusic = useRef(false);
   const go = useCallback((t: TabId) => {
     if(t==='cinema'&&!cinemaAvailable())t='dash';
     if (retiredRoute(t)) t=restoreTab(t,ORDER,'home');
     if (!ORDER.includes(t)) return;
     setIntelligence(false);
+    // Keep the previous pane mounted while Square owns the Android activity.
+    if (isNative && t === 'music') {
+      if (openingMusic.current) return;
+      openingMusic.current = true;
+      metric('square', 100);
+      void square.open().then(() => metric('square', 200)).catch(error => {
+        metric('square', 500);
+        report('native', error);
+        window.dispatchEvent(new Event('music:failed'));
+      }).finally(() => { openingMusic.current = false; });
+      return;
+    }
     lastIn.current[spaceOf(t)] = t;
     trackNav(t);
     if (requested.current === t && !launcherRef.current) return;
@@ -327,7 +343,7 @@ export default function App() {
                     {id === 'treino' && <Training active={on} />}
                     {id==='dev'&&flags.dev&&on&&<Dev/>}
                     {id==='cinema'&&flags.cinema&&<Cinema active={on}/>}
-                    {id === 'music' && <Music active={on} />}
+                    {!isNative && id === 'music' && <Music active={on} />}
                     {id === 'chat' && <Chat active={on} />}
                     {id === 'perfil' && <Profile active={on} />}
                     {id === 'pesquisa' && <Research active={on} />}
@@ -350,7 +366,7 @@ export default function App() {
         {!launcher && !intelligence && <OfflineNotice />}
         {launcher && !intelligence && <Launcher onOpen={launchCard} go={go} />}
         {intelligence && <TabBoundary><Suspense fallback={<div className="r-loading" role="status">Carregando…</div>}><Intelligence onClose={closeIntelligence} /></Suspense></TabBoundary>}
-        {visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
+        {!isNative && visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
         <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
         <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
         <UpdateCard />
