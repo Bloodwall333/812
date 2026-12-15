@@ -3,11 +3,13 @@
 A referência de cada linha indica o último código avaliado. FALTA inclui itens sem comprovação de aceite no Android. A versão publicada é a beta 1.0.54.
 
 - 0.1 FEITO · 6be7eec · Atualização sobre a 1.0.51, certificado e abertura no Android, execução 135
-- 0.2 FALTA · 6be7eec · Migração da assinatura para Secrets
+- 0.2 FALTA · b4c0f8e · Migração da assinatura para Secrets
 - 0.3 FALTA · eb13bbb · Disponibilidade do Cinema no Android
 - 0.4 FALTA · 44b1368 · Início, meta de água e idioma no Android
 
 - 0.5 FEITO · f210e80 · Português nas 14 abas em Chromium e medidas do Início em 320, 360 e 393 px
+
+- 0.6 FEITO · b4c0f8e · PR 2, execução 147, assinatura oficial em cache, atualização de 1.0.51 e quatro rótulos no Android
 
 ## Fase 2
 
