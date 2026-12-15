@@ -18,6 +18,14 @@ python3 - <<'PY'
 import subprocess as sp,time,re,xml.etree.ElementTree as ET
 def adb(*args):
     return sp.check_output(["adb","shell",*args],timeout=30)
+from pathlib import Path
+captures=Path('android-captures')
+captures.mkdir(exist_ok=True)
+def capture(name):
+    data=sp.check_output(['adb','exec-out','screencap','-p'],timeout=30)
+    if not data.startswith(b'\\x89PNG'):
+        raise RuntimeError('Captura Android inválida')
+    (captures/(name+'.png')).write_bytes(data)
 def find(label,tap=False):
     for _ in range(6):
         time.sleep(2)
@@ -25,6 +33,7 @@ def find(label,tap=False):
         root=ET.fromstring(adb("cat","/sdcard/intelligence.xml"))
         for node in root.iter("node"):
             if label in (node.get("text",""),node.get("content-desc","")):
+                if label=='Mostrar Intelligence': capture('inicio')
                 if tap:
                     x,y,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
                     adb("input","tap",str((x+r)//2),str((y+b)//2))
@@ -35,4 +44,5 @@ find("Mostrar Intelligence",True)
 find("Abrir Intelligence",True)
 find("Exportar PDF")
 find("Catálogo")
+capture("intelligence")
 PY

@@ -31,7 +31,7 @@ env:
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integracao-052' && github.event.pull_request.base.ref == 'claude/pensive-edison-hvky3q')
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'integracao-055' && github.event.pull_request.base.ref == 'claude/pensive-edison-hvky3q')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -250,6 +250,13 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash scripts/check-launch.sh android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Guardar capturas do Android
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-ui-${{ github.run_id }}
+          path: android-captures/*.png
+          if-no-files-found: error
 
       - name: Validar serviços e flags em produção
         run: node scripts/check-edge.mjs || echo "::warning::812-edge indisponível"
