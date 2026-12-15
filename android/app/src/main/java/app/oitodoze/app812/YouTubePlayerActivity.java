@@ -34,6 +34,8 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
     private View full;
     private WebChromeClient.CustomViewCallback fullCallback;
     private String videoId;
+    private String videoTitle;
+    private int lastPosition=-1;
     private int originalOrientation;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable sample = new Runnable() {
@@ -77,6 +79,9 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
                     if("back".equals(action)) finish();
                     else if("share".equals(action)) share();
                     else if("external".equals(action)) external();
+                    else if("favorite".equals(action)) favorite();
+                    else if("play".equals(action)) play(url.getQueryParameter("id"));
+                    else if("link".equals(action)) link(url.getQueryParameter("url"));
                 }
                 return true; // No remote top-level navigation in the isolated WebView.
             }
@@ -110,9 +115,12 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
             String title=getIntent().getStringExtra("title");
             if(title==null||title.trim().isEmpty())title="Vídeo do YouTube";
             if(title.length()>300)title=title.substring(0,300);
+            videoTitle=title;
             int position=Math.max(0,getSharedPreferences("youtube-resume",MODE_PRIVATE).getInt(videoId,0));
+            lastPosition=position;
+            boolean favorite=getSharedPreferences("youtube-favorites",MODE_PRIVATE).contains(videoId);
             String html=new String(out.toByteArray(),StandardCharsets.UTF_8).replace("__VIDEO_ID__",videoId)
-                    .replace("__START__",String.valueOf(position)).replace("__TITLE__",TextUtils.htmlEncode(title));
+                    .replace("__START__",String.valueOf(position)).replace("__FAVORITE__",String.valueOf(favorite)).replace("__TITLE__",TextUtils.htmlEncode(title));
             // The app identifier as HTTPS base URL supplies the official YouTube Referer.
             web.loadDataWithBaseURL("https://"+getPackageName()+"/",html,"text/html","UTF-8",null);
         }catch(Exception unavailable){
@@ -135,9 +143,33 @@ public final class YouTubePlayerActivity extends AppCompatActivity {
         web.evaluateJavascript(pause?"typeof pauseAndPosition==='function'?pauseAndPosition():null":"typeof currentPosition==='function'?currentPosition():null",value->{
             try{
                 double seconds=Double.parseDouble(value);
-                if(Double.isFinite(seconds)&&seconds>=0&&seconds<=86400)getSharedPreferences("youtube-resume",MODE_PRIVATE).edit().putInt(videoId,(int)seconds).apply();
+                if(Double.isFinite(seconds)&&seconds>=0&&seconds<=86400&&(int)seconds!=lastPosition){lastPosition=(int)seconds;getSharedPreferences("youtube-resume",MODE_PRIVATE).edit().putInt(videoId,lastPosition).apply();}
             }catch(Exception ignored){}
         });
+    }
+    private void favorite(){
+        android.content.SharedPreferences prefs=getSharedPreferences("youtube-favorites",MODE_PRIVATE);
+        boolean saved=prefs.contains(videoId);
+        if(saved)prefs.edit().remove(videoId).apply();
+        else{
+            if(prefs.getAll().size()>=200){Toast.makeText(this,"A lista atingiu 200 vídeos.",Toast.LENGTH_SHORT).show();return;}
+            prefs.edit().putString(videoId,videoTitle==null?"Vídeo":videoTitle).apply();
+        }
+        if(web!=null)web.evaluateJavascript("typeof setFavorite==='function'&&setFavorite("+(!saved)+")",null);
+    }
+    private void play(String id){
+        if(id==null||!id.matches("[A-Za-z0-9_-]{11}")||id.equals(videoId))return;
+        Intent next=new Intent(this,YouTubePlayerActivity.class).putExtra("video",id);
+        startActivity(next);finish();
+    }
+    private void link(String raw){
+        if(raw==null||raw.length()>4096)return;
+        try{
+            Uri uri=Uri.parse(raw);
+            if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)return;
+            // Ordinary external links require a deliberate tap. YouTube video links use play().
+            startActivity(new Intent(Intent.ACTION_VIEW,uri));
+        }catch(Exception ignored){Toast.makeText(this,"Não foi possível abrir o endereço.",Toast.LENGTH_SHORT).show();}
     }
     private void share(){
         Intent intent=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"https://www.youtube.com/watch?v="+videoId);

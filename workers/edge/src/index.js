@@ -4,12 +4,13 @@ import {imageResponse} from './images.js';
 import {catalogue,catalogueRoute} from './catalogue.js';
 const SERVICE='812-edge';
 const ORIGINS=new Set(['https://localhost','capacitor://localhost']);
+const PLAYER_ORIGIN='https://app.oitodoze.app812';
 const FLAGS={cinema:false,ai:false,dev:true,calistenia:true,kit_v2:true,busca_universal:true,remoteCrash:false};
 const MAX_BODY=4096;
 const HEADERS={'Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Vary':'Origin'};
 function response(origin,status,data,extra={}){
  const headers={...HEADERS,...extra};
- if(ORIGINS.has(origin))headers['Access-Control-Allow-Origin']=origin;
+ if(ORIGINS.has(origin)||origin===PLAYER_ORIGIN)headers['Access-Control-Allow-Origin']=origin;
  return new Response(JSON.stringify(data),{status,headers});
 }
 async function readBody(request){
@@ -41,8 +42,9 @@ async function equalSecret(a,b){
 async function flagsFor(env){let stored;try{stored=await env.EDGE_KV?.get('flags','json')}catch{}const flags=cleanFlags(stored);return flags;}
 async function handle(request,env){
  const origin=request.headers.get('Origin')||'';
- if(origin&&!ORIGINS.has(origin))return response('',403,{error:'origin_denied'});
  const url=new URL(request.url);
+ const playerMetadata=origin===PLAYER_ORIGIN&&/^\/yt\/(videos|channels|uploads|comments)$/.test(url.pathname)&&['GET','OPTIONS'].includes(request.method);
+ if(origin&&!ORIGINS.has(origin)&&!playerMetadata)return response('',403,{error:'origin_denied'});
  if(url.pathname.startsWith('/imgs/')){
   if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
   const wait=await retryAfter(request,false,'images',180);
@@ -57,7 +59,7 @@ async function handle(request,env){
  if(media)methods[url.pathname]='GET';
  if(!Object.hasOwn(methods,url.pathname)||(!media&&!extra&&url.search))return response(origin,404,{error:'not_found'});
  if(request.method==='OPTIONS'){
-  if(!ORIGINS.has(origin)||request.headers.get('Access-Control-Request-Method')!==methods[url.pathname])return response(origin,403,{error:'preflight_denied'});
+  if((!ORIGINS.has(origin)&&!playerMetadata)||request.headers.get('Access-Control-Request-Method')!==methods[url.pathname])return response(origin,403,{error:'preflight_denied'});
   return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':methods[url.pathname],'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600','Vary':'Origin, Access-Control-Request-Method'}});
  }
  if(request.method!==methods[url.pathname])return response(origin,405,{error:'method_not_allowed'},{Allow:methods[url.pathname]});
@@ -76,7 +78,7 @@ async function handle(request,env){
   if(url.pathname==='/health'){
    let kv=false,flags=cleanFlags();
    try{if(env.EDGE_KV){flags=cleanFlags(await env.EDGE_KV.get('flags','json'));kv=true}}catch{}
-   return response(origin,200,{ok:kv,service:SERVICE,schema:1,sha:env.SHA||'local',kv,tmdb:!!env.TMDB_TOKEN,yt:!!env.YT_KEY,lastfm:!!env.LASTFM_KEY,flags:{cinema:flags.cinema},crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)});
+   return response(origin,200,{ok:kv,service:SERVICE,schema:1,sha:env.SHA||'local',kv,tmdb:!!env.TMDB_TOKEN,yt:!!(env.YT_KEY||env.YT_KEY_2),lastfm:!!env.LASTFM_KEY,flags:{cinema:flags.cinema},crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)});
   }
   if(url.pathname==='/flags'){
    const flags=await flagsFor(env);

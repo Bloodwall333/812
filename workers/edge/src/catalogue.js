@@ -37,8 +37,13 @@ function route(url){
  }
  if(p==='/yt/channels'&&only('ids')){
   const ids=(q.get('ids')??'').split(',');if(ids.length>50||!ids.every(id=>/^UC[A-Za-z0-9_-]{22}$/.test(id)))return null;
-  return yt('/channels',{part:'snippet',id:[...new Set(ids)].sort().join(',')});
+  return yt('/channels',{part:'snippet,statistics,contentDetails',id:[...new Set(ids)].sort().join(',')});
  }
+ const page=q.get('page');
+ const validPage=page===null||/^[A-Za-z0-9_=-]{1,512}$/.test(page);
+ const pagination=page?{pageToken:page}:{};
+ if(p==='/yt/uploads'&&only('playlist','page')&&/^UU[A-Za-z0-9_-]{22}$/.test(q.get('playlist')||'')&&validPage)return yt('/playlistItems',{part:'snippet,contentDetails',playlistId:q.get('playlist'),maxResults:'20',...pagination});
+ if(p==='/yt/comments'&&only('id','page')&&youtubeId.test(q.get('id')||'')&&validPage)return yt('/commentThreads',{part:'snippet',videoId:q.get('id'),textFormat:'plainText',order:'relevance',maxResults:'20',...pagination},21600);
  return null;
 }
 export function catalogueRoute(url){return route(new URL(url));}
@@ -46,7 +51,7 @@ export async function catalogue(request,env,cache=globalThis.caches?.default,fet
  const url=new URL(request.url),r=route(url);
  const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  if(request.method!=='GET'||!r)return reply(404,{error:'not_found'});
- const key=r.kind==='tmdb'?env.TMDB_TOKEN:r.kind==='yt'?env.YT_KEY:env.LASTFM_KEY;
+ let key=r.kind==='tmdb'?env.TMDB_TOKEN:r.kind==='yt'?(env.YT_KEY||env.YT_KEY_2):env.LASTFM_KEY;
  if(!key)return reply(503,{error:'key_missing'});
  const upstream=new URL((r.kind==='tmdb'?TMDB:r.kind==='yt'?YT:'https://ws.audioscrobbler.com/2.0/')+r.path);
  for(const [k,v] of Object.entries(r.params))upstream.searchParams.set(k,v);
@@ -62,16 +67,18 @@ export async function catalogue(request,env,cache=globalThis.caches?.default,fet
   stage='request';
   const signal=AbortSignal.timeout(6000);
   stage='network';
-  const res=await fetcher(upstream.href,{headers,redirect:'manual',signal});
+  let res=await fetcher(upstream.href,{headers,redirect:'manual',signal});
+  const quota=async response=>response.status===403&&(await response.clone().json().catch(()=>null))?.error?.errors?.some(e=>['quotaExceeded','dailyLimitExceeded'].includes(e.reason));
+  if(r.kind==='yt'&&!res.ok&&await quota(res)&&env.YT_KEY_2&&env.YT_KEY_2!==key){
+   key=env.YT_KEY_2;
+   res=await fetcher(upstream.href,{headers:{...headers,'X-Goog-Api-Key':key},redirect:'manual',signal});
+  }
   if(!res.ok){
-   if(r.kind==='yt'&&res.status===403){
-    const data=await res.json().catch(()=>null);
-    if(data?.error?.errors?.some(e=>['quotaExceeded','dailyLimitExceeded'].includes(e.reason)))return reply(429,{error:'provider_quota'});
-   }
+   if(r.kind==='yt'&&await quota(res))return reply(429,{error:'provider_quota'});
    const failure=reply(502,{error:'provider_unavailable'});failure.headers.set('X-Edge-Stage','upstream-'+res.status);return failure;
   }
   stage='body';
-  const body=await limitedBody(res);if(body.includes(key))return reply(502,{error:'provider_unavailable'});
+  const body=await limitedBody(res);if([key,r.kind==='yt'?env.YT_KEY:undefined,r.kind==='yt'?env.YT_KEY_2:undefined].some(secret=>secret&&body.includes(secret)))return reply(502,{error:'provider_unavailable'});
   stage='json';
   const data=JSON.parse(body);
   const out=new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=60, s-maxage='+r.ttl,'X-Content-Type-Options':'nosniff'}});

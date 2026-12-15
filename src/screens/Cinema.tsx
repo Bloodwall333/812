@@ -1,3 +1,6 @@
+import {App as NativeApp} from '@capacitor/app';
+import {square} from '../lib/monitor';
+import {isNative} from '../lib/native';
 import {SmartImage} from '../components/SmartImage';
 import {Screen} from '../components/Screen';
 import {useFlags} from '../lib/flags';
@@ -32,7 +35,15 @@ const offers={flatrate:'Assinatura',rent:'Aluguel',buy:'Compra',free:'Grátis',a
 const key=(d:Item)=>d.media_type+':'+d.id;
 export default function Cinema({active}:{active:boolean}){
  const {youtube}=useFlags();
+ const [savedVideos,setSavedVideos]=useState<{id:string;title:string}[]>([]),[positions,setPositions]=useState<Record<string,number>>({});
  const [recent,setRecent]=useState<Video[]>([]),[problem,setProblem]=useState<EdgeError>(),[old,setOld]=useState(false);
+ useEffect(()=>{
+  if(!active||!isNative)return;
+  let live=true;
+  const read=()=>void square.youtubeLibrary({ids:recent.map(v=>v.id)}).then(data=>{if(live){setSavedVideos(data.favorites);setPositions(data.positions)}}).catch(()=>{});
+  read();const listener=NativeApp.addListener('resume',read);
+  return()=>{live=false;void listener.then(x=>x.remove()).catch(()=>{})};
+ },[active,recent]);
  const reload=useRef<(i:number)=>void>(()=>{});
  const [tab,select]=useState('Cinema'),[shelf,setShelf]=useState<Row[]>([]),[query,type]=useState(''),[q,search]=useState(''),[busy,load]=useState(true),[error,fail]=useState(''),[current,show]=useState<Item>(),[detail,set]=useState<Details>(),[videos,watch]=useState<Video[]>([]),[list,save]=useState<Saved[]>([]),[retry,again]=useState(0);
  useEffect(()=>{if(!youtube&&tab==='YouTube')select('Cinema')},[youtube,tab]);
@@ -106,7 +117,7 @@ export default function Cinema({active}:{active:boolean}){
  },[hero,current,tab]);
  const top=featured&&details(featured);
  const heroSaved=hero&&list.some(x=>key(x)===key(hero));
- const yt=(v:Video)=><button className="videoCard" key={v.id} onClick={()=>{setRecent(r=>[v,...r.filter(x=>x.id!==v.id)].slice(0,12));void history.put(v.id,v).catch(()=>fail('Histórico indisponível'));void openYouTubeVideo(v.id,v.snippet.title)}}><div className="frame"><SmartImage kind="yt" path={v.id} title={v.snippet.title} width={320} height={180}/><small>{duration(seconds(v.contentDetails.duration))}</small></div><b>{v.snippet.title}</b><p><ChannelAvatar video={v}/>{v.snippet.channelTitle}</p></button>;
+ const yt=(v:Video)=><button className="videoCard" key={v.id} onClick={()=>{setRecent(r=>[v,...r.filter(x=>x.id!==v.id)].slice(0,12));void history.put(v.id,v).catch(()=>fail('Histórico indisponível'));void openYouTubeVideo(v.id,v.snippet.title)}}><div className="frame"><SmartImage kind="yt" path={v.id} title={v.snippet.title} width={320} height={180}/><small>{duration(seconds(v.contentDetails.duration))}</small>{positions[v.id]>0&&seconds(v.contentDetails.duration)>0&&<progress className="video-progress" aria-label="Progresso assistido" max={seconds(v.contentDetails.duration)} value={Math.min(seconds(v.contentDetails.duration),positions[v.id])}/>}</div><b>{v.snippet.title}</b><p><ChannelAvatar video={v}/>{v.snippet.channelTitle}</p></button>;
  const shorts=videos.filter(v=>Number(v.player?.embedHeight)>Number(v.player?.embedWidth)&&seconds(v.contentDetails.duration)>0&&seconds(v.contentDetails.duration)<=180);
  return <Screen title="Cinema" active={active}><div className="cine">
  {current?(busy||!detail?<button className="cine-back pill" aria-label="Voltar" onClick={()=>open()}><ArrowLeft size={20}/></button>:null):<><div className="cineSegments" style={{'--segment-count':youtube?3:2,'--segment-active':tab==='Cinema'?0:tab==='Minha lista'?1:2} as CSSProperties}>{['Cinema','Minha lista',...(youtube?['YouTube']:[])].map(t=><button key={t} aria-pressed={t===tab} className={'vd-chip '+(tab===t?'on':'')} onClick={()=>{select(t);search('');type('')}}>{t==='Cinema'?'Filmes e séries':t}</button>)}</div>
@@ -130,7 +141,8 @@ export default function Cinema({active}:{active:boolean}){
  const row={...hero,media_type:hero.media_type,score:0,seen:false};
  try{await movies.put(key(row),row);save(prev=>[row,...prev])}catch{fail('Falha ao salvar a lista.')}
  }}>{heroSaved?'Na lista':'Quero ver'}</button></div></div>}
- {!rows.some(x=>x.items.length||x.pending||x.error)&&<DesignState kind="empty" title="Nenhum título encontrado"/>}
+ {tab==='Minha lista'&&savedVideos.length>0&&<section><h2>Vídeos salvos</h2><div className="videoGrid">{savedVideos.map(v=><button className="videoCard" key={v.id} onClick={()=>void openYouTubeVideo(v.id,v.title)}><div className="frame"><SmartImage kind="yt" path={v.id} title={v.title} width={320} height={180}/></div><b>{v.title}</b></button>)}</div></section>}
+ {!rows.some(x=>x.items.length||x.pending||x.error)&&!(tab==='Minha lista'&&savedVideos.length)&&<DesignState kind="empty" title="Nenhum título encontrado"/>}
  {rows.map((r,i)=>r.pending?<section key={r.name} aria-busy="true"><h2>{r.name}</h2><div className="filmRail placeholders"><i/><i/><i/></div></section>:r.error?<section key={r.name}><h2>{r.name}</h2><Failure provider="TMDB" error={r.error} retry={()=>reload.current(i)}/></section>:r.items.length?rail(r.name,r.items):null)}</>}
  </div></Screen>
 }
