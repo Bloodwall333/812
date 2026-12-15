@@ -405,7 +405,7 @@ try {
   for(const [width,height] of [[360,800],[393,873],[412,915]]){
     p=await page({viewport:{width,height}});
     const route=(path,json)=>p.route(config.url+path,r=>r.fulfill({json}));
-    await route('/health',{ok:true,service:'812-edge',tmdb:true,yt:true});
+    await route('/health',{ok:true,service:'812-edge',tmdb:true,yt:true,flags:{cinema:true}});
     await route('/flags',{flags:{cinema:true}});
     await route('/tmdb/**',{results:[{id:9,title:'Catálogo de teste'}]});
     await route('/yt/trending',{items:[]});
@@ -437,6 +437,8 @@ try {
     await p.getByRole('button',{name:'Ajustes',exact:true}).click();
     await p.waitForTimeout(700);
     await p.locator('.serviceStatus').getByText('Status dos serviços',{exact:true}).scrollIntoViewIfNeeded();
+    await p.evaluate(()=>window.addEventListener('vite:preloadError',ev=>console.log('falha preload',String(ev.payload))));
+    p.on('console',msg=>{if(msg.text().includes('falha preload'))console.log(msg.text())});
     await p.screenshot({path:'out/antes-status-'+width+'.png'});
     await p.locator('.serviceStatus').getByRole('button',{name:'Verificar agora',exact:true}).click();
     await p.waitForTimeout(1500);

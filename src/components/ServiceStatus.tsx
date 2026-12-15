@@ -1,3 +1,5 @@
+import {getSocial} from '../lib/social';
+import {REPO} from '../lib/updater';
 import {useState,useEffect} from 'react';
 import {health,edge,EdgeError,edgeMessage} from '../lib/edge';
 type Service={name:string;state:'ok'|'atenção'|'fora';note:string};
@@ -20,9 +22,10 @@ export function ServiceStatus(){
     }catch(e){return {name,state:'fora',note:e instanceof EdgeError?edgeMessage(e,name):'Falha de rede'}}
    };
    result.push(...await Promise.all([probe('Catálogo (TMDB)',!!h?.tmdb,'/tmdb/trending'),probe('YouTube',!!h?.yt,'/yt/trending')]));
-   const live=await import('../lib/social').then(m=>m.getSocial().live).catch(()=>'offline');
+   const live=getSocial().live;
    result.push({name:'Chat ao vivo',state:live==='live'?'ok':live==='offline'?'fora':'atenção',note:live==='live'?'Conectado':live==='offline'?'Sem conexão':live==='off'?'Chat inativo':'Reconectando'});
-   const ok=await import('../lib/updater').then(async m=>(await fetch('https://api.github.com/repos/'+m.REPO+'/releases?per_page=1',{signal:AbortSignal.timeout(8000)})).ok).catch(()=>false);
+   let ok=false;
+   try{ok=(await fetch('https://api.github.com/repos/'+REPO+'/releases?per_page=1',{signal:AbortSignal.timeout(8000)})).ok}catch{ok=false}
    result.push({name:'Atualizações (GitHub)',state:ok?'ok':'fora',note:ok?'Disponível':'Falha ao consultar versões'});
    show(result);setAt(Date.now());setNow(Date.now());
   }finally{setBusy(false)}
