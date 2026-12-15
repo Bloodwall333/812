@@ -436,7 +436,8 @@ try {
     await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'home'})));
     await p.getByRole('button',{name:'Ajustes',exact:true}).click();
     await p.waitForTimeout(700);
-    await p.locator('.serviceStatus').getByText('Status dos serviços',{exact:true}).click();
+    await p.locator('.serviceStatus').getByText('Status dos serviços',{exact:true}).scrollIntoViewIfNeeded();
+    await p.screenshot({path:'out/antes-status-'+width+'.png'});
     await p.locator('.serviceStatus').getByRole('button',{name:'Verificar agora',exact:true}).click();
     await p.waitForTimeout(1500);
     console.log('Status do painel',await p.locator('.serviceStatus').allInnerTexts(),errors.slice(-2));

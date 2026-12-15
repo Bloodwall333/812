@@ -1148,3 +1148,5 @@ html[data-kb] .chat-reveal {display:none}
 .inline-title::before{inset:0;background:#000}
 .dock-fab{width:var(--fab-size);height:var(--fab-size);bottom:calc(var(--sab) + var(--dock-h) + 16px)}
 .ds-accordion{min-width:0;border-top:1px solid #ffffff12}.ds-accordion-trigger,.ds-select{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;text-align:left}.ds-accordion-trigger{padding:8px 0}.ds-select-option{display:flex;width:100%;justify-content:space-between;min-height:48px;margin-bottom:8px}.ds-accordion-trigger span,.ds-select span{min-width:0;overflow-wrap:anywhere}
+
+#pane-treino .calistenia-tabs .pill::after{content:none!important}

@@ -2,7 +2,7 @@ import {useState,useEffect} from 'react';
 import {health,edge,EdgeError,edgeMessage} from '../lib/edge';
 type Service={name:string;state:'ok'|'atenção'|'fora';note:string};
 export function ServiceStatus(){
- const [open,toggle]=useState(false);
+
  const [rows,show]=useState<Service[]>([]),[busy,setBusy]=useState(false),[at,setAt]=useState(0),[now,setNow]=useState(Date.now());
  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(id)},[]);
  async function verify(){
@@ -27,8 +27,8 @@ export function ServiceStatus(){
    show(result);setAt(Date.now());setNow(Date.now());
   }finally{setBusy(false)}
  }
- return <section className="serviceStatus" style={{padding:16,display:"block",height:"auto",overflow:"visible"}}><button type="button" aria-expanded={open} style={{minHeight:48,width:'100%',textAlign:'left'}} onClick={()=>{toggle(!open);if(!open&&!busy)void verify()}}>Status dos serviços</button>
- {open&&<div><button type="button" className="pill" disabled={busy} onClick={()=>void verify()}>{busy?'Verificando…':'Verificar agora'}</button>
+ return <section className="serviceStatus" style={{padding:16,display:"block",height:"auto",overflow:"visible"}}><h3 style={{marginBottom:12}}>Status dos serviços</h3>
+ <div><button type="button" className="pill" disabled={busy} onClick={()=>void verify()}>{busy?'Verificando…':'Verificar agora'}</button>
  {rows.map(r=><div key={r.name} style={{paddingBlock:10}}><b>{r.name}</b><div className="sub"><span aria-hidden style={{color:r.state==='ok'?'white':r.state==='atenção'?'#f5ce78':'#ff8888'}}>● </span>{r.state} · {r.note}</div><small>Verificado há {Math.max(0,Math.floor((now-at)/60000))} min</small></div>)}
- </div>}</section>
+ </div></section>
 }
