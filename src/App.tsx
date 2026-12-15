@@ -3,7 +3,7 @@ import {YOUTUBE_INTEGRATION_ENABLED} from './lib/features';
 import {cinemaAvailable,refreshFlags,useFlags} from './lib/flags';
 import {retiredRoute,restoreTab} from './lib/retiredRoutes';
 import { VersionNews } from './components/VersionNews';
-import {metric,square} from './lib/monitor';
+
 import { DesignState, OfflineNotice } from './components/DesignSystem';
 import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -157,8 +157,16 @@ const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'music', 'cinema'
 function SystemBridge({ go }: { go: (t: TabId) => void }) {
   const toast = useToast();
   useEffect(() => {
-    if (!isNative) return;
+    const finish = (url: string) => {
+      void import('./lib/googleAccount').then(m => m.finishGoogle(url))
+        .then(msg => { if (msg) toast(msg); }).catch(() => toast('Falha ao entrar com Google.'));
+    };
+    if (!isNative) {
+      if (/[?&](code|error)=/.test(location.search)) finish(location.href);
+      return;
+    }
     const open = (url: string) => {
+      if (url.startsWith('app812://auth/google?')) return finish(url);
       const what = url.replace(/^app812:\/\/+/i, '').split(/[/?#]/)[0].toLowerCase();
       if (retiredRoute(what)) { go('home'); return; }
       if (what === 'agua') {
@@ -250,11 +258,6 @@ export default function App() {
     if (retiredRoute(t)) t=restoreTab(t,ORDER,'home');
     if (!ORDER.includes(t)) return;
     setIntelligence(false);
-    if(t==='music' && isNative){
-      metric('square',100);
-      void square.open().then(()=>metric('square',200)).catch(e=>{metric('square',500);report('native',e)});
-      return;
-    }
     lastIn.current[spaceOf(t)] = t;
     trackNav(t);
     if (requested.current === t && !launcherRef.current) return;

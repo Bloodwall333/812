@@ -69,12 +69,26 @@ const toTrack = (t: any): Track => ({ // eslint-disable-line @typescript-eslint/
 });
 let catalog: Record<string, Track> | undefined;
 const trackIndex = () => catalog ??= read<Record<string, Track>>(K.tracks, {});
+let saveTracks: ReturnType<typeof setTimeout> | undefined;
+function flushTracks() {
+  if (!saveTracks) return;
+  clearTimeout(saveTracks);
+  saveTracks = undefined;
+  write(K.tracks, catalog);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushTracks);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushTracks(); });
+}
 const keep = (list: Track[]) => {
   const m = trackIndex();
   // your own files live in IndexedDB with their covers; their object URLs die with the page
   for (const t of list) if (!t.local) m[t.id] = t;
   const ids = Object.keys(m); if (ids.length > 1500) for (const id of ids.slice(0, ids.length - 1500)) delete m[id];
-  write(K.tracks, m);
+  if (list.some(t => !t.local)) {
+    clearTimeout(saveTracks);
+    saveTracks = setTimeout(flushTracks, 500);
+  }
   return list;
 };
 const streamable = (l: any[]) => l.filter((t) => t && t.is_streamable !== false && !t.is_delete); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -353,7 +367,7 @@ export const searchOffline = (q: string) => {
 export async function search(q: string): Promise<{ tracks: Track[]; artists: { id: string; name: string; art?: string; followers: number }[]; local: Track[] }> {
   const term = q.trim();
   if (!term) return { tracks: [], artists: [], local: [] };
-  write(K.q, [term, ...read<string[]>(K.q, []).filter((x) => x.toLowerCase() !== term.toLowerCase())].slice(0, 12));
+  if (!preferences().privateSearch) write(K.q, [term, ...read<string[]>(K.q, []).filter((x) => x.toLowerCase() !== term.toLowerCase())].slice(0, 12));
   const local = searchOffline(term);
   if (!ls.online) return { tracks: [], artists: [], local };
   const [t, u] = await Promise.all([api('/tracks/search?query=' + encodeURIComponent(term)).catch((e) => { if (local.length) return []; throw e; }), api('/users/search?query=' + encodeURIComponent(term)).catch(() => [])]);
@@ -567,8 +581,19 @@ function enableGraph() {
 }
 
 /* ───────── player ───────── */
-interface PState { queue: Track[]; index: number; playing: boolean; loading: boolean; time: number; dur: number; shuffle: boolean; repeat: 'off' | 'all' | 'one'; error?: string; v: number }
-let ps: PState = { queue: [], index: -1, playing: false, loading: false, time: 0, dur: 0, shuffle: false, repeat: 'off', v: 0 };
+const prefKey = 'misanthropy.music.options';
+const defaults = { compact:false, privateSearch:false, libraryFirst:false, localOnly:false, autoplay:true, largeLyrics:false };
+export function preferences() { return {...defaults, ...read<Partial<typeof defaults>>(prefKey,{})}; }
+export function changePreference(key: keyof typeof defaults, value:boolean) {
+  write(prefKey, {...preferences(),[key]:value});
+  if (key === 'autoplay') set({autoplay:value});
+}
+export function forgetSearch(term?:string) {
+  write(K.q,term ? recentQueries().filter(q=>q!==term) : []);
+}
+export function clearHistory() { write(K.hist, []); }
+interface PState { autoplay:boolean; sleep:number; queue: Track[]; index: number; playing: boolean; loading: boolean; time: number; dur: number; shuffle: boolean; repeat: 'off' | 'all' | 'one'; error?: string; v: number }
+let ps: PState = { autoplay:preferences().autoplay, sleep:0, queue: [], index: -1, playing: false, loading: false, time: 0, dur: 0, shuffle: false, repeat: 'off', v: 0 };
 const subs = new Set<() => void>();
 function emit() { ps = { ...ps, v: ps.v + 1 }; subs.forEach((f) => f()); }
 const set = (p: Partial<PState>) => { ps = { ...ps, ...p }; emit(); };
@@ -586,7 +611,7 @@ interface Deck { el: HTMLAudioElement; node: MediaElementAudioSourceNode | null;
 const decks: Deck[] = [];
 let cur = 0;
 let fade: { from: Deck; to: Deck; plan?: { start: number; span: number }; t0: number; len: number; timer: ReturnType<typeof setInterval> } | null = null;
-let prepared: { deck: Deck; index: number; id: string } | null = null;
+let prepared: { ready: boolean; deck: Deck; index: number; id: string } | null = null;
 let token = 0;
 let attempt = 0;
 let failures = 0;
@@ -659,6 +684,7 @@ function bind(a: HTMLAudioElement) {
     const d = deckOf(a);
     if (fade && d === fade.from) { endFade(); return; }
     if (!active()) return;
+    if (ps.sleep === -1) { setSleep(0); pause(); set({playing:false}); return; }
     if (ps.repeat === 'one') { logPlay(); a.currentTime = 0; void a.play(); return; }
     void next(true);
   });
@@ -772,8 +798,12 @@ async function srcFor(t: Track): Promise<{ url: string; obj: boolean }> {
   }
   return { url: streamUrl(await host(), t.id), obj: false };
 }
-async function setSrc(d: Deck, t: Track) {
+async function setSrc(d: Deck, t: Track, valid: () => boolean) {
   const s = await srcFor(t);
+  if (!valid()) {
+    if (s.obj) URL.revokeObjectURL(s.url);
+    return;
+  }
   if (d.obj) URL.revokeObjectURL(d.obj);
   // a deck that fell back to a plain element gets a CORS one again for the next track
   if (d.plain) freshEl(d, false);
@@ -784,6 +814,7 @@ async function setSrc(d: Deck, t: Track) {
 }
 /** load the next track on the idle deck a little before the end, so the switch is (almost) gapless */
 function nearEnd(a: HTMLAudioElement) {
+  if (ps.sleep === -1) return;
   const dur = a.duration;
   if (!Number.isFinite(dur) || dur <= 0 || fade) return;
   const left = (dur - a.currentTime) / (a.playbackRate || 1);
@@ -793,8 +824,14 @@ function nearEnd(a: HTMLAudioElement) {
     const t = i === null ? undefined : ps.queue[i];
     if (t && i !== null && (ls.online || ls.offline[t.id])) {
       const d = deck(1 - cur);
-      prepared = { deck: d, index: i, id: t.id };
-      void setSrc(d, t).then(() => { if (prepared?.deck === d) { d.el.preload = 'auto'; d.el.load(); } }).catch(() => { prepared = null; });
+      const request = { deck: d, index: i, id: t.id, ready: false };
+      prepared = request;
+      void setSrc(d, t, () => prepared === request).then(() => {
+        if (prepared !== request) return;
+        request.ready = true;
+        d.el.preload = 'auto';
+        d.el.load();
+      }).catch(() => { if (prepared === request) prepared = null; });
     }
   }
   if (xf > 0 && !a.paused && ps.repeat !== 'one') {
@@ -816,7 +853,7 @@ function sync() {
 }
 function logPlay() {
   const t = current();
-  if (!t || Date.now() - startedAt < 1500) return;
+  if (!t || !startedAt || Date.now() - startedAt < 1500) return;
   write(K.hist, [{ id: t.id, at: Date.now(), listened: Math.round(listened) }, ...history()].slice(0, 600));
   listened = 0;
 }
@@ -859,7 +896,7 @@ async function go(i: number, how: 'auto' | 'skip' | 'direct' = 'skip') {
   if (ls.fxNote) lset({ fxNote: '' });
   const old = decks[cur];
   const oldPlaying = !!old && !old.el.paused && !!old.el.getAttribute('src');
-  const usePrepared = prepared && prepared.index === j && prepared.id === t.id ? prepared.deck : null;
+  const usePrepared = prepared?.ready && prepared.index === j && prepared.id === t.id ? prepared.deck : null;
   prepared = null;
   endFade();
   const d = usePrepared ?? deck(old && oldPlaying ? 1 - cur : cur);
@@ -868,7 +905,7 @@ async function go(i: number, how: 'auto' | 'skip' | 'direct' = 'skip') {
   set({ index: j, loading: true, time: 0, dur: t.duration, error: undefined });
   ps.time = 0; startedAt = Date.now(); listened = 0; lastTick = 0;
   if (!usePrepared) {
-    try { await setSrc(d, t); } catch { if (my === token) void recover(); return; }
+    try { await setSrc(d, t, () => my === token); } catch { if (my === token) void recover(); return; }
     if (my !== token) return;
   } else if (ls.fx.on) wire(d);
   d.el.playbackRate = ls.fx.speed; d.el.preservesPitch = ls.fx.keepPitch;
@@ -880,7 +917,13 @@ async function go(i: number, how: 'auto' | 'skip' | 'direct' = 'skip') {
   if (ctx && ls.fx.on && ctx.state !== 'running') void ctx.resume().catch(() => {});
   try { await d.el.play(); } catch (e) { if (my === token && (e as Error).name !== 'AbortError') set({ loading: false, playing: false }); }
   // queue running out: top it up with what matches the last track
-  if (j >= ps.queue.length - 2) similar(t, 15).then((more) => { const have = new Set(ps.queue.map((x) => x.id)); set({ queue: [...ps.queue, ...more.filter((x) => !have.has(x.id))] }); }).catch(() => {});
+  const queue = ps.queue;
+  if (my === token && ps.autoplay && j >= queue.length - 2 && ls.online) {
+    void similar(t, 15).then(more => {
+      if (my !== token || queue !== ps.queue || !ps.autoplay) return;
+      set({ queue: dedupe([...queue, ...more]) });
+    }).catch(() => {});
+  }
 }
 
 const dedupe = (l: Track[]) => uniq(l);
@@ -889,6 +932,7 @@ export function playList(list: Track[], start = 0) {
   const q = dedupe(list);
   const id = list[start]?.id;
   prepared = null;
+  logPlay(); startedAt = 0;
   set({ queue: q });
   void go(Math.max(0, q.findIndex((x) => x.id === id)), 'skip');
 }
@@ -921,11 +965,17 @@ export function removeFromQueue(id: string) {
 }
 export async function resume() {
   const d = decks[cur];
-  if (!d?.el.getAttribute('src')) { if (ps.index >= 0) return go(ps.index, 'direct'); return; }
+  if (!d?.el.getAttribute('src') || d.id !== current()?.id) { if (ps.index >= 0) return go(ps.index, 'direct'); return; }
   if (ctx && ctx.state !== 'running') await ctx.resume().catch(() => {});
   try { await d.el.play(); } catch { /* user gesture missing */ }
 }
-export function pause() { endFade(); decks[cur]?.el.pause(); }
+export function pause() {
+  token++;
+  endFade();
+  for (const d of decks) d.el.pause();
+  set({playing:false, loading:false});
+  sync();
+}
 export const toggle = () => (ps.playing ? pause() : void resume());
 export function seek(s: number) {
   const a = decks[cur]?.el;
@@ -948,6 +998,8 @@ export async function prev() { const a = decks[cur]?.el; if (a && a.currentTime 
 export const setShuffle = (v: boolean) => { shuffleNext = null; prepared = null; set({ shuffle: v }); };
 export const cycleRepeat = () => set({ repeat: ps.repeat === 'off' ? 'all' : ps.repeat === 'all' ? 'one' : 'off' });
 export function stopAll() {
+  setSleep(0);
+  clearInterval(watchdog ?? undefined); watchdog = null;
   endFade(); prepared = null; token++;
   for (const d of decks) { d.el.pause(); d.el.removeAttribute('src'); if (d.obj) { URL.revokeObjectURL(d.obj); d.obj = null; } }
   set({ queue: [], index: -1, playing: false, loading: false, error: undefined });
@@ -955,3 +1007,36 @@ export function stopAll() {
   if (isNative) Playback.stop().catch(() => {});
 }
 export const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+export function setSleep(minutes:number) {
+  clearTimeout(sleepTimer);
+  if (minutes > 0) sleepTimer = setTimeout(() => { pause(); set({sleep:0}); }, minutes*60000);
+  set({sleep:minutes});
+}
+export function clearUpcoming() {
+  prepared = null;
+  shuffleNext = null;
+  set({queue:ps.queue.slice(0,ps.index+1)});
+}
+export function mixUpcoming() {
+  const tail = ps.queue.slice(ps.index+1);
+  for(let i=tail.length-1;i>0;i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [tail[i],tail[j]] = [tail[j],tail[i]];
+  }
+  prepared = null;
+  shuffleNext = null;
+  set({queue:ps.queue.slice(0,ps.index+1).concat(tail), shuffle:false});
+}
+export function saveQueue(name:string) {
+  if (!ps.queue.length || !name.trim()) return;
+  keep(ps.queue);
+  const playlist = createPlaylist(name);
+  reorderPlaylist(playlist.id, ps.queue.map(t=>t.id));
+}
+export function bookmark(id:string, seconds?:number) {
+  const key = 'misanthropy.music.mark.' + id;
+  if (seconds !== undefined) write(key,seconds);
+  return read<number | null>(key,null);
+}
