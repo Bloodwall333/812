@@ -112,3 +112,8 @@ A referência de cada linha indica o último código avaliado. FALTA inclui iten
 - Alterado apenas o modo gráfico do emulador para SwiftShader atual sem Vulkan; preservadas as verificações existentes e adicionadas evidências de saída do processo e crash no momento da falha. Nova execução necessária.
 - Pushes 184 e 186: cache de assinatura não encontrado no escopo da branch e secrets de assinatura ausentes. Não substituir chave nem liberar publicação sem validação Android.
 - 812-edge: execução 12 aprovada após nova tentativa com configuração da Cloudflare.
+
+## 1.0.56 — início do player oficial
+
+- PARCIAL: Activity isolada com IFrame Player API, navegação de links de vídeo, pausa ao sair, retomada de posição, tela cheia nativa, compartilhamento e erro de incorporação. Mantidos os controles oficiais e nenhuma reprodução oculta. Login, lista local de salvos, canal, descrição, comentários, fila, cache de cota e teste instrumentado de reprodução ainda pendentes. Não concluído sem capturas Android.
+- PARCIAL: histórico recente com cartões 16:9 e seletor centralizado. Detalhe de filme e demais ajustes de layout pendentes.

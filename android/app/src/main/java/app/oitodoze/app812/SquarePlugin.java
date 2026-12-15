@@ -28,12 +28,13 @@ public class SquarePlugin extends Plugin {
         }
         getActivity().runOnUiThread(() -> {
             try {
-                Intent video = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:" + id));
-                video.setPackage("com.google.android.youtube");
+                Intent video = new Intent(getActivity(), YouTubePlayerActivity.class);
+                video.putExtra("video", id);
+                video.putExtra("title",call.getString("title"));
                 getActivity().startActivity(video);
                 call.resolve();
             } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
-                call.reject("Aplicativo do YouTube indisponível");
+                call.reject("Não foi possível abrir o player interno");
             }
         });
     }
