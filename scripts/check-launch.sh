@@ -23,7 +23,7 @@ captures=Path('android-captures')
 captures.mkdir(exist_ok=True)
 def capture(name):
     data=sp.check_output(['adb','exec-out','screencap','-p'],timeout=30)
-    if not data.startswith(b'\\x89PNG'):
+    if not data.startswith(bytes.fromhex('89504e470d0a1a0a')):
         raise RuntimeError('Captura Android inválida')
     (captures/(name+'.png')).write_bytes(data)
 def find(label,tap=False):
