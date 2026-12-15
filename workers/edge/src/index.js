@@ -1,5 +1,5 @@
-import {service,servicePath,offline} from './services.js';
-import {imageResponse} from './images.js';
+import {service,servicePath} from './services.js';
+import {retryAfter} from './limit.js';
 import {catalogue,catalogueRoute} from './catalogue.js';
 const SERVICE='812-edge';
 const ORIGINS=new Set(['https://localhost','capacitor://localhost']);
@@ -37,15 +37,15 @@ async function equalSecret(a,b){
  const enc=new TextEncoder();const [x,y]=await Promise.all([crypto.subtle.digest('SHA-256',enc.encode(a)),crypto.subtle.digest('SHA-256',enc.encode(b))]);
  const u=new Uint8Array(x),v=new Uint8Array(y);let d=0;for(let i=0;i<u.length;i++)d|=u[i]^v[i];return d===0;
 }
-async function flagsFor(env){let stored;try{stored=await env.EDGE_KV?.get('flags','json')}catch{}const flags=cleanFlags(stored);if(typeof stored?.cinema!=='boolean')flags.cinema=!!(env.TMDB_TOKEN||env.YT_KEY);return flags;}
+async function flagsFor(env){let stored;try{stored=await env.EDGE_KV?.get('flags','json')}catch{}const flags=cleanFlags(stored);return flags;}
 async function handle(request,env){
  const origin=request.headers.get('Origin')||'';
  if(origin&&!ORIGINS.has(origin))return response('',403,{error:'origin_denied'});
  const url=new URL(request.url);
  const methods={'/health':'GET','/flags':'GET','/crash':'POST'};
- if(request.method==='GET'&&url.pathname.startsWith('/imgs/'))return imageResponse(url,origin);
  const media=catalogueRoute(url);
  const extra=servicePath(url.pathname);
+ if(!media&&/^\/(yt|tmdb|lastfm)\//.test(url.pathname))return response(origin,400,{error:'bad_request'});
  if(extra)methods[url.pathname]=url.pathname.startsWith('/hb/')||url.pathname==='/speed'&&request.method==='POST'?'POST':'GET';
  if(media)methods[url.pathname]='GET';
  if(!Object.hasOwn(methods,url.pathname)||(!media&&!extra&&url.search))return response(origin,404,{error:'not_found'});
@@ -56,18 +56,25 @@ async function handle(request,env){
  if(request.method!==methods[url.pathname])return response(origin,405,{error:'method_not_allowed'},{Allow:methods[url.pathname]});
  try{
   if(media||extra){
-   if(media&&!(await flagsFor(env)).cinema)return response(origin,200,{enabled:false,results:[],items:[]});
+   if(!origin&&!url.pathname.startsWith('/hb/'))return response('',403,{error:'origin_denied'});
+   const wait=await retryAfter(request,url.pathname==='/yt/search');
+   if(wait)return response(origin,429,{error:'rate_limited'},{'Retry-After':String(wait),'Access-Control-Expose-Headers':'Retry-After'});
+   if(media&&media.kind!=='lastfm'&&!(await flagsFor(env)).cinema)return response(origin,503,{error:'disabled'});
    const result=await (extra?service:catalogue)(request,env);
    const out=new Response(result.body,result);
    out.headers.set('Vary','Origin');
    if(origin)out.headers.set('Access-Control-Allow-Origin',origin);
    return out;
   }
-  if(url.pathname==='/health')return response(origin,200,{ok:true,service:SERVICE,schema:1,kv:!!env.EDGE_KV,tmdb:!!env.TMDB_TOKEN,yt:!!env.YT_KEY,crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)},{'Cache-Control':'public, max-age=60'});
+  if(url.pathname==='/health'){
+   let kv=false,flags=cleanFlags();
+   try{if(env.EDGE_KV){flags=cleanFlags(await env.EDGE_KV.get('flags','json'));kv=true}}catch{}
+   return response(origin,200,{ok:kv,service:SERVICE,schema:1,sha:env.SHA||'local',kv,tmdb:!!env.TMDB_TOKEN,yt:!!env.YT_KEY,lastfm:!!env.LASTFM_KEY,flags:{cinema:flags.cinema},crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)});
+  }
   if(url.pathname==='/flags'){
    const flags=await flagsFor(env);
    flags.remoteCrash=flags.remoteCrash&&!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID);
-   return response(origin,200,{schema:1,flags},{'Cache-Control':'public, max-age=900'});
+   return response(origin,200,{schema:1,flags},{'Cache-Control':'public, max-age=60'});
   }
   // Never accept arbitrary telemetry from the public internet before explicit configuration.
   if(!env.CRASH_TOKEN||!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID)return response(origin,503,{error:'not_configured'});
@@ -93,17 +100,7 @@ async function handle(request,env){
  }catch{return response(origin,503,{error:'temporarily_unavailable'});}
 }
 export default {async fetch(request,env){
- try{
-  const u=new URL(request.url);
-  if(u.pathname==='/health'&&request.method==='GET'&&!u.search&&!request.headers.has('Origin'))return Response.json({ok:true,service:'812-edge',schema:1,kv:!!env.EDGE_KV,tmdb:!!env.TMDB_TOKEN,yt:!!env.YT_KEY,crashConfigured:!!(env.CRASH_TOKEN&&env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID)});
-  return await handle(request,env)
- }catch{return Response.json({error:'unavailable'},{status:503})}
-},async scheduled(_controller,env){if(!env.EDGE_KV)return;try{await env.EDGE_KV.put('heartbeat',new Date().toISOString(),{expirationTtl:86400});await offline(env);
- if(env.YT_KEY&&env.TMDB_TOKEN&&!await env.EDGE_KV.get('media-check')){
-  const statuses={};
-  for(const path of ['/tmdb/trending','/yt/trending']){
-   const r=await handle(new Request('https://812-edge.inluvianna812.workers.dev'+path),env);
-   const data=await r.json();statuses[path]={status:r.status,count:(data.results||data.items||[]).length}
-  }
-  await env.EDGE_KV.put('media-check',JSON.stringify(statuses),{expirationTtl:86400});
- }}catch{/* next scheduled invocation can retry */}}};
+ try{return await handle(request,env)}catch{return Response.json({error:'provider_unavailable'},{status:503})}
+},async scheduled(_controller,env){
+ await env.EDGE_KV?.put('heartbeat',new Date().toISOString(),{expirationTtl:86400});
+}};

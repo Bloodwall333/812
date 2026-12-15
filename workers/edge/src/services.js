@@ -1,11 +1,11 @@
-import {limitedBody,admit} from './limit.js';
+import {limitedBody} from './limit.js';
 const bots=['behanc','playbot','pix','downloader','inluvianna'];
 const enc=new TextEncoder();
 const gh='https://api.github.com';
 export const servicePath=p=>/^\/(gh\/|hb\/|social\/|bots$|meteo$|overpass$|rates$|speed$|ci$|usage$)/.test(p);
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 async function upstream(url,ttl,headers={}){
- const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'812-edge/1.0 (github.com/Bloodwall333/812)',...headers},redirect:'error',signal:AbortSignal.timeout(16000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':ttl,'400-599':0}}});
+ const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'812-edge/1.0 (github.com/Bloodwall333/812)',...headers},redirect:'error',signal:AbortSignal.timeout(6000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':ttl,'400-599':0}}});
  if(!r.ok)throw Error('upstream');
  return JSON.parse(await limitedBody(r));
 }
@@ -38,7 +38,7 @@ export async function offline(env,now=Date.now(),send=fetch){
 export async function service(req,env){
  const url=new URL(req.url),p=url.pathname,q=url.searchParams;
  if(p.startsWith('/hb/'))return heartbeat(req,env,p.slice(4));
- if(!await admit(req,env))return reply({},429);
+
  if(p==='/bots')return reply(await Promise.all(bots.map(async name=>({name,...await env.EDGE_KV.get('hb:'+name,'json')}))));
  if(p==='/usage')return reply({heartbeat:await env.EDGE_KV.get('heartbeat')});
  if(p==='/speed'){
