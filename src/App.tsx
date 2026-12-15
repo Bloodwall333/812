@@ -208,6 +208,14 @@ function SaveErrorWatch() {
 
 export default function App() {
   const flags=useFlags();
+  useEffect(()=>{
+    if(!flags.calistenia)return;
+    const warm=()=>{void import('./screens/Calistenia').catch(()=>{})};
+    if(window.requestIdleCallback){
+      const id=window.requestIdleCallback(warm,{timeout:4000});return()=>window.cancelIdleCallback(id);
+    }
+    const timer=setTimeout(warm,2500);return()=>clearTimeout(timer);
+  },[flags.calistenia]);
   useEffect(()=>{void refreshFlags();window.addEventListener('online',refreshFlags);return()=>window.removeEventListener('online',refreshFlags)},[]);
   const [tab, setTab] = useState<TabId>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);

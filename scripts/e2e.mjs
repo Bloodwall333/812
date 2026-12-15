@@ -433,7 +433,7 @@ try {
       await p.screenshot({path:'out/treino-'+width+'-'+name+'.png'});
     }
     await p.evaluate(()=>window.dispatchEvent(new CustomEvent('app:go',{detail:'home'})));
-    await p.locator('#pane-home').getByRole('button',{name:'Ajustes',exact:true}).click();
+    await p.getByRole('button',{name:'Ajustes',exact:true}).click();
     await p.getByText('Status dos serviços',{exact:true}).click();
     await p.getByRole('button',{name:'Verificar agora',exact:true}).click();
     await p.getByText('Servidor 812-edge',{exact:true}).waitFor();
@@ -441,6 +441,24 @@ try {
     await p.screenshot({path:'out/diagnostico-'+width+'.png'});
     await p.context().close();
   }
+  p=await page();
+  await p.route(config.url+'/health',r=>r.fulfill({json:{ok:true,service:'812-edge',tmdb:true,yt:true}}));
+  await p.route(config.url+'/flags',r=>r.fulfill({json:{flags:{cinema:true}}}));
+  let failAll=false;
+  await p.route(config.url+'/tmdb/**',r=>failAll||r.request().url().includes('now-playing')?r.fulfill({status:403,json:{error:'key_missing'}}):r.fulfill({json:{results:[{id:42,title:'Teste de catálogo'}]}}));
+  await p.goto(url);
+  await p.locator('.shortcut052').getByText('Cinema').waitFor();
+  await p.waitForTimeout(1500);
+  await p.locator('.shortcut052').getByText('Cinema').click();
+  await p.getByText('Ver detalhes',{exact:true}).waitFor();
+  await p.locator('.cine section [role=alert]').first().waitFor();
+  check('Uma prateleira fora não esconde o catálogo',await p.locator('.cineHero').isVisible());
+  failAll=true;
+  await p.getByPlaceholder('Filmes e séries').fill('teste');
+  await p.locator('.cine form button').click();
+  await p.locator('.cine > [role=alert]').waitFor();
+  check('Todas as prateleiras fora mostram a causa em português',(await p.locator('.cine > [role=alert]').innerText()).includes('chave do catálogo'));
+  await p.context().close();
   check('nenhum erro de página', errors.length === 0, errors.join(' | '));
 } catch (e) {
   console.error(e);

@@ -29,8 +29,8 @@ export default function Cinema({active}:{active:boolean}){
  const {youtube}=useFlags();
  const [recent,setRecent]=useState<Video[]>([]),[problem,setProblem]=useState<EdgeError>(),[old,setOld]=useState(false);
  const reload=useRef<(i:number)=>void>(()=>{});
- useEffect(()=>{if(!youtube&&tab==='YouTube')select('Cinema')},[youtube]);
  const [tab,select]=useState('Cinema'),[shelf,setShelf]=useState<Row[]>([]),[query,type]=useState(''),[q,search]=useState(''),[busy,load]=useState(true),[error,fail]=useState(''),[current,show]=useState<Item>(),[detail,set]=useState<Details>(),[videos,watch]=useState<Video[]>([]),[list,save]=useState<Saved[]>([]),[retry,again]=useState(0);
+ useEffect(()=>{if(!youtube&&tab==='YouTube')select('Cinema')},[youtube,tab]);
  useJump(true,'cinema',key=>{const [media_type,id]=key.split(':');if((media_type==='tv'||media_type==='movie')&&/^\d+$/.test(id)){select('Cinema');show({media_type,id:Number(id)})}});
  useEffect(()=>{const c=new AbortController(),signal=c.signal;fail('');load(true);set(undefined);
  setProblem(undefined);setOld(false);
