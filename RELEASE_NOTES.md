@@ -1,5 +1,5 @@
-# Misanthropy 1.0.59
+# Misanthropy 1.0.60
 
-- No Android, a aba Música abre diretamente o Square, sem tela intermediária.
-- Capas, busca, fila e miniplayer receberam novos espaçamentos e mais contraste.
-- O player destaca o botão de reprodução e usa um disco com a inicial da faixa quando não há capa.
+- O aplicativo passa a ter somente a experiência de música.
+- O cartão de abertura original permanece como entrada do aplicativo, agora direcionando ao player Square.
+- Navegação, ferramentas e módulos não musicais deixam de ser exibidos.
