@@ -48,7 +48,7 @@ try {
   await search.waitFor({ state: 'visible', timeout: 5000 });
   check('pesquisa musical disponível', await search.isVisible());
 
-  const libraryTab = page.getByRole('button', { name: 'Biblioteca', exact: true });
+  const libraryTab = pane.getByRole('tab', { name: 'Biblioteca', exact: true });
   await libraryTab.waitFor({ state: 'visible', timeout: 5000 });
   await libraryTab.click();
   const importButton = pane.getByRole('button', { name: /Importar do celular/ });
