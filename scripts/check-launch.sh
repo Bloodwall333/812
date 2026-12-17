@@ -41,7 +41,12 @@ def find(label,tap=False):
         except (ET.ParseError,sp.CalledProcessError,sp.TimeoutExpired): continue
         for node in root.iter("node"):
             values=(node.get("text",""),node.get("content-desc",""),node.get("hint",""))
-            if label in values or (label=="Pesquisar músicas" and any(label in v for v in values)):
+            is_music_search = label == "Pesquisar músicas" and (
+                any(label in v for v in values)
+                or (node.get("class", "").endswith("EditText")
+                    and any("Músicas" in v or "artistas" in v for v in values))
+            )
+            if label in values or is_music_search:
                 if tap:
                     box=list(map(int,re.findall(r'-?\d+',node.get("bounds",""))))
                     if len(box)!=4: continue
