@@ -2,7 +2,7 @@ import { http } from './native';
 
 export interface Recording {
   id:string; title:string; artist:string; image?:string;
-  provider:'YouTube'|'Spotify'|'Apple'; preview?:string;
+  provider:'YouTube'|'Spotify'|'Apple'|'SoundCloud'; preview?:string;
 }
 export interface MusicBackend {
   search(query:string):Promise<Recording[]>;
@@ -40,6 +40,25 @@ export const backends:Record<Recording['provider'],MusicBackend>={
    }).slice(0,10);
   },
   player:t=>'https://www.youtube.com/embed/'+t.id+'?playsinline=1&autoplay=1'
+ },
+ SoundCloud:{
+  async search(q){
+   const term=canonical(q);
+   if(!term || term.length<2)return [];
+   // SoundCloud's public web client id is not an OAuth secret; it is used by its public read-only web API.
+   const clientId='EsIST4DWFy7hEa8mvPoVwdjZ4NTZqmei';
+   const url='https://api-v2.soundcloud.com/search/tracks?q='+encodeURIComponent(term)+'&client_id='+clientId+'&limit=12&offset=0';
+   const r=await http(url,{json:true,timeout:9000});
+   if(r.status===401||r.status===403)throw new Error('SoundCloud recusou a chave pública atual');
+   if(r.status>=300)throw new Error('SoundCloud respondeu '+r.status);
+   type SoundCloudTrack={id:number;urn?:string;title:string;permalink_url:string;duration?:number;artwork_url?:string|null;user?:{username?:string};publisher_metadata?:{artist?:string};streamable?:boolean;policy?:string};
+   const data=(r.data as {collection?:SoundCloudTrack[]}).collection??[];
+   return data.filter(t=>t&&t.id&&t.title&&t.permalink_url&&t.policy!=='BLOCK').slice(0,12).map((t):Recording=>({
+    id:String(t.id),provider:'SoundCloud',title:t.title,artist:t.publisher_metadata?.artist||t.user?.username||'SoundCloud',
+    image:t.artwork_url?.replace('-large','-t500x500')||undefined
+   }));
+  },
+  player:t=>'https://w.soundcloud.com/player/?url='+encodeURIComponent('https://api.soundcloud.com/tracks/'+t.id)+'&auto_play=true&visual=false&show_artwork=true&show_comments=false&show_user=true&hide_related=true&color=%23b8b8b8'
  },
  Apple:{
   async search(q){
