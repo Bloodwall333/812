@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="\${1:?usage: apply-reece.sh <square-source-dir>}"
+ROOT="${1:?usage: apply-reece.sh <square-source-dir>}"
 ROOT="$(cd "$ROOT" && pwd)"
 BRANDING_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOGO="$BRANDING_ROOT/reece-logo.png"
