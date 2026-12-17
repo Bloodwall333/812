@@ -10,10 +10,21 @@ import { http, httpBin, isNative } from './native';
  * on sources the browser lets us read (CORS) — anything else plays untouched rather than silent.
  * Taste is learned from what you finish, skip and like.
  */
-export interface Track { id: string; title: string; artist: string; artistId: string; art?: string; artBig?: string; duration: number; genre?: string; mood?: string; plays?: number; local?: boolean }
+export interface Track { id: string; title: string; artist: string; artistId: string; art?: string; artBig?: string; duration: number; genre?: string; mood?: string; plays?: number; local?: boolean; provider?: 'audius' | 'soundcloud' }
 interface Play { id: string; at: number; listened: number }
 
 const APP = 'Misanthropy';
+const SOUNDCLOUD_CLIENT_ID = 'EsIST4DWFy7hEa8mvPoVwdjZ4NTZqmei';
+const soundCloudJson = async (url: string) => { const r = await http(url, { json: true, timeout: 12000 }); if (r.status >= 300) throw new Error('SoundCloud respondeu ' + r.status); return r.data as any; }; // eslint-disable-line @typescript-eslint/no-explicit-any
+async function soundCloudStream(id: string): Promise<string> {
+  const track = await soundCloudJson(`https://api-v2.soundcloud.com/tracks/${encodeURIComponent(id)}?client_id=${SOUNDCLOUD_CLIENT_ID}`);
+  const transcodings = track?.media?.transcodings ?? [];
+  const item = transcodings.find((x: any) => x?.format?.protocol === 'progressive' && /^audio\//.test(x?.format?.mime_type ?? '')) ?? transcodings.find((x: any) => x?.format?.protocol === 'progressive'); // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!item?.url) throw new Error('SoundCloud não disponibilizou reprodução para esta faixa');
+  const resolved = await soundCloudJson(item.url + (item.url.includes('?') ? '&' : '?') + 'client_id=' + SOUNDCLOUD_CLIENT_ID);
+  if (typeof resolved?.url !== 'string' || !/^https:\/\//.test(resolved.url)) throw new Error('URL de reprodução SoundCloud inválida');
+  return resolved.url;
+}
 const K = { hist: 'misanthropy.music.hist', likes: 'misanthropy.music.likes', tracks: 'misanthropy.music.tracks', mix: 'misanthropy.music.mix', host: 'misanthropy.music.host', q: 'misanthropy.music.recentq', pl: 'misanthropy.music.playlists', fx: 'misanthropy.music.fx' };
 const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* quota: history is a nicety */ } };
@@ -370,9 +381,21 @@ export async function search(q: string): Promise<{ tracks: Track[]; artists: { i
   if (!preferences().privateSearch) write(K.q, [term, ...read<string[]>(K.q, []).filter((x) => x.toLowerCase() !== term.toLowerCase())].slice(0, 12));
   const local = searchOffline(term);
   if (!ls.online) return { tracks: [], artists: [], local };
-  const [t, u] = await Promise.all([api('/tracks/search?query=' + encodeURIComponent(term)).catch((e) => { if (local.length) return []; throw e; }), api('/users/search?query=' + encodeURIComponent(term)).catch(() => [])]);
+  const [audiusResult, artistResult, soundCloudResult] = await Promise.allSettled([
+    api('/tracks/search?query=' + encodeURIComponent(term)),
+    api('/users/search?query=' + encodeURIComponent(term)),
+    soundCloudJson('https://api-v2.soundcloud.com/search/tracks?q=' + encodeURIComponent(term) + '&client_id=' + SOUNDCLOUD_CLIENT_ID + '&limit=12&offset=0'),
+  ]);
+  const audius = audiusResult.status === 'fulfilled' ? streamable(audiusResult.value ?? []).map((t: any) => ({ ...toTrack(t), provider: 'audius' as const })) : []; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const sc = soundCloudResult.status === 'fulfilled' ? ((soundCloudResult.value?.collection ?? []) as any[]).filter((t) => t?.id && t?.title && t?.policy !== 'BLOCK' && t?.streamable !== false).map((t) => ({
+    id: 'sc:' + String(t.id), title: String(t.title), artist: t.publisher_metadata?.artist || t.user?.username || 'SoundCloud',
+    artistId: 'soundcloud:' + String(t.user?.id ?? t.id), duration: Math.max(0, Math.round((t.duration ?? 0) / 1000)),
+    art: t.artwork_url?.replace('-large', '-t500x500') || t.user?.avatar_url || undefined,
+    artBig: t.artwork_url?.replace('-large', '-t500x500') || undefined, provider: 'soundcloud' as const,
+  })) : [];
+  const u = artistResult.status === 'fulfilled' ? artistResult.value : [];
   return {
-    tracks: keep(streamable(t ?? []).map(toTrack)),
+    tracks: keep([...audius, ...sc].sort((x, y) => Number(fold(x.title + ' ' + x.artist).includes(fold(term))) - Number(fold(y.title + ' ' + y.artist).includes(fold(term)))).reverse()),
     artists: (u ?? []).slice(0, 8).map((a: any) => ({ id: a.id, name: a.name, art: a.profile_picture?.['480x480'] ?? a.profile_picture?.['150x150'], followers: a.follower_count ?? 0 })), // eslint-disable-line @typescript-eslint/no-explicit-any
     local,
   };
@@ -701,7 +724,7 @@ async function recover() {
   const t = current(), d = decks[cur];
   if (!t || !d) return;
   const my = token;
-  if (attempt === 0 && !ls.offline[t.id] && ls.online) {
+  if (t.provider !== 'soundcloud' && attempt === 0 && !ls.offline[t.id] && ls.online) {
     attempt = 1;
     const at = d.el.currentTime;
     const h = rotateHost(await host());
@@ -796,6 +819,7 @@ async function srcFor(t: Track): Promise<{ url: string; obj: boolean }> {
     const b = await idb.get<Blob>('audio', t.id).catch(() => undefined);
     if (b) return { url: URL.createObjectURL(b), obj: true };
   }
+  if (t.provider === 'soundcloud' && t.id.startsWith('sc:')) return { url: await soundCloudStream(t.id.slice(3)), obj: false };
   return { url: streamUrl(await host(), t.id), obj: false };
 }
 async function setSrc(d: Deck, t: Track, valid: () => boolean) {
