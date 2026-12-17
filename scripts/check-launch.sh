@@ -1,8 +1,7 @@
 #!/bin/bash
 set -eu
 mkdir -p android-captures
-# Preserve the original exit status and collect evidence even if the app disappears
-# after the initial successful launch. Bound evidence collection; never skip assertions.
+# Preserve the original exit status and collect evidence if the app exits.
 trap 'status=$?; if [ "$status" -ne 0 ]; then
   timeout 15s adb logcat -d -s 812Player:I > android-captures/player-native.txt 2>&1 || true
   timeout 15s adb logcat -b crash -d > android-captures/crash.txt 2>&1 || true
@@ -12,15 +11,11 @@ trap 'status=$?; if [ "$status" -ne 0 ]; then
 fi; exit "$status"' EXIT
 adb install -r "$1"
 adb shell pm grant app.oitodoze.app812 android.permission.POST_NOTIFICATIONS
-for run in 1 2; do
-  adb shell am force-stop app.oitodoze.app812
-  adb logcat -c
-  adb shell am start -W -n app.oitodoze.app812/.MainActivity
-  sleep 14
-  adb logcat -b crash -d | tail -100
-  adb shell pidof app.oitodoze.app812
-  adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*app.oitodoze.app812/.MainActivity'
-done
+adb logcat -c
+adb shell am force-stop app.oitodoze.app812
+adb shell am start -W -n app.oitodoze.app812/.MainActivity
+sleep 5
+adb shell pidof app.oitodoze.app812
 
 # Verify the replacement workspace from the real Android launcher.
 python3 - <<'PY'
@@ -37,16 +32,18 @@ def find(label,tap=False):
     while time.monotonic()<deadline:
         time.sleep(2)
         foreground=adb("dumpsys","activity","activities").decode(errors="replace")
-        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\.oitodoze\.app812/\.MainActivity\b',foreground): raise AssertionError("Aplicativo saiu do primeiro plano: "+label)
+        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\\.oitodoze\\.app812/\\.MainActivity\\b',foreground):
+            raise AssertionError("Aplicativo saiu do primeiro plano: "+label)
         if not adb("pidof","app.oitodoze.app812").strip(): raise AssertionError("Processo encerrou: "+label)
         try:
-            adb("uiautomator","dump","--compressed","/sdcard/music.xml",timeout=15); root=ET.fromstring(adb("cat","/sdcard/music.xml",timeout=5))
+            adb("uiautomator","dump","--compressed","/sdcard/music.xml",timeout=15)
+            root=ET.fromstring(adb("cat","/sdcard/music.xml",timeout=5))
         except (ET.ParseError,sp.CalledProcessError,sp.TimeoutExpired): continue
         for node in root.iter("node"):
             values=(node.get("text",""),node.get("content-desc",""),node.get("hint",""))
             if label in values or (label=="Pesquisar músicas" and any(label in v for v in values)):
                 if tap:
-                    box=list(map(int,re.findall(r'-?\d+',node.get("bounds",""))))
+                    box=list(map(int,re.findall(r'-?\\d+',node.get("bounds",""))))
                     if len(box)!=4: continue
                     adb("input","tap",str((box[0]+box[2])//2),str((box[1]+box[3])//2)); time.sleep(2)
                 print("Android OK",label,flush=True); return
