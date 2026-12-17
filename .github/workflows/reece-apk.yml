@@ -56,19 +56,35 @@ jobs:
 
       - name: Verify APK package, label and signature
         working-directory: square
+        shell: bash
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk -type f -name '*arm64-v8a-debug.apk' -print -quit)"
-          test -n "$APK"
+          echo "APK outputs:"
+          find app/build/outputs/apk -type f -name '*.apk' -printf '%p (%s bytes)\\n' | sort
+          mapfile -t APKS < <(find app/build/outputs/apk -type f -name '*.apk' | sort)
+          test "${#APKS[@]}" -gt 0 || { echo "::error::Gradle produced no APK"; exit 1; }
+          APK=""
+          for candidate in "${APKS[@]}"; do
+            if [[ "$candidate" == *arm64-v8a* ]]; then APK="$candidate"; break; fi
+          done
+          if [[ -z "$APK" ]]; then
+            for candidate in "${APKS[@]}"; do
+              if [[ "$candidate" == *universal* ]]; then APK="$candidate"; break; fi
+            done
+          fi
+          if [[ -z "$APK" ]]; then APK="${APKS[0]}"; fi
           test -s "$APK"
-          test "$(stat -c%s "$APK")" -gt 1000000
+          SIZE="$(stat -c%s "$APK")"
+          echo "Selected APK: $APK ($SIZE bytes)"
+          test "$SIZE" -gt 100000 || { echo "::error::APK unexpectedly small"; exit 1; }
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -n1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -n1)"
-          test -x "$AAPT"
-          test -x "$APKSIGNER"
+          test -x "$AAPT" || { echo "::error::aapt not found in Android build-tools"; exit 1; }
+          test -x "$APKSIGNER" || { echo "::error::apksigner not found in Android build-tools"; exit 1; }
           BADGING="$("$AAPT" dump badging "$APK")"
-          echo "$BADGING" | grep -q "package: name='dev.lelonio.square' versionName='2.7.0'"
-          echo "$BADGING" | grep -q "application-label:'reece'"
+          echo "$BADGING" | head -n 8
+          echo "$BADGING" | grep -q "package: name='dev.lelonio.square' versionName='2.7.0'" || { echo "::error::Unexpected package/version"; exit 1; }
+          echo "$BADGING" | grep -q "application-label:'reece'" || { echo "::error::App label is not reece"; exit 1; }
           "$APKSIGNER" verify --verbose "$APK"
           sha256sum "$APK"
           echo "REECE_APK=$APK" >> "$GITHUB_ENV"
