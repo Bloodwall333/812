@@ -1,5 +1,4 @@
-// End-to-end smoke tests for the music-only Misanthropy build.
-// Keep this suite aligned with the intentionally reduced product surface.
+// Deterministic end-to-end smoke tests for the music-only application.
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { mkdir } from 'node:fs/promises';
@@ -10,11 +9,10 @@ const browser = await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--autoplay-policy=no-user-gesture-required'],
 });
-const errors = [];
-let failed = 0;
+const failures = [];
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ' — ' + detail : ''}`);
-  if (!ok) failed++;
+  if (!ok) failures.push(name);
 };
 
 try {
@@ -24,51 +22,61 @@ try {
     reducedMotion: 'reduce',
   });
   const page = await context.newPage();
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
+  const runtimeErrors = [];
+  page.on('pageerror', error => runtimeErrors.push(error.message));
+  page.on('console', message => {
     if (message.type() === 'error' && !/Failed to load resource|net::|CORS|fetch/i.test(message.text())) {
-      errors.push(message.text());
+      runtimeErrors.push(message.text());
     }
   });
-  // External catalogue requests are intentionally blocked; local music flows must still work.
-  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.abort());
-  await page.goto('http://localhost:4179/');
-  await page.waitForTimeout(1200);
 
-  const launchCard = page.getByRole('button', { name: 'Abrir Música' });
-  check('launcher apresenta somente o cartão Música', await launchCard.count() === 1 &&
-    await page.locator('.ln-card').count() === 1 &&
-    await page.getByRole('button', { name: 'Abrir Casa' }).count() === 0);
+  // The test validates local app behavior; external catalogue availability is tested separately.
+  await page.route(/^https?:\/\/(?!localhost)/, route => route.abort());
+  await page.goto('http://localhost:4179/', { waitUntil: 'domcontentloaded' });
+  const launchCard = page.locator('.ln-card[role="button"][aria-label="Abrir Música"]');
+  await launchCard.waitFor({ state: 'visible', timeout: 10000 });
+  check('launcher apresenta somente o cartão Música',
+    await launchCard.count() === 1 && await page.locator('.ln-card').count() === 1);
 
   await launchCard.click();
-  await page.locator('#pane-music').waitFor({ state: 'visible', timeout: 8000 });
-  check('cartão abre a área Música', await page.locator('#pane-music h1').getByText('Música', { exact: true }).isVisible());
+  const pane = page.locator('#pane-music');
+  const heading = pane.locator('.vd-head h1');
+  await heading.waitFor({ state: 'visible', timeout: 10000 });
+  check('cartão abre a área Música', (await heading.textContent())?.trim() === 'Música');
 
-  const search = page.getByRole('textbox', { name: 'Pesquisar músicas' });
+  const search = pane.locator('input[aria-label="Pesquisar músicas"]');
+  await search.waitFor({ state: 'visible', timeout: 5000 });
   check('pesquisa musical disponível', await search.isVisible());
 
-  await page.getByText('Biblioteca', { exact: true }).click();
-  check('biblioteca abre sem depender do catálogo externo',
-    await page.getByRole('button', { name: /Importar do celular/ }).isVisible() &&
-    await page.getByRole('button', { name: /Nova playlist/ }).isVisible());
+  const libraryTab = page.getByRole('button', { name: 'Biblioteca', exact: true });
+  await libraryTab.waitFor({ state: 'visible', timeout: 5000 });
+  await libraryTab.click();
+  const importButton = pane.getByRole('button', { name: /Importar do celular/ });
+  const newPlaylistButton = pane.getByRole('button', { name: /Nova playlist/ });
+  await importButton.waitFor({ state: 'visible', timeout: 5000 });
+  await newPlaylistButton.waitFor({ state: 'visible', timeout: 5000 });
+  check('biblioteca local disponível', await importButton.isVisible() && await newPlaylistButton.isVisible());
 
-  await page.getByRole('button', { name: /Nova playlist/ }).click();
-  await page.getByRole('textbox', { name: 'Nome da playlist' }).fill('Smoke test');
-  await page.getByRole('button', { name: 'Criar' }).click();
-  check('criação de playlist local funciona', await page.getByText('Smoke test', { exact: true }).isVisible());
+  await newPlaylistButton.click();
+  const playlistName = pane.locator('input[aria-label="Nome da playlist"]');
+  await playlistName.waitFor({ state: 'visible', timeout: 3000 });
+  await playlistName.fill('Smoke test');
+  await pane.getByRole('button', { name: 'Criar', exact: true }).click();
+  await pane.getByText('Smoke test', { exact: true }).waitFor({ state: 'visible', timeout: 3000 });
+  check('criação de playlist local funciona', true);
 
-  check('nenhum erro JavaScript durante o fluxo musical', errors.length === 0, errors.join(' | '));
   await page.screenshot({ path: 'out/music-only.png', fullPage: false });
+  check('nenhum erro JavaScript no fluxo musical', runtimeErrors.length === 0, runtimeErrors.join(' | '));
   await context.close();
 } catch (error) {
   console.error(error);
-  failed++;
+  failures.push('execução do fluxo E2E: ' + (error instanceof Error ? error.message : String(error)));
 } finally {
   await browser.close();
-  await new Promise((resolve) => server.httpServer.close(resolve));
+  await new Promise(resolve => server.httpServer.close(resolve));
 }
-if (failed) {
-  console.error(`${failed} verificação(ões) falharam`);
+if (failures.length) {
+  console.error(`${failures.length} verificação(ões) falharam: ${failures.join('; ')}`);
   process.exitCode = 1;
 } else {
   console.log('Todas as verificações musicais passaram.');
