@@ -30,13 +30,13 @@ export function Catalogue({query,active}:{query:string;active:boolean}){
  return <section className="mu-sec">
  {selected&&<div className="mu-embed">
  <button className="mu-row" onClick={()=>select(null)}><X size={20}/> Fechar · {selected.provider}</button>
- {selected.preview?<audio controls autoPlay style={{width:'100%'}} src={selected.preview}/>:<iframe key={selected.id} title={selected.title} style={{width:'100%',border:0,borderRadius:16,height:selected.provider==='Spotify'?155:220}} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" src={backends[selected.provider].player(selected)}/>}
+ {selected.preview?<audio controls autoPlay style={{width:'100%'}} src={selected.preview}/>:<iframe key={selected.id} title={selected.title} style={{width:'100%',border:0,borderRadius:16,height:selected.provider==='Spotify'?155:selected.provider==='SoundCloud'?166:220}} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" src={backends[selected.provider].player(selected)}/>}
  </div>}
  {rows.length>0&&<h3>Faixas</h3>}
  {options.length>1&&<div className="vd-chips">{['Todas',...options].map(key=><button key={key} className={'vd-chip'+(source===key?' on':'')} aria-pressed={source===key} onClick={()=>filter(key)}>{key}</button>)}</div>}
  {rows.filter(t=>source==='Todas'||source===t.provider).slice(0,22).map(t=><button key={t.provider+t.id} className="mu-row" onClick={e=>{pause();select(t);e.currentTarget.closest('.screen')?.scrollTo({top:0,behavior:'smooth'})}}>
  {t.image&&<img className="mu-art" src={t.image} alt="" width={46} height={46} loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>}
- <span className="mu-row-t"><b translate="no">{t.title}</b><small>{t.artist} · {t.provider}{t.provider==='YouTube'?'':' · prévia'}</small></span><Play size={18}/>
+ <span className="mu-row-t"><b translate="no">{t.title}</b><small>{t.artist} · {t.provider}{t.provider==='YouTube'?'':' · abrir player'}</small></span><Play size={18}/>
  </button>)}
  {pending>0&&<small className="vd-hint">Consultando catálogos…</small>}
  </section>
