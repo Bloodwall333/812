@@ -25,104 +25,32 @@ done
 # Verify the replacement workspace from the real Android launcher.
 python3 - <<'PY'
 import subprocess as sp,time,re,xml.etree.ElementTree as ET
-def adb(*args,timeout=15):
-    return sp.check_output(["adb","shell",*args],timeout=timeout)
 from pathlib import Path
-captures=Path('android-captures')
-captures.mkdir(exist_ok=True)
+captures=Path('android-captures'); captures.mkdir(exist_ok=True)
+def adb(*args,timeout=15): return sp.check_output(["adb","shell",*args],timeout=timeout)
 def capture(name):
     data=sp.check_output(['adb','exec-out','screencap','-p'],timeout=15)
-    if not data.startswith(bytes.fromhex('89504e470d0a1a0a')):
-        raise RuntimeError('Captura Android inválida')
+    if not data.startswith(bytes.fromhex('89504e470d0a1a0a')): raise RuntimeError('Captura Android inválida')
     (captures/(name+'.png')).write_bytes(data)
-def find(label,tap=False,activity='MainActivity',prefix=False,enabled=False,node_class=None,adjacent_edit=False,absent=()):
-    print("Android: verificando",label,"em",activity,flush=True)
-    deadline=time.monotonic()+60
-    root=None
-    dump_errors=0
+def find(label,tap=False):
+    print("Android: verificando",label,flush=True); deadline=time.monotonic()+60
     while time.monotonic()<deadline:
         time.sleep(2)
+        foreground=adb("dumpsys","activity","activities").decode(errors="replace")
+        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\\.oitodoze\\.app812/\\.MainActivity\\b',foreground): raise AssertionError("Aplicativo saiu do primeiro plano: "+label)
+        if not adb("pidof","app.oitodoze.app812").strip(): raise AssertionError("Processo encerrou: "+label)
         try:
-            foreground=adb("dumpsys","activity","activities").decode(errors="replace")
-        except (sp.TimeoutExpired,sp.CalledProcessError) as error:
-            # An absent emulator is an infrastructure failure, never a successful app assertion.
-            devices=sp.run(["adb","devices"],capture_output=True,text=True,timeout=5).stdout
-            raise AssertionError("Emulador indisponível durante "+label+": "+devices.strip()) from error
-        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\.oitodoze\.app812/\.'+re.escape(activity)+r'\b',foreground):
-            capture("falha")
-            raise AssertionError("Aplicativo saiu do primeiro plano ao buscar: "+label)
-        if not adb("pidof","app.oitodoze.app812").strip():
-            capture("falha")
-            raise AssertionError("Processo do aplicativo encerrou ao buscar: "+label)
-        # A busy WebView can prevent UiAutomator from reaching its idle state.
-        # Retry only the snapshot operation within the existing assertion deadline.
-        # Kill timed-out dumps on the device as well as on the host.
-        remaining=deadline-time.monotonic()
-        if remaining<3:
-            break
-        budget=min(12,max(1,int(remaining)-2))
-        try:
-            adb("rm","-f","/sdcard/intelligence.xml",timeout=min(3,remaining))
-            options=[] if adjacent_edit or node_class else ["--compressed"]
-            adb("timeout",str(budget),"uiautomator","dump",*options,"/sdcard/intelligence.xml",timeout=budget+2)
-            root=ET.fromstring(adb("cat","/sdcard/intelligence.xml",timeout=3))
-        except (ET.ParseError,sp.CalledProcessError,sp.TimeoutExpired) as error:
-            dump_errors+=1
-            print("Android: coleta XML indisponível ao buscar",label,"—",type(error).__name__,"tentativa",dump_errors,flush=True)
-            continue
+            adb("uiautomator","dump","--compressed","/sdcard/music.xml",timeout=15); root=ET.fromstring(adb("cat","/sdcard/music.xml",timeout=5))
+        except (ET.ParseError,sp.CalledProcessError,sp.TimeoutExpired): continue
         for node in root.iter("node"):
-            values=(node.get("text",""),node.get("content-desc",""))
-            if ((any(v.startswith(label) for v in values) if prefix else label in values) and (not enabled or node.get("enabled")=="true") and (node_class is None or node.get("class")==node_class)):
-                for forbidden in absent:
-                    if any(forbidden in (n.get("text",""),n.get("content-desc","")) for n in root.iter("node")):
-                        capture("falha")
-                        raise AssertionError("Funcionalidade suspensa ainda visível: "+forbidden)
-                if label=='Mostrar Intelligence': capture('inicio')
+            values=(node.get("text",""),node.get("content-desc",""),node.get("hint",""))
+            if label in values or (label=="Pesquisar músicas" and any(label in v for v in values)):
                 if tap:
-                    def bounds(n):
-                        coords=list(map(int,re.findall(r'-?\d+',n.get("bounds",""))))
-                        if len(coords)!=4 or coords[2]<=coords[0] or coords[3]<=coords[1]:
-                            return None
-                        return coords
-                    target=bounds(node)
-                    if not target: continue
-                    if adjacent_edit:
-                        # Identify the actual editable input immediately left of this submit button,
-                        # not a label or the separate search field above it.
-                        bx,by,br,bb=target
-                        matches=[]
-                        for field in root.iter("node"):
-                            if field.get("class")!="android.widget.EditText" or field.get("enabled")!="true":continue
-                            box=bounds(field)
-                            if box and box[2]<=bx+8 and min(box[3],bb)-max(box[1],by)>min(box[3]-box[1],bb-by)/2:
-                                matches.append(box)
-                        if len(matches)!=1:continue
-                        target=matches[0]
-                    x,y,r,b=target
-                    adb("input","tap",str((x+r)//2),str((y+b)//2))
-                print("Android OK",label,flush=True)
-                return "confirmed"
-    capture("falha")
-    if root is not None:
-        print("Rótulos da tela do emulador:",[(n.get("text"),n.get("content-desc")) for n in root.iter("node") if n.get("text") or n.get("content-desc")][:35])
-    raise AssertionError(f"{label}: não confirmado; falhas de coleta XML={dump_errors}")
-capture("abertura")
-find("Mostrar Intelligence",True)
-find("Abrir Intelligence",True)
-find("Exportar PDF")
-find("Catálogo")
-capture("intelligence")
-adb("input","keyevent","4")
-find("Cinema",True)
-find("Ver detalhes")
-capture("cinema")
-# Cinema remains functional; the suspended YouTube feature must not be exposed.
-find("Ver detalhes",True,absent=("YouTube",))
-find("Onde assistir no Brasil",absent=("Ver trailer","YouTube"))
-capture("cinema-detalhes")
-adb("input","keyevent","4")
-find("Minha lista",True,absent=("YouTube",))
-find("Minha lista",absent=("YouTube","Vídeos salvos","Link do YouTube"))
-capture("lista")
-print("Android OK: Cinema, detalhes e lista; integração YouTube temporariamente desativada.",flush=True)
+                    box=list(map(int,re.findall(r'-?\\d+',node.get("bounds",""))))
+                    if len(box)!=4: continue
+                    adb("input","tap",str((box[0]+box[2])//2),str((box[1]+box[3])//2)); time.sleep(2)
+                print("Android OK",label,flush=True); return
+    capture("falha"); raise AssertionError("Elemento não encontrado: "+label)
+capture("abertura"); find("Abrir Música",True); find("Música"); find("Pesquisar músicas"); capture("musica")
+print("Android OK: launcher e tela Música carregados.",flush=True)
 PY
