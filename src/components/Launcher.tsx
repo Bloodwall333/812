@@ -1,4 +1,3 @@
-import { LOC } from '../lib/i18n';
 import {useFlags} from '../lib/flags';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
 import { Compass } from '@phosphor-icons/react/Compass';
@@ -8,9 +7,7 @@ import { Planet } from '@phosphor-icons/react/Planet';
 import { FolderSimple } from '@phosphor-icons/react/FolderSimple';
 import { Wrench } from '@phosphor-icons/react/Wrench';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { streak, todayKey } from '../lib/date';
 import { haptic } from '../lib/native';
-import { useStore } from '../lib/store';
 import type { Space as AppSpace } from './TabBar';
 export type LauncherSpace = AppSpace | 'intelligence';
 type Space = LauncherSpace;
@@ -244,17 +241,6 @@ export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:
   };
   useEffect(() => { const h = (e: KeyboardEvent) => keyRef.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
 
-  const water = useStore((s) => s.water);
-  const goalMl = useStore((s) => s.settings.waterGoal);
-  const sessions = useStore((s) => s.sessions);
-  const protocols = useStore((s) => s.protocols);
-  const today = todayKey();
-  const ml = useMemo(() => water.filter((w) => todayKey(new Date(w.t)) === today).reduce((a, w) => a + w.ml, 0), [water, today]);
-  const days = useMemo(() => new Set(sessions.map((s) => s.date)), [sessions]);
-  const soc = useMemo(socialPreview, []);
-  const liters = (value:number)=>(value/1000).toLocaleString(LOC,{maximumFractionDigits:3});
-  const L = liters(ml);
-  const dailyGoalMl = Math.max(1,goalMl);
   const chrome = useTransform(zoom, [0, 0.35], [1, 0]);
   const fade = useTransform(zoom, [0.78, 1], [1, 0]);
 
