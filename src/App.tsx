@@ -13,7 +13,6 @@ const Cinema=lazy(()=>import('./screens/Cinema'));
 const Intelligence = lazy(() => import('./screens/Intelligence'));
 const loadNotes = () => import('./screens/Notes');
 const loadResearch = () => import('./screens/Research');
-const loadSettings = () => import('./screens/Settings');
 const loadChat = () => import('./screens/Chat');
 const loadProfile = () => import('./screens/Profile');
 const Notes = lazy(() => loadNotes().then((m) => ({ default: memo(m.Notes) })));
@@ -116,7 +115,7 @@ class TabBoundary extends Component<{ children: ReactNode }, TabBoundaryState> {
   }
 }
 import { Intro } from './components/Intro';
-import { Launcher, type LauncherSpace } from './components/Launcher';
+import { Launcher } from './components/Launcher';
 import { SPACES, spaceOf, type Space, type TabId } from './components/TabBar';
 import { trackNav } from './lib/activity';
 import { UpdateCard } from './components/UpdateCard';
@@ -132,8 +131,6 @@ import { installReminders } from './lib/reminders';
 import { installKeyboard } from './lib/keyboard';
 import { installDock } from './lib/dock';
 import { report } from './lib/errors';
-import { addWater } from './screens/Home';
-import { getState } from './lib/store';
 
 // memo: switching tabs re-renders only the two panes whose `active` flips
 const Home = memo(HomeScreen);
@@ -162,14 +159,8 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
     const open = (url: string) => {
       if (url.startsWith('app812://auth/google?')) return finish(url);
       const what = url.replace(/^app812:\/\/+/i, '').split(/[/?#]/)[0].toLowerCase();
-      if (retiredRoute(what)) { go('home'); return; }
-      if (what === 'agua') {
-        const ml = getState().settings.cupSize;
-        addWater(ml); go('home'); toast(`+${ml} ml registrado`);
-      } else if (what === 'treino') { go('treino'); runFabSoon('treino'); }
-      else if (what === 'nota') { go('notas'); runFabSoon('notas'); }
-      else if (what === 'pesquisa') go('pesquisa');
-      else if (what === 'chat') go('chat');
+      if (what === 'auth') return;
+      go('music');
     };
     CapApp.getLaunchUrl().then((r) => { if (r?.url) open(r.url); }).catch(() => {});
     const musicFailed = () => toast('Não foi possível abrir Música. Tente novamente.');
@@ -256,7 +247,9 @@ export default function App() {
     // previous pane (a transition would wait for the chunk before selecting the destination).
     swap();
   }, []);
-  useEffect(()=>{if(tab==='cinema'&&!flags.cinema)go('dash')},[tab,flags.cinema,go]);
+  const launchCard = useCallback(() => go('music'), [go]);
+  const closeIntelligence = useCallback(() => setIntelligence(false), []);
+  useEffect(()=>{if(tab==='cinema'&&!flags.cinema)go('music')},[tab,flags.cinema,go]);
 
   useEffect(() => {
     if (!isNative) return;
@@ -294,11 +287,9 @@ export default function App() {
               >
                 <TabBoundary>
                   <Suspense fallback={<DesignState kind="loading" />}>
-                    {id === 'home' && <Home active={on} openSettings={openSettings} goTo={go} />}
-                    {id === 'treino' && <Training active={on} />}
+                    {id === 'music' && <Music active={on} />}
                     {id==='dev'&&flags.dev&&on&&<Dev/>}
                     {id==='cinema'&&flags.cinema&&<Cinema active={on}/>}
-                    {!isNative && id === 'music' && <Music active={on} />}
                     {id === 'chat' && <Chat active={on} />}
                     {id === 'perfil' && <Profile active={on} />}
                     {id === 'pesquisa' && <Research active={on} />}
