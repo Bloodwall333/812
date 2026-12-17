@@ -1,8 +1,5 @@
-import {YouTubeBrowser} from './components/YouTubeBrowser';
-import {YOUTUBE_INTEGRATION_ENABLED} from './lib/features';
 import {cinemaAvailable,refreshFlags,useFlags} from './lib/flags';
 import {retiredRoute,restoreTab} from './lib/retiredRoutes';
-import { VersionNews } from './components/VersionNews';
 
 import { DesignState, OfflineNotice } from './components/DesignSystem';
 import { App as CapApp } from '@capacitor/app';
@@ -10,7 +7,6 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { Component, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // Home + Training ship in the first chunk; the rest load after the intro (smaller startup parse).
-const Universal=lazy(()=>import('./components/Universal'));
 const ClassicKit=lazy(()=>loadVoid().then(m=>({default:m.Kit})));
 const Dev=lazy(()=>import('./screens/Dev'));
 const Cinema=lazy(()=>import('./screens/Cinema'));
@@ -22,7 +18,6 @@ const loadChat = () => import('./screens/Chat');
 const loadProfile = () => import('./screens/Profile');
 const Notes = lazy(() => loadNotes().then((m) => ({ default: memo(m.Notes) })));
 const Research = lazy(() => loadResearch().then((m) => ({ default: memo(m.Research) })));
-const Settings = lazy(() => loadSettings().then((m) => ({ default: m.Settings })));
 const Chat = lazy(() => loadChat().then((m) => ({ default: memo(m.Chat) })));
 const Profile = lazy(() => loadProfile().then((m) => ({ default: memo(m.Profile) })));
 const loadDash = () => import('./screens/Dashboard');
@@ -120,9 +115,7 @@ class TabBoundary extends Component<{ children: ReactNode }, TabBoundaryState> {
     );
   }
 }
-import { runFab, runFabSoon } from './components/Screen';
 import { Intro } from './components/Intro';
-import { SPACES, spaceOf, TabBar, type Space, type TabId } from './components/TabBar';
 import { Launcher, type LauncherSpace } from './components/Launcher';
 import { trackNav } from './lib/activity';
 import { UpdateCard } from './components/UpdateCard';
@@ -138,7 +131,6 @@ import { installReminders } from './lib/reminders';
 import { installKeyboard } from './lib/keyboard';
 import { installDock } from './lib/dock';
 import { report } from './lib/errors';
-import { ErrorCenter } from './components/ErrorCenter';
 import { addWater } from './screens/Home';
 import { getState } from './lib/store';
 
@@ -189,36 +181,6 @@ function SystemBridge({ go }: { go: (t: TabId) => void }) {
   return null;
 }
 
-/** public chat in the background: realtime + @mention notifications; also app-wide "go to tab" events */
-function SocialBridge({ go }: { go: (t: TabId) => void }) {
-  const toast = useToast();
-  useEffect(() => {
-    const start = () => { import('./lib/socialBoot').then((m) => m.bootSocial(toast, () => go('chat'))).catch(() => {}); };
-    const t = setTimeout(start, 1500);
-    const onGo = (e: Event) => go((e as CustomEvent).detail as TabId);
-    window.addEventListener('social:me', start);
-    window.addEventListener('app:go', onGo);
-    return () => { clearTimeout(t); window.removeEventListener('social:me', start); window.removeEventListener('app:go', onGo); };
-  }, [go, toast]);
-  return null;
-}
-
-/** A failed write (storage full, WebView quota) used to be visible only deep inside Ajustes. */
-function SaveErrorWatch() {
-  const toast = useToast();
-  useEffect(() => {
-    let last = 0;
-    const on = (e: Event) => {
-      if (Date.now() - last < 15000) return;
-      last = Date.now();
-      toast('Não consegui salvar: ' + String((e as CustomEvent).detail ?? 'armazenamento cheio') + '. Exporte um backup em Ajustes.');
-    };
-    window.addEventListener('store:save-error', on);
-    return () => window.removeEventListener('store:save-error', on);
-  }, [toast]);
-  return null;
-}
-
 export default function App() {
   const flags=useFlags();
   useEffect(()=>{
@@ -231,7 +193,6 @@ export default function App() {
   },[flags.calistenia]);
   useEffect(()=>{void refreshFlags();window.addEventListener('online',refreshFlags);return()=>window.removeEventListener('online',refreshFlags)},[]);
   const [tab, setTab] = useState<TabId>('music');
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [visited, setVisited] = useState<Set<TabId>>(() => new Set(['music']));
   const tabRef = useRef(tab);
   const launcherRef = useRef(true);
@@ -295,13 +256,6 @@ export default function App() {
     swap();
   }, []);
   useEffect(()=>{if(tab==='cinema'&&!flags.cinema)go('dash')},[tab,flags.cinema,go]);
-  const openSpace = useCallback((s: Space) => go(lastIn.current[s] ?? SPACES.find((x) => x.id === s)!.root), [go]);
-  const launchCard = useCallback((_s: LauncherSpace) => go('music'), [go]);
-  const closeIntelligence = useCallback(() => setIntelligence(false), []);
-  const showLauncher = useCallback(() => setLauncher(true), []);
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  const fab = useCallback(() => runFab(tabRef.current), []);
 
   useEffect(() => {
     if (!isNative) return;
