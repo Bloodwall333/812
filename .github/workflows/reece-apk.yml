@@ -83,7 +83,7 @@ jobs:
           test -x "$APKSIGNER" || { echo "::error::apksigner not found in Android build-tools"; exit 1; }
           BADGING="$("$AAPT" dump badging "$APK")"
           echo "$BADGING" | head -n 8
-          echo "$BADGING" | grep -q "package: name='dev.lelonio.square' versionName='2.7.0'" || { echo "::error::Unexpected package/version"; exit 1; }
+          echo "$BADGING" | grep -Eq "^package: name='dev\\.lelonio\\.square'.*versionName='2\\.7\\.0'" || { echo "::error::Unexpected package/version"; echo "$BADGING" | grep '^package:'; exit 1; }
           echo "$BADGING" | grep -q "application-label:'reece'" || { echo "::error::App label is not reece"; exit 1; }
           "$APKSIGNER" verify --verbose "$APK"
           sha256sum "$APK"
