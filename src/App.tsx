@@ -121,7 +121,6 @@ import { trackNav } from './lib/activity';
 import { UpdateCard } from './components/UpdateCard';
 import { handleBack, OverlayProvider, useToast } from './glass/ui';
 import { isNative } from './lib/native';
-import { metric } from './lib/monitor';
 import { flush } from './lib/store';
 import { holdMoving, installPerfGovernor } from './lib/perf';
 import { dailyBackup, installDurableStore } from './lib/persist';
