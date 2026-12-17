@@ -25,7 +25,7 @@ text = updater.read_text(encoding="utf-8").replace('const val REPO = "Lelonio/Sq
 updater.write_text(text, encoding="utf-8")
 PY
 # Use the exact supplied reece mark at every launcher density.
-LOGO="$(cd "$(dirname "$0")/.." && pwd)/reece-logo.png"
+LOGO="$(cd "$(dirname "$0")/.." && pwd)/branding/reece-logo.png"
 python3 -m pip install --quiet Pillow
 python3 - "$ROOT" "$LOGO" <<'PY'
 from pathlib import Path
