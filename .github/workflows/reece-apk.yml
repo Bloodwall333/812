@@ -1,0 +1,54 @@
+name: reece APK
+
+on:
+  push:
+    branches: [reece-branding]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reece-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout reece branding
+        uses: actions/checkout@v4
+        with:
+          path: branding
+
+      - name: Checkout original Square 2.7.0 source
+        uses: actions/checkout@v4
+        with:
+          repository: Lelonio/Square
+          ref: 5184e16b40f0ecd457d71f0ed8b7f15bff259c02
+          path: square
+
+      - name: Apply reece identity
+        run: bash branding/scripts/apply-reece.sh square
+
+      - name: Install original Square toolchain
+        uses: ./square/.github/actions/setup
+
+      - name: Build APK
+        working-directory: square
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Verify APK
+        working-directory: square
+        run: |
+          test -s app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+
+      - name: Upload reece APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: reece-2.7.0-arm64
+          path: square/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          if-no-files-found: error
+          retention-days: 30
