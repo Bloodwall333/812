@@ -32,7 +32,7 @@ def find(label,tap=False):
     while time.monotonic()<deadline:
         time.sleep(2)
         foreground=adb("dumpsys","activity","activities").decode(errors="replace")
-        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\\.oitodoze\\.app812/\\.MainActivity\\b',foreground):
+        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\.oitodoze\.app812/\.MainActivity\b',foreground):
             raise AssertionError("Aplicativo saiu do primeiro plano: "+label)
         if not adb("pidof","app.oitodoze.app812").strip(): raise AssertionError("Processo encerrou: "+label)
         try:
@@ -43,7 +43,7 @@ def find(label,tap=False):
             values=(node.get("text",""),node.get("content-desc",""),node.get("hint",""))
             if label in values or (label=="Pesquisar músicas" and any(label in v for v in values)):
                 if tap:
-                    box=list(map(int,re.findall(r'-?\\d+',node.get("bounds",""))))
+                    box=list(map(int,re.findall(r'-?\d+',node.get("bounds",""))))
                     if len(box)!=4: continue
                     adb("input","tap",str((box[0]+box[2])//2),str((box[1]+box[3])//2)); time.sleep(2)
                 print("Android OK",label,flush=True); return
