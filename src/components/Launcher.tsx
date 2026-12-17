@@ -2,7 +2,7 @@ import { LOC } from '../lib/i18n';
 import {useFlags} from '../lib/flags';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls, type MotionValue } from 'motion/react';
 import { Compass } from '@phosphor-icons/react/Compass';
-import { House } from '@phosphor-icons/react/House';
+import { MusicNotes } from '@phosphor-icons/react/MusicNotes';
 import { ChatsCircle } from '@phosphor-icons/react/ChatsCircle';
 import { Planet } from '@phosphor-icons/react/Planet';
 import { FolderSimple } from '@phosphor-icons/react/FolderSimple';
@@ -25,8 +25,8 @@ export function socialPreview() {
 }
 
 const ORDER_KEY = 'misanthropy.launcher.order';
-const ALL: Space[] = ['casa', 'social', 'void', 'intelligence'];
-const LABEL: Record<Space, string> = { casa: 'Casa', social: 'Social', void: 'Void', intelligence: 'Intelligence' };
+const ALL: Space[] = ['casa'];
+const LABEL: Record<Space, string> = { casa: 'Música', social: 'Social', void: 'Void', intelligence: 'Intelligence' };
 
 /* ───────── deck geometry ─────────
  * Every card sits on one closed path, parametrised by t ∈ [0, 4): 0 front, 1 and 2 middle, 3 back, and
@@ -104,7 +104,7 @@ function Pill({ s, slot, p, onPick, on }: { s: Space; slot: number; p: MotionVal
   const a = useTransform(p, (v) => { const t = wrap(slot - v); return clamp01(1 - Math.min(t, ALL.length - t)); });
   return (
     <button type="button" className="ln-pill" aria-label={'Mostrar ' + LABEL[s]} aria-pressed={on} onClick={onPick}>
-      <span className="ln-pill-t">{s==='casa'?'Início':LABEL[s]}</span>
+      <span className="ln-pill-t">{LABEL[s]}</span>
       <motion.span className="ln-pill-on" aria-hidden style={{ opacity: a }}>{s==='casa'?'Início':LABEL[s]}</motion.span>
     </button>
   );
@@ -128,7 +128,7 @@ export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:
         return [...migrated, ...ALL.filter(x => !migrated.includes(x))];
       }
     } catch { /* use default order */ }
-    return ['social','casa','void','intelligence'];
+    return ['casa'];
   });
   const p = useMotionValue(0), rest = useMotionValue(0), zoom = useMotionValue(0);
   const deck = useMemo<Deck>(() => ({ p, rest, zoom }), [p, rest, zoom]);
@@ -260,18 +260,13 @@ export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:
 
   const body = (s: Space) => (
     <>
-      <div className="ln-head">{s === 'casa' ? <House size={16} /> : s === 'social' ? <ChatsCircle size={16} /> : s === 'intelligence' ? <Compass size={16}/> : <Planet size={16} />}<span>{s==='casa'?'Início':LABEL[s]}</span></div>
+      <div className="ln-head">{s === 'casa' ? <MusicNotes size={16} /> : s === 'social' ? <ChatsCircle size={16} /> : s === 'intelligence' ? <Compass size={16}/> : <Planet size={16} />}<span>{LABEL[s]}</span></div>
       <div className="ln-body">
         {s === 'casa' ? (
           <>
-            <span className="ln-k">Água hoje</span>
-            <span className="ln-big">{L}<small> {LOC==='pt-BR'?'de':'of'} {liters(dailyGoalMl)} L</small></span>
-            <div className="ln-bar"><i style={{ transform: `scaleX(${Math.min(1, ml / dailyGoalMl)})` }} /></div>
-            <div className="ln-rows">
-              <div><span>Treino de hoje</span><b>{days.has(today) ? 'feito' : '—'}</b></div>
-              <div><span>Sequência</span><b>{streak(days)} {streak(days) === 1 ? 'dia' : 'dias'}</b></div>
-              <div><span>Protocolos</span><b>{protocols.filter((x) => x.active).length}</b></div>
-            </div>
+            <div className="ln-music-art"><MusicNotes size={42} weight="light" /></div>
+            <div className="ln-chat"><b>Misanthropy</b><p>Seu espaço de música.</p></div>
+            <div className="ln-rows"><div><span>Player</span><b>Square</b></div></div>
           </>
         ) : s === 'intelligence' ? (
           <>
