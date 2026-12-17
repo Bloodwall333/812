@@ -123,8 +123,6 @@ import { handleBack, OverlayProvider, useToast } from './glass/ui';
 import { isNative } from './lib/native';
 import { metric, square } from './lib/monitor';
 import { flush } from './lib/store';
-import { Home as HomeScreen } from './screens/Home';
-import { Training as TrainingScreen } from './screens/Training';
 import { holdMoving, installPerfGovernor } from './lib/perf';
 import { dailyBackup, installDurableStore } from './lib/persist';
 import { installReminders } from './lib/reminders';
@@ -132,9 +130,6 @@ import { installKeyboard } from './lib/keyboard';
 import { installDock } from './lib/dock';
 import { report } from './lib/errors';
 
-// memo: switching tabs re-renders only the two panes whose `active` flips
-const Home = memo(HomeScreen);
-const Training = memo(TrainingScreen);
 installPerfGovernor();
 installKeyboard();
 installDock();
