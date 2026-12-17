@@ -121,7 +121,7 @@ import { trackNav } from './lib/activity';
 import { UpdateCard } from './components/UpdateCard';
 import { handleBack, OverlayProvider, useToast } from './glass/ui';
 import { isNative } from './lib/native';
-import { metric, square } from './lib/monitor';
+import { metric } from './lib/monitor';
 import { flush } from './lib/store';
 import { holdMoving, installPerfGovernor } from './lib/perf';
 import { dailyBackup, installDurableStore } from './lib/persist';
@@ -204,24 +204,11 @@ export default function App() {
     idle(warm);
   }, []);
 
-  const openingMusic = useRef(false);
   const go = useCallback((t: TabId) => {
     if(t==='cinema'&&!cinemaAvailable())t='dash';
     if (retiredRoute(t)) t=restoreTab(t,ORDER,'home');
     if (!ORDER.includes(t)) return;
     setIntelligence(false);
-    // Keep the previous pane mounted while Square owns the Android activity.
-    if (isNative && t === 'music') {
-      if (openingMusic.current) return;
-      openingMusic.current = true;
-      metric('square', 100);
-      void square.open().then(() => metric('square', 200)).catch(error => {
-        metric('square', 500);
-        report('native', error);
-        window.dispatchEvent(new Event('music:failed'));
-      }).finally(() => { openingMusic.current = false; });
-      return;
-    }
     lastIn.current[spaceOf(t)] = t;
     trackNav(t);
     if (requested.current === t && !launcherRef.current) return;
