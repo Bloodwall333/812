@@ -22,15 +22,30 @@ jobs:
         with:
           path: branding
 
-      - name: Checkout original Square 2.7.0 source
+      - name: Checkout pinned Square 2.7.0 source
         uses: actions/checkout@v4
         with:
           repository: Lelonio/Square
           ref: 5184e16b40f0ecd457d71f0ed8b7f15bff259c02
           path: square
 
-      - name: Apply reece identity
-        run: bash branding/scripts/apply-reece.sh square
+      - name: Preflight source, script and exact logo
+        run: |
+          set -euo pipefail
+          test "$(git -C square rev-parse HEAD)" = "5184e16b40f0ecd457d71f0ed8b7f15bff259c02"
+          bash -n branding/scripts/apply-reece.sh
+          test -s branding/reece-logo.png
+          echo "374895e6ee4819b80600baf2d6698ae5287f3f1c6fc86e5e0fa820574061ef24  branding/reece-logo.png" | sha256sum --check -
+          test -s square/app/src/main/res/values/strings.xml
+          test -s square/app/src/main/java/dev/lelonio/square/ui/settings/SettingsScreen.kt
+          test -s square/app/src/main/java/dev/lelonio/square/update/Updater.kt
+
+      - name: Apply and verify reece identity
+        run: |
+          bash branding/scripts/apply-reece.sh square
+          grep -q '<string name="app_name">reece</string>' square/app/src/main/res/values/strings.xml
+          grep -q 'const val REPO = "Bloodwall333/812"' square/app/src/main/java/dev/lelonio/square/update/Updater.kt
+          ! grep -q 'github.com/Lelonio\|ko-fi.com/lelonio' square/app/src/main/java/dev/lelonio/square/ui/settings/SettingsScreen.kt
 
       - name: Install original Square toolchain
         uses: ./square/.github/actions/setup
@@ -39,16 +54,29 @@ jobs:
         working-directory: square
         run: ./gradlew :app:assembleDebug --stacktrace
 
-      - name: Verify APK
+      - name: Verify APK package, label and signature
         working-directory: square
         run: |
-          test -s app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
-          sha256sum app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk -type f -name '*arm64-v8a-debug.apk' -print -quit)"
+          test -n "$APK"
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -n1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -n1)"
+          test -x "$AAPT"
+          test -x "$APKSIGNER"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -q "package: name='dev.lelonio.square' versionName='2.7.0'"
+          echo "$BADGING" | grep -q "application-label:'reece'"
+          "$APKSIGNER" verify --verbose "$APK"
+          sha256sum "$APK"
+          echo "REECE_APK=$APK" >> "$GITHUB_ENV"
 
       - name: Upload reece APK
         uses: actions/upload-artifact@v4
         with:
           name: reece-2.7.0-arm64
-          path: square/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          path: square/${{ env.REECE_APK }}
           if-no-files-found: error
           retention-days: 30
