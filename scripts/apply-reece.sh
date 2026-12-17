@@ -22,7 +22,7 @@ string_files = list((root / "app/src/main/res").glob("values*/strings.xml"))
 changed = 0
 for path in string_files:
     text = path.read_text(encoding="utf-8")
-    updated, count = re.subn(r'(<string\\s+name="app_name">).*?(</string>)', r'\\1reece\\2', text, count=1)
+    updated, count = re.subn(r'(<string\s+name="app_name">).*?(</string>)', r'\1reece\2', text, count=1)
     if count > 1:
         raise SystemExit(f"Multiple app_name entries in {path}")
     if count == 1:
@@ -69,7 +69,7 @@ cat > "$ROOT/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml" <<'XML'
     <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
 </adaptive-icon>
 XML
-if grep -nE 'github\\.com/Lelonio|ko-fi\\.com/lelonio|const val REPO = "Lelonio/Square"' "$ROOT/app/src/main/java/dev/lelonio/square/ui/settings/SettingsScreen.kt" "$ROOT/app/src/main/java/dev/lelonio/square/update/Updater.kt"; then
+if grep -nE 'github\.com/Lelonio|ko-fi\.com/lelonio|const val REPO = "Lelonio/Square"' "$ROOT/app/src/main/java/dev/lelonio/square/ui/settings/SettingsScreen.kt" "$ROOT/app/src/main/java/dev/lelonio/square/update/Updater.kt"; then
   echo "::error::Original developer links remain"; exit 1
 fi
 grep -q '<string name="app_name">reece</string>' "$ROOT/app/src/main/res/values/strings.xml"
