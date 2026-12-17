@@ -274,10 +274,10 @@ export function Launcher({ onOpen,go }: { onOpen: (s: LauncherSpace) => void;go:
         ) : (
           <>
             <div className="ln-chat" translate="no">
-              {soc.msgs.length ? soc.msgs.map((m, j) => <p key={j}><b>{m.who}</b> {m.text}</p>) : <p>Chat público</p>}
+              <p>Seu espaço de música.</p>
             </div>
             <div className="ln-rows">
-              <div><span>Chat</span><b>{soc.msgs.length ? 'pronto' : '—'}</b></div>
+              <div><span>Chat</span><b>Pronto</b></div>
             </div>
           </>
         )}
