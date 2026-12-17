@@ -117,6 +117,7 @@ class TabBoundary extends Component<{ children: ReactNode }, TabBoundaryState> {
 }
 import { Intro } from './components/Intro';
 import { Launcher, type LauncherSpace } from './components/Launcher';
+import { SPACES, spaceOf, type Space, type TabId } from './components/TabBar';
 import { trackNav } from './lib/activity';
 import { UpdateCard } from './components/UpdateCard';
 import { handleBack, OverlayProvider, useToast } from './glass/ui';
