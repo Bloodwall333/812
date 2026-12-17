@@ -149,7 +149,7 @@ installPerfGovernor();
 installKeyboard();
 installDock();
 
-const ORDER: TabId[] = ['home', 'treino', 'pesquisa', 'notas', 'music', 'cinema', 'dash', 'chat', 'perfil', 'kit', 'osint', 'files', 'dev', 'studio'];
+const ORDER: TabId[] = ['music'];
 
 /**
  * Everything the OS can send into the app: home-screen shortcuts / app812:// links, notification
@@ -230,9 +230,9 @@ export default function App() {
     const timer=setTimeout(warm,2500);return()=>clearTimeout(timer);
   },[flags.calistenia]);
   useEffect(()=>{void refreshFlags();window.addEventListener('online',refreshFlags);return()=>window.removeEventListener('online',refreshFlags)},[]);
-  const [tab, setTab] = useState<TabId>('home');
+  const [tab, setTab] = useState<TabId>('music');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [visited, setVisited] = useState<Set<TabId>>(() => new Set(['home']));
+  const [visited, setVisited] = useState<Set<TabId>>(() => new Set(['music']));
   const tabRef = useRef(tab);
   const launcherRef = useRef(true);
   const requested = useRef<TabId>('home');
@@ -243,12 +243,12 @@ export default function App() {
   const [intelligence, setIntelligence] = useState(false);
   const intelligenceRef = useRef(false);
   intelligenceRef.current = intelligence;
-  const lastIn = useRef<Record<Space, TabId>>({ casa: 'home', social: 'dash', void: 'kit' });
+  const lastIn = useRef<Record<Space, TabId>>({ casa: 'music', social: 'music', void: 'music' });
   const endIntro = useCallback(() => {
     setIntro(false);
     // warm the lazy screens once the first frame is settled
     const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
-    const queue = [loadDash, loadChat, loadResearch, loadNotes, loadProfile, loadVoid];
+    const queue: Array<() => Promise<unknown>> = [];
     const warm = () => {
       const next = queue.shift();
       if (next) void next().catch(() => {}).finally(() => idle(warm));
@@ -296,7 +296,7 @@ export default function App() {
   }, []);
   useEffect(()=>{if(tab==='cinema'&&!flags.cinema)go('dash')},[tab,flags.cinema,go]);
   const openSpace = useCallback((s: Space) => go(lastIn.current[s] ?? SPACES.find((x) => x.id === s)!.root), [go]);
-  const launchCard = useCallback((s: LauncherSpace) => { if (s === 'intelligence') setIntelligence(true); else openSpace(s); }, [openSpace]);
+  const launchCard = useCallback((_s: LauncherSpace) => go('music'), [go]);
   const closeIntelligence = useCallback(() => setIntelligence(false), []);
   const showLauncher = useCallback(() => setLauncher(true), []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
@@ -367,16 +367,9 @@ export default function App() {
         {launcher && !intelligence && <Launcher onOpen={launchCard} go={go} />}
         {intelligence && <TabBoundary><Suspense fallback={<div className="r-loading" role="status">Carregando…</div>}><Intelligence onClose={closeIntelligence} /></Suspense></TabBoundary>}
         {!isNative && visited.has("music") && <Suspense fallback={null}><MiniPlayer hidden={launcher} space={spaceOf(tab)} tab={tab} /></Suspense>}
-        <TabBar tab={tab} launcher={launcher} onChange={go} onSpace={openSpace} onFab={fab} onLauncher={showLauncher} />
-        <Suspense fallback={null}><Settings open={settingsOpen} onClose={closeSettings} /></Suspense>
+        {/* Música é a única área funcional; o cartão de abertura permanece como entrada. */}
         <UpdateCard />
-      <VersionNews />
-        <SaveErrorWatch />
         <SystemBridge go={go} />
-        <SocialBridge go={go} />
-        {flags.busca_universal&&<Suspense fallback={null}><Universal go={go} settings={openSettings}/></Suspense>}
-        <ErrorCenter />
-        {YOUTUBE_INTEGRATION_ENABLED&&<YouTubeBrowser />}
         {intro && <Intro onDone={endIntro} />}
     </OverlayProvider>
   );
