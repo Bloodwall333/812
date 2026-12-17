@@ -37,7 +37,7 @@ def find(label,tap=False):
     while time.monotonic()<deadline:
         time.sleep(2)
         foreground=adb("dumpsys","activity","activities").decode(errors="replace")
-        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\.oitodoze\\.app812/\\.MainActivity\\b',foreground): raise AssertionError("Aplicativo saiu do primeiro plano: "+label)
+        if not re.search(r'(?:mResumedActivity|topResumedActivity).*app\.oitodoze\.app812/\.MainActivity\\b',foreground): raise AssertionError("Aplicativo saiu do primeiro plano: "+label)
         if not adb("pidof","app.oitodoze.app812").strip(): raise AssertionError("Processo encerrou: "+label)
         try:
             adb("uiautomator","dump","--compressed","/sdcard/music.xml",timeout=15); root=ET.fromstring(adb("cat","/sdcard/music.xml",timeout=5))
