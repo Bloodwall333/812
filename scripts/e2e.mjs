@@ -31,7 +31,7 @@ try {
     }
   });
   // External catalogue requests are intentionally blocked; local music flows must still work.
-  await page.route(/^https?:\\/\\/(?!localhost)/, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!localhost)/, (route) => route.abort());
   await page.goto('http://localhost:4179/');
   await page.waitForTimeout(1200);
 
